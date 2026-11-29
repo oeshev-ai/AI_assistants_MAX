@@ -41,7 +41,7 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> _ClockState:
 
     monkeypatch.setattr(photo_pacer.time, "monotonic", monotonic)
     monkeypatch.setattr(photo_pacer.asyncio, "sleep", sleep)
-    monkeypatch.setattr("app.bot.runtime.asyncio.sleep", sleep)
+    monkeypatch.setattr("app.bot.outbound_media.asyncio.sleep", sleep)
     monkeypatch.setattr(time, "monotonic", monotonic)
     state["sleeps"] = sleeps
     return state

@@ -7,6 +7,7 @@ import asyncio
 import pytest
 
 from app.bot import runtime as R
+from app.bot import text_delivery
 from app.bot.constants import STREAM_EDIT_INTERVAL, STREAM_TYPING_INTERVAL
 
 
@@ -19,7 +20,7 @@ def test_stream_pacing_stays_under_telegram_edit_limit() -> None:
 async def test_typing_repeats_until_the_turn_ends(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(R, "STREAM_TYPING_INTERVAL", 0.05)
+    monkeypatch.setattr(text_delivery, "STREAM_TYPING_INTERVAL", 0.05)
     actions: list[tuple[int, str]] = []
 
     class _Bot:

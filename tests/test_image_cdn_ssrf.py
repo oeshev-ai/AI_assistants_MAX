@@ -37,7 +37,7 @@ async def test_metadata_ip_is_rejected() -> None:
 @pytest.mark.asyncio
 async def test_dns_to_private_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "app.llm.media_api.socket.getaddrinfo",
+        "app.llm.media_cdn.socket.getaddrinfo",
         lambda *_a, **_k: [
             (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("127.0.0.1", 0))
         ],
@@ -53,7 +53,7 @@ async def test_dns_to_private_is_rejected(monkeypatch: pytest.MonkeyPatch) -> No
 @respx.mock
 async def test_redirect_is_not_followed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "app.llm.media_api.socket.getaddrinfo",
+        "app.llm.media_cdn.socket.getaddrinfo",
         lambda *_a, **_k: [(socket.AF_INET, socket.SOCK_STREAM, 0, "", ("8.8.8.8", 0))],
     )
     # Pin подменяет netloc на публичный IP; Host/SNI остаются cdn.example.
@@ -73,7 +73,7 @@ async def test_redirect_is_not_followed(monkeypatch: pytest.MonkeyPatch) -> None
 @respx.mock
 async def test_public_cdn_bytes_returned(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "app.llm.media_api.socket.getaddrinfo",
+        "app.llm.media_cdn.socket.getaddrinfo",
         lambda *_a, **_k: [(socket.AF_INET, socket.SOCK_STREAM, 0, "", ("8.8.8.8", 0))],
     )
     respx.get("https://8.8.8.8/out.png").mock(
@@ -89,10 +89,10 @@ async def test_public_cdn_bytes_returned(monkeypatch: pytest.MonkeyPatch) -> Non
 @respx.mock
 async def test_oversized_cdn_image_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "app.llm.media_api.socket.getaddrinfo",
+        "app.llm.media_cdn.socket.getaddrinfo",
         lambda *_a, **_k: [(socket.AF_INET, socket.SOCK_STREAM, 0, "", ("8.8.8.8", 0))],
     )
-    monkeypatch.setattr("app.llm.media_api.CDN_IMAGE_MAX_BYTES", 4)
+    monkeypatch.setattr("app.llm.media_cdn.CDN_IMAGE_MAX_BYTES", 4)
     respx.get("https://8.8.8.8/out.png").mock(
         return_value=httpx.Response(200, content=b"PNGDATA")
     )

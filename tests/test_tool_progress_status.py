@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.bot import chat_turn, history_prep, vision_turn
 from app.bot import runtime as R
 from app.llm.chat_runtime import ChatDelta
 from app.storage.assistant_storage import AssistantProfile
@@ -98,13 +99,21 @@ def _patch_turn(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(R.cost_tracker, "check_budget", _budget)
     monkeypatch.setattr(R.cost_tracker, "release_reservation", _release)
-    monkeypatch.setattr(R, "_active_profile", _profile_of)
-    monkeypatch.setattr(R, "_active_topic", _topic)
-    monkeypatch.setattr(R, "_prepare_messages", _history)
-    monkeypatch.setattr(R, "_prepare_messages_with_image", _history)
-    monkeypatch.setattr(R, "_remember_model_turn", _noop)
-    monkeypatch.setattr(R, "_send_extracted_images", _noop)
-    monkeypatch.setattr(R, "_send_outbound_media", _noop)
+    for module in (chat_turn, history_prep, vision_turn):
+        if hasattr(module, "cost_tracker"):
+            monkeypatch.setattr(module.cost_tracker, "check_budget", _budget)
+            monkeypatch.setattr(module.cost_tracker, "release_reservation", _release)
+        for name, value in (
+            ("_active_profile", _profile_of),
+            ("_active_topic", _topic),
+            ("_prepare_messages", _history),
+            ("_prepare_messages_with_image", _history),
+            ("_remember_model_turn", _noop),
+            ("_send_extracted_images", _noop),
+            ("_send_outbound_media", _noop),
+        ):
+            if hasattr(module, name):
+                monkeypatch.setattr(module, name, value)
 
 
 @pytest.mark.asyncio

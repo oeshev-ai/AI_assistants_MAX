@@ -98,7 +98,7 @@ async def test_generate_video_polza_success(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.llm.media_api.resolve_video_resource_url",
+        "app.llm.media_cdn.resolve_video_resource_url",
         lambda candidate, **_k: (candidate or _CDN, False, ()),
     )
     client = multi_client_factory(
@@ -157,7 +157,7 @@ async def test_generate_video_sends_reference_images(
 ) -> None:
     """Polza получает images, ProxyAPI при fallback — input_references."""
     monkeypatch.setattr(
-        "app.llm.media_api.resolve_video_resource_url",
+        "app.llm.media_cdn.resolve_video_resource_url",
         lambda candidate, **_k: (candidate or _CDN, False, ()),
     )
     client = multi_client_factory(
@@ -363,7 +363,7 @@ async def test_generate_video_poll_timeout_no_fallback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """After Polza accepts the job, poll timeout must not open ProxyAPI."""
-    monkeypatch.setattr("app.llm.media_api._VIDEO_POLL_MAX_SECONDS", 0.05)
+    monkeypatch.setattr("app.llm.video_api._VIDEO_POLL_MAX_SECONDS", 0.05)
     client = multi_client_factory(
         routes={"video": "polza", "image": "polza"},
         video_fallback="proxyapi",
@@ -406,8 +406,9 @@ async def test_proxyapi_poll_survives_connection_blip(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Оплаченная задача ProxyAPI не бросается на первом обрыве опроса."""
-    monkeypatch.setattr("app.llm.media_api._VIDEO_POLL_INTERVAL", 0.0)
-    monkeypatch.setattr("app.llm.media_api._VIDEO_RETRY_PAUSE", 0.0)
+    monkeypatch.setattr("app.llm.video_api._VIDEO_POLL_INTERVAL", 0.0)
+    monkeypatch.setattr("app.llm.video_api._VIDEO_RETRY_PAUSE", 0.0)
+    monkeypatch.setattr("app.llm.media_cdn._VIDEO_RETRY_PAUSE", 0.0)
     client = multi_client_factory(
         routes={"video": "polza", "image": "polza"},
         video_fallback="proxyapi",
@@ -443,9 +444,10 @@ async def test_generate_video_download_fail_no_fallback(
     multi_client_factory: Callable[..., AssistAIClient],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("app.llm.media_api._VIDEO_RETRY_PAUSE", 0.0)
+    monkeypatch.setattr("app.llm.video_api._VIDEO_RETRY_PAUSE", 0.0)
+    monkeypatch.setattr("app.llm.media_cdn._VIDEO_RETRY_PAUSE", 0.0)
     monkeypatch.setattr(
-        "app.llm.media_api.resolve_video_resource_url",
+        "app.llm.media_cdn.resolve_video_resource_url",
         lambda candidate, **_k: (candidate or _CDN, False, ()),
     )
     client = multi_client_factory(
@@ -491,9 +493,10 @@ async def test_polza_video_downloads_from_cdn_mirror(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """s3.polza.ai часто не открывается: тот же объект берётся с зеркала."""
-    monkeypatch.setattr("app.llm.media_api._VIDEO_RETRY_PAUSE", 0.0)
+    monkeypatch.setattr("app.llm.video_api._VIDEO_RETRY_PAUSE", 0.0)
+    monkeypatch.setattr("app.llm.media_cdn._VIDEO_RETRY_PAUSE", 0.0)
     monkeypatch.setattr(
-        "app.llm.media_api.resolve_video_resource_url",
+        "app.llm.media_cdn.resolve_video_resource_url",
         lambda candidate, **_k: (candidate or "", False, ()),
     )
     primary = "https://s3.polza.ai/media/clip.mp4"
@@ -530,9 +533,10 @@ async def test_polza_video_download_keeps_cdn_url(
     multi_client_factory: Callable[..., AssistAIClient],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("app.llm.media_api._VIDEO_RETRY_PAUSE", 0.0)
+    monkeypatch.setattr("app.llm.video_api._VIDEO_RETRY_PAUSE", 0.0)
+    monkeypatch.setattr("app.llm.media_cdn._VIDEO_RETRY_PAUSE", 0.0)
     monkeypatch.setattr(
-        "app.llm.media_api.resolve_video_resource_url",
+        "app.llm.media_cdn.resolve_video_resource_url",
         lambda candidate, **_k: (candidate or "", False, ()),
     )
     primary = "https://s3.polza.ai/media/clip.mp4"
@@ -573,9 +577,10 @@ async def test_proxy_video_download_keeps_the_job(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Оплаченная задача ProxyAPI остаётся в очереди, если файл не скачался."""
-    monkeypatch.setattr("app.llm.media_api._VIDEO_POLL_INTERVAL", 0.0)
-    monkeypatch.setattr("app.llm.media_api._VIDEO_RETRY_PAUSE", 0.0)
-    monkeypatch.setattr("app.llm.media_api._VIDEO_POLL_MAX_SECONDS", 5.0)
+    monkeypatch.setattr("app.llm.video_api._VIDEO_POLL_INTERVAL", 0.0)
+    monkeypatch.setattr("app.llm.video_api._VIDEO_RETRY_PAUSE", 0.0)
+    monkeypatch.setattr("app.llm.media_cdn._VIDEO_RETRY_PAUSE", 0.0)
+    monkeypatch.setattr("app.llm.video_api._VIDEO_POLL_MAX_SECONDS", 5.0)
     client = multi_client_factory(
         routes={"video": "proxyapi", "image": "proxyapi"},
     )

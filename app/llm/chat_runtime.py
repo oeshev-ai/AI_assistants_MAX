@@ -1,334 +1,74 @@
-"""Чат-рантайм: Function Calling loops, SSE deltas, usage accounting."""
+"""Чат-рантайм: Function Calling loops, SSE deltas, usage accounting.
+
+Реализация: ``chat_payload``, ``chat_delta``, ``chat_billing``.
+"""
 
 from __future__ import annotations
 
 import asyncio
-import json
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any
 
 import structlog
 
-from app.infra.cost_tracker import (
-    BudgetExceededError,
-    chat_cost_usd,
-    cost_tracker,
-    isolated_budget_reservation,
-)
 from app.infra.metrics import (
     note_input_refused,
     note_input_trim,
     note_provider_fallback,
 )
-from app.llm.context import content_chars
-from app.llm.errors import AssistAIError, fallback_reason
-from app.llm.models_config import (
-    clamp_max_tokens,
-    resolve_polza_text_model,
-    resolve_text_model,
+from app.llm.chat_billing import ChatBillingMixin
+from app.llm.chat_delta import (
+    ChatDelta,
+    ChatDeltaKind,
+    _assistant_stream_tool_message,
+    _tool_delta_text,
+    _ToolCallBuilder,
 )
+from app.llm.chat_payload import (
+    _INPUT_TOO_LARGE,
+    _LENGTH_MARK,
+    _adapt_rejected_stream_payload,
+    _apply_generation_options,
+    _as_text,
+    _attach_chat_tools,
+    _execute_tool_isolated,
+    _gpt6_chat_omit_tools,
+    _gpt6_chat_tools_need_reasoning_none,
+    _length_mark_suffix,
+    _needs_input_retry,
+    _needs_max_completion_tokens_retry,
+    _needs_stream_options_retry,
+    _reasoning_piece,
+    _swap_max_tokens_to_completion,
+)
+from app.llm.errors import AssistAIError, fallback_reason
+from app.llm.models_config import resolve_polza_text_model, resolve_text_model
 from app.llm.providers import ProviderConfig
 from app.llm.tooling import ToolRegistry
-from app.llm.transport import _CHAT_PATH, ProviderTransportMixin
+from app.llm.transport import _CHAT_PATH
 
 logger = structlog.get_logger("AssistAI.chat")
 
-
-def _as_text(content: Any) -> str:
-    """Приводит ``message.content`` к строке. Мультимодальный content сериализуется в JSON."""
-    if content is None:
-        return ""
-    if isinstance(content, str):
-        return content
-    return json.dumps(content, ensure_ascii=False)
-
-
-async def _execute_tool_isolated(tools: ToolRegistry, call: dict[str, Any]) -> str:
-    """Run one tool without inheriting the parent turn's budget reservation."""
-    async with isolated_budget_reservation():
-        return await tools.execute(call)
-
-
-def _reasoning_piece(delta: dict[str, Any]) -> str:
-    """Достаёт кусок рассуждения. DeepSeek кладёт его в ``reasoning_content``."""
-    for key in ("reasoning_content", "reasoning"):
-        value = delta.get(key)
-        if isinstance(value, str) and value:
-            return value
-    return ""
+__all__ = [
+    "_LENGTH_MARK",
+    "ChatDelta",
+    "ChatDeltaKind",
+    "ChatRuntimeMixin",
+    "_ToolCallBuilder",
+    "_adapt_rejected_stream_payload",
+    "_apply_generation_options",
+    "_attach_chat_tools",
+    "_gpt6_chat_omit_tools",
+    "_gpt6_chat_tools_need_reasoning_none",
+    "_length_mark_suffix",
+    "_needs_input_retry",
+    "_needs_max_completion_tokens_retry",
+    "_needs_stream_options_retry",
+    "_swap_max_tokens_to_completion",
+]
 
 
-# GPT-6: tools на chat/completions только с reasoning_effort=none.
-_GPT6_TOOLS_REASONING_NONE: frozenset[str] = frozenset(
-    {
-        "gpt-6-luna",
-        "gpt-6-luna-decisions",
-        "gpt-6-sol",
-        "gpt-6-terra",
-        "gpt-6.1-terra",
-    }
-)
-# GPT-6: tools на chat/completions не поддерживаются (нужен /v1/responses).
-# Каталог бота такие модели больше не предлагает; сет оставлен под будущие id.
-_GPT6_CHAT_OMIT_TOOLS: frozenset[str] = frozenset()
-
-
-def _normalize_openai_model_id(model_id: str) -> str:
-    name = model_id.strip().casefold()
-    if name.startswith("openai/"):
-        return name[len("openai/") :]
-    return name
-
-
-def _gpt6_chat_tools_need_reasoning_none(model_id: str) -> bool:
-    """True для GPT-6, где tools на chat/completions требуют ``reasoning_effort=none``."""
-    return _normalize_openai_model_id(model_id) in _GPT6_TOOLS_REASONING_NONE
-
-
-def _gpt6_chat_omit_tools(model_id: str) -> bool:
-    """True если tools на chat/completions для модели нельзя отправлять."""
-    return _normalize_openai_model_id(model_id) in _GPT6_CHAT_OMIT_TOOLS
-
-
-def _attach_chat_tools(
-    payload: dict[str, Any], tools: list[dict[str, Any]], model_id: str
-) -> None:
-    """Добавляет tools в chat/completions с учётом ограничений GPT-6."""
-    if not tools:
-        return
-    if _gpt6_chat_omit_tools(model_id):
-        logger.warning(
-            "chat_tools_omitted",
-            model=model_id,
-            reason="model requires /v1/responses for function tools",
-        )
-        return
-    payload["tools"] = tools
-    payload["tool_choice"] = "auto"
-    if _gpt6_chat_tools_need_reasoning_none(model_id):
-        payload["reasoning_effort"] = "none"
-
-
-def _apply_generation_options(
-    payload: dict[str, Any],
-    *,
-    response_format: dict[str, Any] | None,
-    temperature: float | None,
-    max_tokens: int | None,
-    reasoning: dict[str, Any] | None = None,
-    catalog_model: str | None = None,
-) -> None:
-    """Добавляет необязательные поля генерации, не трогая tools."""
-    if response_format is not None:
-        payload["response_format"] = response_format
-    if temperature is not None:
-        payload["temperature"] = temperature
-    if max_tokens is not None:
-        model_id = catalog_model if catalog_model is not None else payload.get("model")
-        payload["max_tokens"] = clamp_max_tokens(
-            model_id if isinstance(model_id, str) else None,
-            max_tokens,
-        )
-    if reasoning is not None:
-        payload["reasoning"] = reasoning
-
-
-_INPUT_TOO_LARGE = "Запрос слишком большой. Сократите текст или начните новую тему"
-_CONTEXT_MARKERS = (
-    "context_length_exceeded",
-    "maximum context length",
-    "too many tokens",
-    "context window",
-    "input too long",
-)
-
-
-def _needs_input_retry(exc: AssistAIError) -> bool:
-    """400 из-за длины входа: один повтор с урезанной историей, без fallback."""
-    if exc.status_code not in (400, None):
-        return False
-    text = (exc.message or "").casefold()
-    return any(marker in text for marker in _CONTEXT_MARKERS)
-
-
-def _needs_max_completion_tokens_retry(exc: AssistAIError) -> bool:
-    """True если провайдер отклонил ``max_tokens`` в пользу ``max_completion_tokens``."""
-    if exc.status_code not in (400, None):
-        return False
-    text = (exc.message or "").casefold()
-    return "max_completion_tokens" in text and "max_tokens" in text
-
-
-def _swap_max_tokens_to_completion(payload: dict[str, Any]) -> int | None:
-    """Перекладывает ``max_tokens`` → ``max_completion_tokens``. Возвращает лимит."""
-    value = payload.pop("max_tokens", None)
-    if value is None:
-        return None
-    payload["max_completion_tokens"] = value
-    return int(value)
-
-
-def _needs_stream_options_retry(exc: AssistAIError) -> bool:
-    """True если провайдер отклонил ``stream_options`` или ``include_usage``."""
-    if exc.status_code not in (400, None):
-        return False
-    text = (exc.message or "").casefold()
-    return "stream_options" in text or "include_usage" in text
-
-
-def _adapt_rejected_stream_payload(
-    exc: AssistAIError,
-    payload: dict[str, Any],
-    *,
-    allow_drop_stream_options: bool,
-    allow_remap_max_tokens: bool,
-) -> tuple[bool, bool] | None:
-    """Снимает поля, из-за которых стрим ответил 400.
-
-    Возвращает ``(dropped_stream_options, remapped_max_tokens)``
-    или ``None``, если повторять запрос нечем.
-    """
-    dropped = False
-    remapped = False
-    if (
-        allow_drop_stream_options
-        and "stream_options" in payload
-        and _needs_stream_options_retry(exc)
-    ):
-        payload.pop("stream_options", None)
-        dropped = True
-    if (
-        allow_remap_max_tokens
-        and "max_tokens" in payload
-        and _needs_max_completion_tokens_retry(exc)
-    ):
-        _swap_max_tokens_to_completion(payload)
-        remapped = True
-    if not dropped and not remapped:
-        return None
-    return dropped, remapped
-
-
-_LENGTH_MARK = "…ответ обрезан по лимиту длины"
-
-
-def _length_mark_suffix(text: str) -> str:
-    """Хвост к финальному ответу, если провайдер остановился по ``length``.
-
-    Пустая строка — пометка уже стоит. Иначе одна строка в конце хода.
-    """
-    if text.rstrip().endswith(_LENGTH_MARK):
-        return ""
-    if text.endswith("\n") or not text.strip():
-        return _LENGTH_MARK
-    return f"\n{_LENGTH_MARK}"
-
-
-def _tool_delta_text(call: dict[str, Any]) -> str:
-    """Имя инструмента и короткий preview аргументов для ``ChatDelta``."""
-    name = str(call["function"]["name"])
-    arguments = str(call["function"].get("arguments") or "")
-    preview = arguments if len(arguments) <= 120 else arguments[:117] + "..."
-    return f"{name} {preview}".rstrip()
-
-
-def _assistant_stream_tool_message(
-    reasoning: str,
-    content: str,
-    tool_calls: list[dict[str, Any]],
-) -> dict[str, Any]:
-    """Сообщение ассистента с tool_calls для следующего круга потока.
-
-    ``reasoning_content`` нужен DeepSeek: без него следующий запрос с tools
-    отвечает 400. В чат и в финальный ответ рассуждение не попадает.
-    """
-    payload: dict[str, Any] = {
-        "role": "assistant",
-        "tool_calls": tool_calls,
-    }
-    if reasoning:
-        payload["reasoning_content"] = reasoning
-    if content:
-        payload["content"] = content
-    return payload
-
-
-class _ToolCallBuilder:
-    """Склеивает ``delta.tool_calls``, которые в потоке приходят по кускам.
-
-    Имя пишется один раз: шлюз часто повторяет его в каждом дельте.
-    Продолжение без ``index`` относится к последнему открытому слоту,
-    а не к нулевому — иначе параллельные вызовы склеиваются.
-    """
-
-    def __init__(self) -> None:
-        self._calls: dict[int, dict[str, Any]] = {}
-        self._opened: list[int] = []
-
-    def add(self, delta_call: dict[str, Any]) -> None:
-        slot = self._open(self._index_of(delta_call))
-        call_id = delta_call.get("id")
-        if isinstance(call_id, str) and call_id:
-            slot["id"] = call_id
-        call_type = delta_call.get("type")
-        if isinstance(call_type, str) and call_type:
-            slot["type"] = call_type
-        function = delta_call.get("function")
-        if not isinstance(function, dict):
-            return
-        name = function.get("name")
-        if isinstance(name, str) and name and not slot["function"]["name"]:
-            slot["function"]["name"] = name
-        arguments = function.get("arguments")
-        if isinstance(arguments, str) and arguments:
-            slot["function"]["arguments"] += arguments
-
-    def calls(self) -> list[dict[str, Any]]:
-        return [self._calls[index] for index in sorted(self._calls)]
-
-    def _index_of(self, delta_call: dict[str, Any]) -> int:
-        if "index" not in delta_call or delta_call.get("index") is None:
-            return self._opened[-1] if self._opened else 0
-        try:
-            return int(delta_call["index"])
-        except (TypeError, ValueError):
-            return self._opened[-1] if self._opened else 0
-
-    def _open(self, index: int) -> dict[str, Any]:
-        slot = self._calls.get(index)
-        if slot is not None:
-            return slot
-        slot = {
-            "id": "",
-            "type": "function",
-            "function": {"name": "", "arguments": ""},
-        }
-        self._calls[index] = slot
-        self._opened.append(index)
-        return slot
-
-
-ChatDeltaKind = Literal["content", "tool", "notice"]
-
-
-@dataclass(frozen=True)
-class ChatDelta:
-    """Фрагмент потокового ответа ``stream_chat``.
-
-    ``content`` — кусок итогового текста.
-    ``tool`` — инструмент сейчас вызывается; в ``text`` имя и аргументы.
-    ``notice`` — служебная пометка только для чата. В ``messages`` и в историю
-    не пишется, иначе модель увидит её как часть своего ответа.
-    Чат успевает показать статус, пока вызов ещё идёт.
-    Рассуждения модели в чат не отдаются.
-    """
-
-    kind: ChatDeltaKind
-    text: str
-
-
-class ChatRuntimeMixin(ProviderTransportMixin):
+class ChatRuntimeMixin(ChatBillingMixin):
     """Миксин chat_completion / stream_chat для ``AssistAIClient``."""
 
     _tools: ToolRegistry
@@ -955,125 +695,6 @@ class ChatRuntimeMixin(ProviderTransportMixin):
                 tokens=tokens,
             )
         return fitted
-
-    async def _ensure_round_budget(self, messages: list[dict[str, Any]]) -> None:
-        """Reserve headroom for the next tool-loop round after the hold is burned.
-
-        Handlers reserve once for the turn; ``record`` only burns
-        ``min(reserved, actual)``. Later rounds may need a fresh hold so the
-        daily cap is checked again before another paid LLM call.
-        """
-        input_chars = sum(content_chars(m.get("content")) for m in messages)
-        estimated = cost_tracker.estimate_chat_cost(
-            input_chars=max(input_chars, 200), output_chars=400
-        )
-        try:
-            await cost_tracker.check_budget(estimated=estimated)
-        except BudgetExceededError:
-            raise
-
-    async def _bill_stream_round(
-        self,
-        messages: list[dict[str, Any]],
-        output_text: str,
-        *,
-        usage: dict[str, Any] | None,
-        model: str | None,
-        provider: ProviderConfig | None,
-    ) -> None:
-        """Один record на раунд stream: финальный usage-chunk или эвристика."""
-        provider_id = provider.id if provider is not None else None
-        if usage is None:
-            await self._record_chat_estimate(
-                messages,
-                output_text,
-                provider_id=provider_id,
-                provider=provider,
-            )
-            return
-        await self._record_chat_usage(
-            {"usage": usage, "model": model},
-            messages[:-1],
-            assistant_message=messages[-1] if messages else None,
-            provider_id=provider_id,
-            provider=provider,
-        )
-
-    async def _record_chat_usage(
-        self,
-        data: dict[str, Any],
-        messages: list[dict[str, Any]],
-        *,
-        assistant_message: dict[str, Any] | None = None,
-        provider_id: str | None = None,
-        provider: ProviderConfig | None = None,
-    ) -> None:
-        """Record spend from ``cost_rub``, token usage, or a chars heuristic."""
-        usage = data.get("usage") if isinstance(data, dict) else None
-        if not isinstance(usage, dict):
-            usage = None
-        prompt_tokens = None
-        completion_tokens = None
-        if usage is not None:
-            raw_in = usage.get("prompt_tokens")
-            raw_out = usage.get("completion_tokens")
-            if isinstance(raw_in, int) and not isinstance(raw_in, bool):
-                prompt_tokens = raw_in
-            if isinstance(raw_out, int) and not isinstance(raw_out, bool):
-                completion_tokens = raw_out
-        input_chars = sum(len(_as_text(m.get("content"))) for m in messages)
-        output_chars = 0
-        if isinstance(assistant_message, dict):
-            output_chars = len(_as_text(assistant_message.get("content")))
-            for call in assistant_message.get("tool_calls") or []:
-                if not isinstance(call, dict):
-                    continue
-                function = call.get("function")
-                if isinstance(function, dict):
-                    output_chars += len(str(function.get("arguments") or ""))
-        amount, source, rub = chat_cost_usd(
-            usage=usage,
-            provider=provider,
-            rub_per_usd=self.config.rub_per_usd,
-            prompt_tokens=prompt_tokens,
-            completion_tokens=completion_tokens,
-            input_chars=input_chars,
-            output_chars=output_chars,
-        )
-        model_name = data.get("model") if isinstance(data, dict) else None
-        await cost_tracker.record(
-            kind="chat",
-            amount_usd=amount,
-            provider=provider_id or self._endpoint("text").id,
-            model=model_name if isinstance(model_name, str) else None,
-            source=source,
-            cost_rub=rub,
-        )
-
-    async def _record_chat_estimate(
-        self,
-        messages: list[dict[str, Any]],
-        output_text: str,
-        *,
-        provider_id: str | None = None,
-        provider: ProviderConfig | None = None,
-    ) -> None:
-        """Estimate stream_chat spend when usage chunks are unavailable."""
-        input_chars = sum(content_chars(m.get("content")) for m in messages[:-1])
-        amount, source, rub = chat_cost_usd(
-            usage=None,
-            provider=provider,
-            rub_per_usd=self.config.rub_per_usd,
-            input_chars=input_chars,
-            output_chars=len(output_text),
-        )
-        await cost_tracker.record(
-            kind="chat",
-            amount_usd=amount,
-            provider=provider_id or self._endpoint("text").id,
-            source=source,
-            cost_rub=rub,
-        )
 
     @staticmethod
     def _extract_choice(data: dict[str, Any]) -> tuple[dict[str, Any], str]:

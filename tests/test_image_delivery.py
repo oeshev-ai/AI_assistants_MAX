@@ -214,7 +214,7 @@ async def test_send_failure_schedules_the_same_url(
     async def _boom(_url: str) -> bytes:
         raise AssistAIError("Не удалось скачать изображение с CDN провайдера.")
 
-    monkeypatch.setattr("app.bot.runtime._download_image_url", _boom)
+    monkeypatch.setattr("app.bot.outbound_media._download_image_url", _boom)
     try:
         with pytest.raises(AssistAIError) as info:
             await _send_generated_image(
@@ -397,8 +397,8 @@ async def test_telegram_disconnect_retries_photo_then_keeps_the_url(
     async def _no_sleep(_seconds: float) -> None:
         return None
 
-    monkeypatch.setattr("app.bot.runtime._download_image_url", _png)
-    monkeypatch.setattr("app.bot.runtime.asyncio.sleep", _no_sleep)
+    monkeypatch.setattr("app.bot.outbound_media._download_image_url", _png)
+    monkeypatch.setattr("app.bot.outbound_media.asyncio.sleep", _no_sleep)
     try:
         with pytest.raises(AssistAIError) as info:
             await _send_generated_image(
@@ -436,7 +436,7 @@ async def test_messenger_rejection_keeps_the_paid_url(
     async def _png(_url: str) -> bytes:
         return b"png"
 
-    monkeypatch.setattr("app.bot.runtime._download_image_url", _png)
+    monkeypatch.setattr("app.bot.outbound_media._download_image_url", _png)
     try:
         with pytest.raises(AssistAIError) as info:
             await _send_generated_image(
@@ -464,8 +464,8 @@ async def test_telegram_disconnect_photo_succeeds_on_retry(
     async def _no_sleep(_seconds: float) -> None:
         return None
 
-    monkeypatch.setattr("app.bot.runtime._download_image_url", _png)
-    monkeypatch.setattr("app.bot.runtime.asyncio.sleep", _no_sleep)
+    monkeypatch.setattr("app.bot.outbound_media._download_image_url", _png)
+    monkeypatch.setattr("app.bot.outbound_media.asyncio.sleep", _no_sleep)
     sent = await _send_generated_image(
         message,  # type: ignore[arg-type]
         "https://s3-alt.polza.ai/paid.png",

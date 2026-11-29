@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from app.bot import runtime
+from app.bot import runtime, text_delivery
 from app.bot.max_text import (
     MAX_TEXT_LIMIT,
     MAX_TEXT_SAFE,
@@ -138,7 +138,7 @@ async def test_edit_stream_and_overflow_share_character_cut() -> None:
 
 
 async def test_send_text_retries_when_telegram_says_too_long(monkeypatch) -> None:
-    monkeypatch.setattr(runtime, "MAX_TEXT_SAFE", 8)
+    monkeypatch.setattr(text_delivery, "MAX_TEXT_SAFE", 8)
     sent: list[str] = []
     failed = False
 
@@ -156,7 +156,7 @@ async def test_send_text_retries_when_telegram_says_too_long(monkeypatch) -> Non
 
 
 async def test_send_text_swallows_other_bad_request(monkeypatch) -> None:
-    monkeypatch.setattr(runtime, "MAX_TEXT_SAFE", 4)
+    monkeypatch.setattr(text_delivery, "MAX_TEXT_SAFE", 4)
     sent: list[str] = []
 
     class _Message:
@@ -180,13 +180,13 @@ def _flood(text: str, retry_after: int = 2) -> TelegramRetryAfter:
 
 
 async def test_send_text_waits_out_flood_and_sends_the_rest(monkeypatch) -> None:
-    monkeypatch.setattr(runtime, "MAX_TEXT_SAFE", 4)
+    monkeypatch.setattr(text_delivery, "MAX_TEXT_SAFE", 4)
     sleeps: list[float] = []
 
     async def _sleep(seconds: float) -> None:
         sleeps.append(seconds)
 
-    monkeypatch.setattr(runtime.asyncio, "sleep", _sleep)
+    monkeypatch.setattr(text_delivery.asyncio, "sleep", _sleep)
     attempts: list[str] = []
     delivered: list[str] = []
 
@@ -208,7 +208,7 @@ async def test_send_text_long_flood_does_not_wait(monkeypatch) -> None:
     async def _sleep(seconds: float) -> None:
         sleeps.append(seconds)
 
-    monkeypatch.setattr(runtime.asyncio, "sleep", _sleep)
+    monkeypatch.setattr(text_delivery.asyncio, "sleep", _sleep)
 
     class _Message:
         async def answer(self, value: str) -> None:
@@ -224,7 +224,7 @@ async def test_send_text_second_flood_does_not_raise(monkeypatch) -> None:
     async def _sleep(seconds: float) -> None:
         sleeps.append(seconds)
 
-    monkeypatch.setattr(runtime.asyncio, "sleep", _sleep)
+    monkeypatch.setattr(text_delivery.asyncio, "sleep", _sleep)
 
     class _Message:
         async def answer(self, value: str) -> None:
@@ -240,7 +240,7 @@ async def test_edit_stream_retries_after_flood(monkeypatch) -> None:
     async def _sleep(seconds: float) -> None:
         sleeps.append(seconds)
 
-    monkeypatch.setattr(runtime.asyncio, "sleep", _sleep)
+    monkeypatch.setattr(text_delivery.asyncio, "sleep", _sleep)
     edits: list[str] = []
 
     class _Status:
@@ -263,7 +263,7 @@ async def test_edit_or_answer_retries_short_flood_and_skips_a_long_one(
     async def _sleep(seconds: float) -> None:
         sleeps.append(seconds)
 
-    monkeypatch.setattr(runtime.asyncio, "sleep", _sleep)
+    monkeypatch.setattr(text_delivery.asyncio, "sleep", _sleep)
 
     class _Menu:
         def __init__(self, retry_after: int, *, always: bool = False) -> None:
@@ -280,7 +280,7 @@ async def test_edit_or_answer_retries_short_flood_and_skips_a_long_one(
         def __init__(self, message: _Menu) -> None:
             self.message = message
 
-    monkeypatch.setattr(runtime, "Message", _Menu)
+    monkeypatch.setattr(text_delivery, "Message", _Menu)
     short = _Menu(4)
     await runtime._edit_or_answer(_Query(short), "меню")  # type: ignore[arg-type]
     assert sleeps == [4]
@@ -299,7 +299,7 @@ async def test_document_send_waits_only_a_short_flood(monkeypatch) -> None:
     async def _sleep(seconds: float) -> None:
         sleeps.append(seconds)
 
-    monkeypatch.setattr(runtime.asyncio, "sleep", _sleep)
+    monkeypatch.setattr(text_delivery.asyncio, "sleep", _sleep)
     calls = 0
 
     class _Chat:

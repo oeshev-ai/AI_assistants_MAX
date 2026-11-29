@@ -37,7 +37,7 @@ def test_same_host_http_falls_back() -> None:
 
 def test_public_cdn_https_without_auth(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "app.llm.media_api.socket.getaddrinfo",
+        "app.llm.media_cdn.socket.getaddrinfo",
         lambda *_a, **_k: [(socket.AF_INET, socket.SOCK_STREAM, 0, "", ("8.8.8.8", 0))],
     )
     url, with_auth, pins = resolve_video_resource_url(
@@ -52,7 +52,7 @@ def test_public_cdn_https_without_auth(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_dns_rebinding_to_loopback_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "app.llm.media_api.socket.getaddrinfo",
+        "app.llm.media_cdn.socket.getaddrinfo",
         lambda *_a, **_k: [
             (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("127.0.0.1", 0))
         ],
@@ -69,7 +69,7 @@ def test_dns_rebinding_to_loopback_falls_back(monkeypatch: pytest.MonkeyPatch) -
 
 def test_mixed_public_private_dns_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "app.llm.media_api.socket.getaddrinfo",
+        "app.llm.media_cdn.socket.getaddrinfo",
         lambda *_a, **_k: [
             (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("8.8.8.8", 0)),
             (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("127.0.0.1", 0)),
@@ -119,7 +119,7 @@ def test_dns_failure_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     def boom(*_a: object, **_k: object) -> list[object]:
         raise socket.gaierror("name not resolved")
 
-    monkeypatch.setattr("app.llm.media_api.socket.getaddrinfo", boom)
+    monkeypatch.setattr("app.llm.media_cdn.socket.getaddrinfo", boom)
     url, with_auth, pins = resolve_video_resource_url(
         "https://unknown-cdn.example/video.mp4",
         provider_base_url=PROVIDER,

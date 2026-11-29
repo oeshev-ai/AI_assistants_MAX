@@ -1,19 +1,19 @@
-"""Генерация и редактирование изображений, ImageModelScope, sizing."""
+"""Генерация и редактирование изображений.
+
+Реализация: ``image_scope``, ``image_sizing``, ``image_tool``; mixin ниже.
+"""
 
 from __future__ import annotations
 
 import asyncio
-import json
-import re
 from collections.abc import Awaitable, Callable
-from contextvars import ContextVar, Token
-from typing import TYPE_CHECKING, Any, Literal, Self
+from typing import Any
 
 import httpx
 import structlog
 
 from app.infra.circuit_breaker import CircuitBreakerError, get_breaker
-from app.infra.cost_tracker import BudgetExceededError, cost_tracker, get_billing_user
+from app.infra.cost_tracker import cost_tracker, get_billing_user
 from app.infra.metrics import note_provider_fallback
 from app.infra.security import security
 from app.llm import polza_media
@@ -23,8 +23,28 @@ from app.llm.errors import (
     fallback_reason,
     is_rate_limited,
 )
+from app.llm.image_scope import (
+    IMAGE_BACKGROUNDS,
+    ImageModelScope,
+    _get_generation_ids,
+    _set_generation_ids,
+    current_image_as_file,
+    generated_image_records,
+    note_generation_id,
+)
+from app.llm.image_sizing import (
+    _OPENAI_SIZE_ALIASES,
+    ImageModelFamily,
+    _image_generation_body,
+    _image_params_rejected,
+    _image_records,
+    _usage_dict,
+    _without_image_params,
+    image_model_family,
+    openai_background,
+)
+from app.llm.image_tool import GenerateImageTool
 from app.llm.providers import ProviderConfig
-from app.llm.tooling import BaseTool, _error_json, _exception_text
 from app.llm.transport import (
     _IMAGE_READ_TIMEOUT,
     _IMAGES_EDIT_PATH,
@@ -41,381 +61,24 @@ from app.llm.transport import (
 
 logger = structlog.get_logger("AssistAI.image")
 
-if TYPE_CHECKING:
-    from app.llm.assist_ai import AssistAIClient
-
-_REQUEST_IMAGE_MODEL: ContextVar[str | None] = ContextVar(
-    "request_image_model", default=None
-)
-_REQUEST_IMAGE_SIZE: ContextVar[str | None] = ContextVar(
-    "request_image_size", default=None
-)
-_REQUEST_IMAGE_BACKGROUND: ContextVar[str | None] = ContextVar(
-    "request_image_background", default=None
-)
-_REQUEST_IMAGE_AS_FILE: ContextVar[dict[str, bool] | None] = ContextVar(
-    "request_image_as_file", default=None
-)
-IMAGE_BACKGROUNDS = ("auto", "transparent", "opaque")
-_REQUEST_IMAGES: ContextVar[list[dict[str, str]] | None] = ContextVar(
-    "request_generated_images", default=None
-)
-_GENERATION_IDS: ContextVar[list[str | None] | None] = ContextVar(
-    "assist_ai_generation_ids", default=None
-)
-
-
-def _set_generation_ids(ids: list[str | None]) -> None:
-    """Store image generation ids for the current asyncio task only."""
-    _GENERATION_IDS.set(list(ids))
-
-
-def _get_generation_ids() -> list[str | None]:
-    value = _GENERATION_IDS.get()
-    return list(value) if value else []
-
-
-def current_image_as_file(model_id: str | None) -> bool:
-    """Флаг «файлом» для модели текущего хода. Вне хода — фото."""
-    if not isinstance(model_id, str) or not model_id.strip():
-        return False
-    flags = _REQUEST_IMAGE_AS_FILE.get()
-    if not isinstance(flags, dict):
-        return False
-    return flags.get(model_id.strip()) is True
-
-
-def generated_image_records() -> list[dict[str, str]]:
-    """Картинки generate_image этого хода, без служебных generation_id."""
-    bucket = _REQUEST_IMAGES.get() or []
-    records: list[dict[str, str]] = []
-    for item in bucket:
-        kind = item.get("type")
-        value = item.get("value")
-        if kind in {"url", "base64"} and isinstance(value, str) and value:
-            records.append({"type": kind, "value": value})
-    return records
-
-
-def _user_photo_count() -> int:
-    """Фото пользователя в текущем ходе. Импорт локальный: media_tools → image_ops."""
-    from app.media.media_tools import get_user_media
-
-    return sum(1 for item in get_user_media() if item.kind == "image" and item.data)
-
-
-# FLUX принимает ярус разрешения, а не пиксели вроде 1024x1024.
-_FLUX_SIZE_TIERS: tuple[tuple[int, str], ...] = (
-    (768, "768"),
-    (1024, "1K"),
-    (1536, "1.5K"),
-    (2048, "2K"),
-    (4096, "4K"),
-)
-_FLUX_TIER_NAMES: dict[str, str] = {name.upper(): name for _, name in _FLUX_SIZE_TIERS}
-_FLUX_ASPECTS: tuple[tuple[int, int], ...] = (
-    (1, 1),
-    (5, 4),
-    (4, 5),
-    (4, 3),
-    (3, 4),
-    (3, 2),
-    (2, 3),
-    (16, 9),
-    (9, 16),
-    (21, 9),
-    (9, 21),
-)
-_PIXEL_SIZE = re.compile(r"(\d+)\s*[xX×]\s*(\d+)")
-_ASPECT_RATIO = re.compile(r"^(\d+)\s*:\s*(\d+)$")
-ImageModelFamily = Literal["openai", "flux", "qwen", "seedream", "recraft", "banana"]
-
-
-class ImageModelScope:
-    """На время запроса подставляет image-модель персоны и собирает картинки.
-
-    Если модель сама передала ``model``, её значение важнее.
-    Размер персоны важнее аргумента ``size`` инструмента: выбор в настройках
-    должен дойти до провайдера. Пустой размер персоны оставляет аргумент
-    инструмента, а если его нет — ``1024x1024``.
-    Байты и URL из ``generate_image`` копятся в ``images`` и не уходят
-    обратно в контекст текстовой модели.
-    """
-
-    def __init__(
-        self,
-        model: str | None,
-        size: str | None = None,
-        background: str | None = None,
-        as_file: dict[str, bool] | None = None,
-    ) -> None:
-        self._model = (
-            model.strip() if isinstance(model, str) and model.strip() else None
-        )
-        self._size = size.strip() if isinstance(size, str) and size.strip() else None
-        self._background = (
-            background.strip()
-            if isinstance(background, str) and background.strip()
-            else None
-        )
-        self._as_file = dict(as_file) if isinstance(as_file, dict) else {}
-        self.images: list[dict[str, str]] = []
-        self._token: Token[str | None] | None = None
-        self._size_token: Token[str | None] | None = None
-        self._background_token: Token[str | None] | None = None
-        self._as_file_token: Token[dict[str, bool] | None] | None = None
-        self._images_token: Token[list[dict[str, str]] | None] | None = None
-
-    def __enter__(self) -> Self:
-        self._token = _REQUEST_IMAGE_MODEL.set(self._model)
-        self._size_token = _REQUEST_IMAGE_SIZE.set(self._size)
-        self._background_token = _REQUEST_IMAGE_BACKGROUND.set(self._background)
-        self._as_file_token = _REQUEST_IMAGE_AS_FILE.set(self._as_file)
-        self._images_token = _REQUEST_IMAGES.set(self.images)
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        if self._images_token is not None:
-            _REQUEST_IMAGES.reset(self._images_token)
-        if self._as_file_token is not None:
-            _REQUEST_IMAGE_AS_FILE.reset(self._as_file_token)
-        if self._background_token is not None:
-            _REQUEST_IMAGE_BACKGROUND.reset(self._background_token)
-        if self._size_token is not None:
-            _REQUEST_IMAGE_SIZE.reset(self._size_token)
-        if self._token is not None:
-            _REQUEST_IMAGE_MODEL.reset(self._token)
-
-
-class GenerateImageTool(BaseTool):
-    """Генерация изображения через ``AssistAIClient.generate_image``.
-
-    Модель вызывает инструмент, когда пользователь просит картинку.
-    Клиент передаётся снаружи: HTTP и выбор модели по умолчанию остаются в нём.
-    """
-
-    def __init__(self, client: AssistAIClient) -> None:
-        self._client = client
-
-    @property
-    def name(self) -> str:
-        return "generate_image"
-
-    @property
-    def description(self) -> str:
-        return (
-            "Сгенерировать изображение по текстовому описанию. "
-            "Вызывай, когда пользователь просит нарисовать, сгенерировать или "
-            "создать изображение, картинку, схему или иллюстрацию. "
-            "Не отвечай, что не умеешь рисовать: используй этот инструмент. "
-            "Если модель генерации не указана, берётся модель по умолчанию клиента."
-        )
-
-    @property
-    def parameters(self) -> dict[str, Any]:
-        return {
-            "type": "object",
-            "properties": {
-                "prompt": {
-                    "type": "string",
-                    "description": (
-                        "Детальное описание изображения на русском или английском."
-                    ),
-                },
-                "model": {
-                    "type": "string",
-                    "description": (
-                        "Модель генерации, например openai/gpt-image-2.6-flare. "
-                        "Необязательно."
-                    ),
-                },
-                "size": {
-                    "type": "string",
-                    "description": (
-                        "Не передавай. Размер берётся из настроек персоны. "
-                        "Аргумент используется только если в настройках размера нет."
-                    ),
-                },
-            },
-            "required": ["prompt"],
-            "additionalProperties": False,
-        }
-
-    async def execute(self, **kwargs: Any) -> str:
-        """Генерирует картинку и возвращает короткий JSON для текстовой модели.
-
-        Сами URL и base64 складываются в ``ImageModelScope`` и в ответ модели
-        не попадают: иначе следующий запрос превышает лимит контекста.
-        Ошибки аргументов и ProxyAPI становятся ``{"error": "..."}``.
-        """
-        prompt = kwargs.get("prompt")
-        model = kwargs.get("model")
-        raw_size = kwargs.get("size")
-        if not isinstance(prompt, str) or not prompt.strip():
-            return _error_json(
-                "Параметр prompt обязателен и должен быть непустой строкой."
-            )
-        if model is not None and not isinstance(model, str):
-            return _error_json("Параметр model должен быть строкой.")
-        scoped = _REQUEST_IMAGE_SIZE.get()
-        if isinstance(scoped, str) and scoped.strip():
-            size = scoped.strip()
-        elif raw_size is None:
-            size = "1024x1024"
-        elif not isinstance(raw_size, str) or not raw_size.strip():
-            return _error_json("Параметр size должен быть строкой, например 1024x1024.")
-        else:
-            size = raw_size.strip()
-        selected_model = (
-            model.strip() if isinstance(model, str) and model.strip() else None
-        )
-        if selected_model is None:
-            selected_model = _REQUEST_IMAGE_MODEL.get()
-        background = _REQUEST_IMAGE_BACKGROUND.get()
-        if (
-            selected_model is not None
-            and image_model_family(selected_model) != "openai"
-        ):
-            background = None
-        used_model = selected_model or self._client.config.default_image_model
-        from app.infra.cost_tracker import get_billing_user
-        from app.infra.image_gate import image_user_slot
-        from app.infra.rate_limiter import rate_limiter
-
-        user_id = get_billing_user()
-        if user_id is not None and not await rate_limiter.consume_image_bucket(
-            user_id, "image_generate"
-        ):
-            retry_after = await rate_limiter.get_retry_after(user_id, "image_generate")
-            return _error_json(
-                "Слишком много запросов картинок. "
-                f"Подождите {int(retry_after) or 60} секунд."
-            )
-        try:
-            import app.infra.job_queue as job_queue
-
-            async with image_user_slot(user_id):
-                images = await job_queue.generate_image(
-                    self._client,
-                    prompt.strip(),
-                    selected_model,
-                    size.strip(),
-                    background=background,
-                )
-        except BudgetExceededError as exc:
-            logger.warning("generate_image_budget_exceeded", error=exc.message)
-            return _error_json(exc.message)
-        except AssistAIError as exc:
-            logger.error("generate_image: %s", exc.message)
-            from app.bot.image_retry import image_failure_reply
-            from app.infra.cost_tracker import get_billing_user
-            from app.storage.upload_sessions import get_upload_request_context
-
-            ctx = get_upload_request_context()
-            billed = get_billing_user()
-            user_id = ctx.user_id if ctx is not None else billed
-            chat_id = ctx.chat_id if ctx is not None else user_id
-            if chat_id is not None and user_id is not None:
-                return _error_json(
-                    await image_failure_reply(
-                        chat_id,
-                        user_id,
-                        exc,
-                        as_file=current_image_as_file(used_model),
-                    )
-                )
-            return _error_json(exc.message)
-        except (TypeError, ValueError) as exc:
-            logger.error("generate_image: %s", exc)
-            return _error_json(_exception_text(exc))
-        except Exception as exc:
-            logger.exception("generate_image: непредвиденная ошибка")
-            return _error_json(_exception_text(exc))
-
-        generation_ids = _get_generation_ids()
-        packed = []
-        for index, image in enumerate(images):
-            item = {
-                "type": "url"
-                if image.startswith(("http://", "https://"))
-                else "base64",
-                "value": image,
-                "model": used_model,
-            }
-            if index < len(generation_ids):
-                generation_id = generation_ids[index]
-                if isinstance(generation_id, str) and generation_id:
-                    item["generation_id"] = generation_id
-            packed.append(item)
-        bucket = _REQUEST_IMAGES.get()
-        reference_indexes: list[int] = []
-        if bucket is None:
-            logger.warning(
-                "generate_image: нет ImageModelScope, картинки некому отдать в чат"
-            )
-        else:
-            prior = sum(
-                1
-                for item in bucket
-                if item.get("type") in {"url", "base64"} and item.get("value")
-            )
-            start = _user_photo_count() + prior
-            reference_indexes = list(range(start, start + len(packed)))
-            bucket.extend(packed)
-        logger.info("generate_image: получено изображений=%s", len(packed))
-        payload: dict[str, Any] = {
-            "status": "success",
-            "image_count": len(packed),
-            "images": [{"type": item["type"]} for item in packed],
-            "prompt": prompt.strip(),
-            "note": (
-                "Изображение уже передаётся пользователю в чат. "
-                "Если это референс для ролика, передай reference_indexes "
-                "в generate_video. Не вставляй base64 и не вызывай инструмент "
-                "повторно. Кратко подтверди, что картинка готова."
-            ),
-        }
-        if reference_indexes:
-            payload["reference_indexes"] = reference_indexes
-        return json.dumps(payload, ensure_ascii=False)
-
-
-def note_generation_id(generation_id: str | None) -> None:
-    """Кладёт id в scope текущего хода. В JSON для модели его не добавляют."""
-    if not isinstance(generation_id, str) or not generation_id:
-        return
-    bucket = _REQUEST_IMAGES.get()
-    if bucket is None:
-        return
-    bucket.append({"generation_id": generation_id})
-
-
-def image_model_family(model: str) -> ImageModelFamily:
-    """Семейство image-модели: от него зависит формат размера в запросе."""
-    lowered = model.casefold()
-    if "flux" in lowered or "black-forest" in lowered:
-        return "flux"
-    if "qwen-image" in lowered:
-        return "qwen"
-    if "seedream" in lowered or "bytedance-seed" in lowered:
-        return "seedream"
-    if "recraft" in lowered:
-        return "recraft"
-    if "nano-banana" in lowered or "gemini-nano-banana" in lowered:
-        return "banana"
-    return "openai"
-
-
-def openai_background(model: str, requested: str | None, *, edit: bool) -> str | None:
-    """Фон GPT Image. Правка всегда ``auto``. Остальные семейства поле не шлют."""
-    if image_model_family(model) != "openai":
-        return None
-    if edit:
-        return "auto"
-    cleaned = (requested or "auto").strip().casefold()
-    if cleaned not in IMAGE_BACKGROUNDS:
-        return "auto"
-    return cleaned
+__all__ = [
+    "IMAGE_BACKGROUNDS",
+    "GenerateImageTool",
+    "ImageModelFamily",
+    "ImageModelScope",
+    "ImageOpsMixin",
+    "_get_generation_ids",
+    "_image_generation_body",
+    "_set_generation_ids",
+    "current_image_as_file",
+    "generated_image_records",
+    "image_model_family",
+    "max_edit_images",
+    "note_generation_id",
+    "openai_background",
+    "prepare_edit_files",
+    "supports_multi_image",
+]
 
 
 def supports_multi_image(model_id: str, provider: ProviderConfig | None = None) -> bool:
@@ -463,216 +126,6 @@ def prepare_edit_files(
         f"Модель {model_id} не принимает несколько изображений. "
         "Выберите другую в настройках или опишите словами, что взять со второго фото."
     )
-
-
-def _snap_aspect_ratio(width: int, height: int) -> str:
-    """Ближайшее соотношение сторон из набора, который понимает FLUX."""
-    if width <= 0 or height <= 0:
-        return "1:1"
-    target = width / height
-    numer, denom = min(
-        _FLUX_ASPECTS,
-        key=lambda item: abs((item[0] / item[1]) - target),
-    )
-    return f"{numer}:{denom}"
-
-
-def _normalize_aspect_ratio(value: str) -> str | None:
-    """``16:9`` / ``16 : 9`` → ``16:9``. Иначе ``None``."""
-    match = _ASPECT_RATIO.fullmatch(value.strip())
-    if match is None:
-        return None
-    return f"{int(match.group(1))}:{int(match.group(2))}"
-
-
-def _flux_size_fields(cleaned: str) -> dict[str, Any]:
-    """Ярус FLUX и при необходимости ``aspect_ratio`` из пикселей."""
-    known = _FLUX_TIER_NAMES.get(cleaned.upper())
-    if known is not None:
-        return {"size": known}
-    match = _PIXEL_SIZE.fullmatch(cleaned)
-    if match is None:
-        return {"size": cleaned}
-    width = int(match.group(1))
-    height = int(match.group(2))
-    long_side = max(width, height)
-    tier = min(
-        _FLUX_SIZE_TIERS,
-        key=lambda item: (abs(item[0] - long_side), item[0]),
-    )[1]
-    fields: dict[str, Any] = {"size": tier}
-    ratio = _snap_aspect_ratio(width, height)
-    if ratio != "1:1":
-        fields["aspect_ratio"] = ratio
-    return fields
-
-
-def _qwen_size_fields(cleaned: str) -> dict[str, Any]:
-    """Qwen: ``aspect_ratio``, пиксели дополнительно как ``size``."""
-    aspect = _normalize_aspect_ratio(cleaned)
-    if aspect is not None:
-        return {"aspect_ratio": aspect}
-    match = _PIXEL_SIZE.fullmatch(cleaned)
-    if match is not None:
-        width = int(match.group(1))
-        height = int(match.group(2))
-        return {
-            "aspect_ratio": _snap_aspect_ratio(width, height),
-            "size": f"{width}x{height}",
-        }
-    known = _FLUX_TIER_NAMES.get(cleaned.upper())
-    if known is not None:
-        return {"aspect_ratio": "1:1"}
-    return {"aspect_ratio": cleaned}
-
-
-def _seedream_size_fields(cleaned: str) -> dict[str, Any]:
-    """Seedream: ``size_preset`` или ``width``/``height``, не OpenAI ``size``."""
-    known = _FLUX_TIER_NAMES.get(cleaned.upper())
-    if known is not None:
-        return {"size_preset": known}
-    match = _PIXEL_SIZE.fullmatch(cleaned)
-    if match is not None:
-        return {
-            "width": int(match.group(1)),
-            "height": int(match.group(2)),
-        }
-    aspect = _normalize_aspect_ratio(cleaned)
-    if aspect is not None:
-        return {"size_preset": "1K", "aspect_ratio": aspect}
-    return {"size_preset": cleaned}
-
-
-def _recraft_size_fields(cleaned: str) -> dict[str, Any]:
-    """Recraft предпочитает ``size`` как ``w:h``; пиксели сводим к соотношению."""
-    aspect = _normalize_aspect_ratio(cleaned)
-    if aspect is not None:
-        return {"size": aspect}
-    match = _PIXEL_SIZE.fullmatch(cleaned)
-    if match is not None:
-        return {
-            "size": _snap_aspect_ratio(int(match.group(1)), int(match.group(2))),
-        }
-    return {"size": cleaned}
-
-
-def _banana_size_fields(cleaned: str) -> dict[str, Any]:
-    """Nano Banana: ``image_resolution`` (1K/2K/4K) и при необходимости aspect."""
-    known = _FLUX_TIER_NAMES.get(cleaned.upper())
-    if known is not None:
-        return {"image_resolution": known}
-    aspect = _normalize_aspect_ratio(cleaned)
-    if aspect is not None:
-        return {"aspect_ratio": aspect, "image_resolution": "1K"}
-    match = _PIXEL_SIZE.fullmatch(cleaned)
-    if match is not None:
-        width = int(match.group(1))
-        height = int(match.group(2))
-        long_side = max(width, height)
-        tier = min(
-            _FLUX_SIZE_TIERS,
-            key=lambda item: (abs(item[0] - long_side), item[0]),
-        )[1]
-        fields: dict[str, Any] = {"image_resolution": tier}
-        ratio = _snap_aspect_ratio(width, height)
-        if ratio != "1:1":
-            fields["aspect_ratio"] = ratio
-        return fields
-    return {"image_resolution": cleaned}
-
-
-_OPENAI_SIZE_ALIASES = {
-    "1024x1792": "1024x1536",
-    "1792x1024": "1536x1024",
-}
-_IMAGE_PARAM_REJECTED = re.compile(
-    r"complexity|quality|unknown|unsupported", re.IGNORECASE
-)
-
-
-def _image_params_rejected(exc: AssistAIError, payload: dict[str, Any]) -> bool:
-    """True, если 400 похож на отказ от quality/complexity и их ещё можно убрать."""
-    if exc.status_code != 400:
-        return False
-    if "quality" not in payload and "complexity" not in payload:
-        return False
-    return _IMAGE_PARAM_REJECTED.search(exc.message) is not None
-
-
-def _image_records(data: dict[str, Any]) -> list[dict[str, str]]:
-    """URL или base64 и, если провайдер прислал, ``generation_id``."""
-    records: list[dict[str, str]] = []
-    raw_items = data.get("data")
-    if not isinstance(raw_items, list):
-        return records
-    for item in raw_items:
-        if not isinstance(item, dict):
-            continue
-        url = item.get("url")
-        encoded = item.get("b64_json")
-        if isinstance(url, str) and url:
-            record = {"type": "url", "value": url}
-        elif isinstance(encoded, str) and encoded:
-            record = {"type": "base64", "value": encoded}
-        else:
-            continue
-        generation_id = item.get("generation_id")
-        if isinstance(generation_id, str) and generation_id:
-            record["generation_id"] = generation_id
-        records.append(record)
-    return records
-
-
-def _usage_dict(data: dict[str, Any]) -> dict[str, Any] | None:
-    usage = data.get("usage")
-    return usage if isinstance(usage, dict) else None
-
-
-def _without_image_params(payload: dict[str, Any]) -> dict[str, Any]:
-    return {
-        key: value
-        for key, value in payload.items()
-        if key not in {"quality", "complexity"}
-    }
-
-
-def _image_generation_body(
-    model: str,
-    prompt: str,
-    size: str,
-    *,
-    quality: str | None = None,
-    background: str | None = None,
-) -> dict[str, Any]:
-    """Тело ``images/generations`` с учётом семейства модели.
-
-    ``complexity`` не отправляется: на ProxyAPI разницы low/high не было.
-    ``background`` — только у GPT Image.
-    """
-    fields: dict[str, Any] = {"model": model, "prompt": prompt, "n": 1}
-    cleaned = size.strip()
-    family = image_model_family(model)
-    if family == "openai":
-        fields["size"] = _OPENAI_SIZE_ALIASES.get(cleaned, cleaned)
-        if quality:
-            fields["quality"] = quality
-        if background:
-            fields["background"] = background
-        return fields
-    if family == "flux":
-        fields.update(_flux_size_fields(cleaned))
-        return fields
-    if family == "qwen":
-        fields.update(_qwen_size_fields(cleaned))
-        return fields
-    if family == "seedream":
-        fields.update(_seedream_size_fields(cleaned))
-        return fields
-    if family == "banana":
-        fields.update(_banana_size_fields(cleaned))
-        return fields
-    fields.update(_recraft_size_fields(cleaned))
-    return fields
 
 
 class ImageOpsMixin(ProviderTransportMixin):

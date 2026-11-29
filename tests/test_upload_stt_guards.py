@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 import app.bot.runtime as runtime
+import app.bot.upload_flow as upload_flow
 from app.bot.constants import MSG_UPLOAD_PROCESS_FAILED
 from app.bot.max_text import MAX_TEXT_SAFE, split_max_text
 from app.infra import cost_tracker as cost_tracker_mod
@@ -180,7 +181,7 @@ async def test_upload_process_releases_unused_budget_hold(
         "app.media.file_magic.mime_compatible", AsyncMock(return_value=True)
     )
     monkeypatch.setattr(
-        runtime,
+        upload_flow,
         "prepare_audio_file_for_stt",
         AsyncMock(return_value=[(b"audio", "a.mp3")]),
     )
@@ -189,7 +190,7 @@ async def test_upload_process_releases_unused_budget_hold(
         AsyncMock(return_value=10.0),
     )
     monkeypatch.setattr(
-        runtime.job_queue,
+        upload_flow.job_queue,
         "transcribe_audio",
         AsyncMock(
             return_value=TranscriptionResult(
@@ -277,13 +278,13 @@ async def test_verified_mime_skips_second_probe(
     monkeypatch.setattr(cost_tracker, "record", AsyncMock())
     monkeypatch.setattr("app.media.file_magic.mime_compatible", probe)
     prepare_audio = AsyncMock(return_value=[(b"mp3", "audio.mp3")])
-    monkeypatch.setattr(runtime, "prepare_audio_file_for_stt", prepare_audio)
+    monkeypatch.setattr(upload_flow, "prepare_audio_file_for_stt", prepare_audio)
     monkeypatch.setattr(
         "app.media.media_utils.audio_duration_seconds",
         AsyncMock(return_value=10.0),
     )
     monkeypatch.setattr(
-        runtime.job_queue,
+        upload_flow.job_queue,
         "transcribe_audio",
         AsyncMock(
             return_value=TranscriptionResult(
@@ -296,7 +297,7 @@ async def test_verified_mime_skips_second_probe(
             )
         ),
     )
-    monkeypatch.setattr(runtime, "_delete_chat_messages", AsyncMock())
+    monkeypatch.setattr(upload_flow, "_delete_chat_messages", AsyncMock())
 
     await runtime._process_s3_upload_session(
         bot=bot,
@@ -346,7 +347,7 @@ async def test_large_video_passes_budget_until_real_duration(
         "app.media.file_magic.mime_compatible", AsyncMock(return_value=True)
     )
     monkeypatch.setattr(
-        runtime,
+        upload_flow,
         "prepare_audio_file_for_stt",
         AsyncMock(return_value=[(b"mp3", "audio.mp3")]),
     )
@@ -354,7 +355,7 @@ async def test_large_video_passes_budget_until_real_duration(
         "app.media.media_utils.audio_duration_seconds",
         AsyncMock(return_value=120.0),
     )
-    monkeypatch.setattr(runtime.job_queue, "transcribe_audio", transcribe)
+    monkeypatch.setattr(upload_flow.job_queue, "transcribe_audio", transcribe)
 
     monkeypatch.setenv("LLM_DAILY_BUDGET_USD", "1.5")
     monkeypatch.setenv("LLM_USER_DAILY_BUDGET_USD", "1.5")
@@ -401,7 +402,7 @@ async def test_long_audio_rejected_after_extract_before_stt(
         "app.media.file_magic.mime_compatible", AsyncMock(return_value=True)
     )
     monkeypatch.setattr(
-        runtime,
+        upload_flow,
         "prepare_audio_file_for_stt",
         AsyncMock(return_value=[(b"mp3", "audio.mp3")]),
     )
@@ -409,7 +410,7 @@ async def test_long_audio_rejected_after_extract_before_stt(
         "app.media.media_utils.audio_duration_seconds",
         AsyncMock(return_value=10_000.0),
     )
-    monkeypatch.setattr(runtime.job_queue, "transcribe_audio", transcribe)
+    monkeypatch.setattr(upload_flow.job_queue, "transcribe_audio", transcribe)
 
     # Пол (~$0.0015) проходит, добор по 10 000 с — нет.
     # Расход других тестов в общем счётчике не должен съедать этот потолок.
@@ -511,7 +512,7 @@ async def test_failed_prepare_deletes_the_downloaded_file(
     monkeypatch.setattr(rate_limiter, "check_media_limit", AsyncMock(return_value=True))
     monkeypatch.setattr(cost_tracker, "check_budget", AsyncMock(return_value=None))
     monkeypatch.setattr(cost_tracker, "release_reservation", AsyncMock())
-    monkeypatch.setattr(runtime, "prepare_audio_file_for_stt", _prepare)
+    monkeypatch.setattr(upload_flow, "prepare_audio_file_for_stt", _prepare)
 
     await runtime._process_s3_upload_session(
         bot=bot,
@@ -559,7 +560,7 @@ async def test_upload_progress_names_each_chunk(
     monkeypatch.setattr(cost_tracker, "release_reservation", AsyncMock())
     monkeypatch.setattr(cost_tracker, "record", AsyncMock())
     monkeypatch.setattr(
-        runtime,
+        upload_flow,
         "prepare_audio_file_for_stt",
         AsyncMock(return_value=[(b"mp3", f"part{i}.mp3") for i in range(5)]),
     )
@@ -568,7 +569,7 @@ async def test_upload_progress_names_each_chunk(
         AsyncMock(return_value=10.0),
     )
     monkeypatch.setattr(
-        runtime.job_queue,
+        upload_flow.job_queue,
         "transcribe_audio",
         AsyncMock(
             return_value=TranscriptionResult(
@@ -581,7 +582,7 @@ async def test_upload_progress_names_each_chunk(
             )
         ),
     )
-    monkeypatch.setattr(runtime, "_delete_chat_messages", AsyncMock())
+    monkeypatch.setattr(upload_flow, "_delete_chat_messages", AsyncMock())
 
     await runtime._process_s3_upload_session(
         bot=bot,
@@ -648,7 +649,7 @@ def _patch_paid_transcript(
     monkeypatch.setattr(cost_tracker, "release_reservation", AsyncMock())
     monkeypatch.setattr(cost_tracker, "record", AsyncMock())
     monkeypatch.setattr(
-        runtime,
+        upload_flow,
         "prepare_audio_file_for_stt",
         AsyncMock(return_value=[(b"mp3", "talk.mp3")]),
     )
@@ -657,7 +658,7 @@ def _patch_paid_transcript(
         AsyncMock(return_value=10.0),
     )
     monkeypatch.setattr(
-        runtime.job_queue,
+        upload_flow.job_queue,
         "transcribe_audio",
         AsyncMock(
             return_value=TranscriptionResult(
@@ -670,7 +671,7 @@ def _patch_paid_transcript(
             )
         ),
     )
-    monkeypatch.setattr(runtime, "_delete_chat_messages", AsyncMock())
+    monkeypatch.setattr(upload_flow, "_delete_chat_messages", AsyncMock())
     monkeypatch.setattr(
         "app.bot.file_retry.keep_paid_bytes", AsyncMock(return_value=keep)
     )

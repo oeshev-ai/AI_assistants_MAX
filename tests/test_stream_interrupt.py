@@ -10,6 +10,7 @@ import httpx
 import pytest
 from respx import MockRouter
 
+from app.bot import chat_turn, history_prep, vision_turn
 from app.bot import runtime as R
 from app.bot.constants import MSG_UNAVAILABLE
 from app.llm.assist_ai import AssistAIClient
@@ -111,8 +112,9 @@ def _patch_budget(monkeypatch: pytest.MonkeyPatch) -> None:
     async def _release(*_args: object, **_kwargs: object) -> float:
         return 0.0
 
-    monkeypatch.setattr(R.cost_tracker, "check_budget", _budget)
-    monkeypatch.setattr(R.cost_tracker, "release_reservation", _release)
+    for module in (chat_turn, history_prep, vision_turn):
+        monkeypatch.setattr(module.cost_tracker, "check_budget", _budget)
+        monkeypatch.setattr(module.cost_tracker, "release_reservation", _release)
 
 
 @pytest.mark.asyncio

@@ -244,6 +244,7 @@ async def test_topics_page_lists_persona_from_the_button(
 async def test_settings_buttons_update_persona_from_the_callback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    import app.bot.nav_screens as nav_screens
     import app.bot.runtime as runtime
     import app.bot.screens as screens
 
@@ -258,6 +259,7 @@ async def test_settings_buttons_update_persona_from_the_callback(
     monkeypatch.setattr(screens, "_model_picker_parts", lambda *_a, **_k: ("t", None))
     monkeypatch.setattr(runtime, "_edit_or_answer", AsyncMock())
     monkeypatch.setattr(runtime, "_return_to_settings", AsyncMock())
+    monkeypatch.setattr(nav_screens, "_return_to_settings", AsyncMock())
 
     size_query = _query(f"set_size:{beta.id}:1792x1024", chat_id=chat_id)
     await on_set_persona_size(

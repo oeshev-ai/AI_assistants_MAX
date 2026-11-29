@@ -108,8 +108,8 @@ async def test_message_clears_the_previous_menu(
     async def pin(*_args: object) -> None:
         calls.append("pin")
 
-    monkeypatch.setattr("app.bot.runtime._drop_menu_anchor", drop)
-    monkeypatch.setattr("app.bot.runtime._apply_reply_menu", pin)
+    monkeypatch.setattr("app.bot.ui_chrome._drop_menu_anchor", drop)
+    monkeypatch.setattr("app.bot.ui_chrome._apply_reply_menu", pin)
 
     async def boom(_event: object, _data: dict[str, Any]) -> None:
         raise RuntimeError("network")
@@ -132,8 +132,8 @@ async def test_reply_does_not_pin_the_menu(
     async def pin(*_args: object) -> None:
         calls.append("pin")
 
-    monkeypatch.setattr("app.bot.runtime._drop_menu_anchor", drop)
-    monkeypatch.setattr("app.bot.runtime._apply_reply_menu", pin)
+    monkeypatch.setattr("app.bot.ui_chrome._drop_menu_anchor", drop)
+    monkeypatch.setattr("app.bot.ui_chrome._apply_reply_menu", pin)
 
     async def ok(_event: object, _data: dict[str, Any]) -> None:
         return None

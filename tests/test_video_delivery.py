@@ -205,7 +205,7 @@ async def test_telegram_disconnect_keeps_the_video_url(
     async def _no_sleep(_seconds: float) -> None:
         return None
 
-    monkeypatch.setattr("app.bot.runtime.asyncio.sleep", _no_sleep)
+    monkeypatch.setattr("app.bot.outbound_media.asyncio.sleep", _no_sleep)
     try:
         await _send_outbound_media(
             message,  # type: ignore[arg-type]
@@ -278,7 +278,7 @@ async def test_telegram_disconnect_video_succeeds_on_retry(
     async def _no_sleep(_seconds: float) -> None:
         return None
 
-    monkeypatch.setattr("app.bot.runtime.asyncio.sleep", _no_sleep)
+    monkeypatch.setattr("app.bot.outbound_media.asyncio.sleep", _no_sleep)
     await _send_outbound_media(
         message,  # type: ignore[arg-type]
         [
