@@ -31,10 +31,7 @@ def test_root_ca_is_loaded_on_top_of_default_trust() -> None:
     cert = x509.load_pem_x509_certificate(pem)
     assert cert.fingerprint(hashes.SHA256()).hex().upper() == ROOT_SHA256
     loaded = {
-        x509.load_der_x509_certificate(item)
-        .fingerprint(hashes.SHA256())
-        .hex()
-        .upper()
+        x509.load_der_x509_certificate(item).fingerprint(hashes.SHA256()).hex().upper()
         for item in der_list
     }
     assert ROOT_SHA256 in loaded

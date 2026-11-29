@@ -591,7 +591,9 @@ def _require_webhook_settings() -> tuple[str, str]:
     return url, secret
 
 
-async def _serve_webhook(bot: Bot, dispatcher: Dispatcher, *, url: str, secret: str) -> None:
+async def _serve_webhook(
+    bot: Bot, dispatcher: Dispatcher, *, url: str, secret: str
+) -> None:
     """Подписывается на webhook и ждёт, пока health-сервер принимает POST."""
     await bot.client.subscribe(url, secret=secret)
     logger.info("max_webhook_subscribed", url=url)

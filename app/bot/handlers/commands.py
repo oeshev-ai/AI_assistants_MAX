@@ -119,9 +119,7 @@ async def cmd_cancel(
 
 async def cmd_unknown(message: Message) -> None:
     """Отвечает на команду, для которой нет отдельного хендлера."""
-    await message.answer(
-        "Такой команды нет. Откройте /help или /menu."
-    )
+    await message.answer("Такой команды нет. Откройте /help или /menu.")
 
 
 class _CommandLeavesWizard(BaseMiddleware):

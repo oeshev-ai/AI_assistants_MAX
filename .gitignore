@@ -41,12 +41,9 @@ Thumbs.db
 *.jpg
 *.jpeg
 *.webp
-prompt.md
 
 # Redis RDB backups
 backups/
-
-artifacts/
 
 # Внутренние ТЗ и контракты, не для репозитория
 app/docs/

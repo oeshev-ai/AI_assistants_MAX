@@ -3069,9 +3069,7 @@ async def _apply_reply_menu(
     leftover = await _delete_menu_messages(
         message, [item for item in old_ids if item != sent.message_id]
     )
-    await state.update_data(
-        {_MENU_ANCHOR: sent.message_id, _MENU_STALE: leftover}
-    )
+    await state.update_data({_MENU_ANCHOR: sent.message_id, _MENU_STALE: leftover})
 
 
 async def _sweep_chrome(message: Message, state: FSMContext) -> None:

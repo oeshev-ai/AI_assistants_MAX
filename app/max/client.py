@@ -307,9 +307,7 @@ def _attachment_token(kind: str, issued: dict[str, Any], uploaded: Any) -> str:
     сразу в ``POST /uploads``, файл — в теле загрузки.
     """
     if kind == "image":
-        token = (
-            _photo_token(uploaded) or _plain_token(uploaded) or _plain_token(issued)
-        )
+        token = _photo_token(uploaded) or _plain_token(uploaded) or _plain_token(issued)
     elif kind in {"video", "audio"}:
         token = _plain_token(issued) or _plain_token(uploaded)
     else:
