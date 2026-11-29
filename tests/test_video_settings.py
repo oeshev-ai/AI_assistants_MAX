@@ -7,10 +7,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.bot.constants import TELEGRAM_TEXT_SAFE
+from app.bot.constants import MAX_TEXT_SAFE
 from app.bot.models import _fit_screen
 from app.bot.screens.settings import _model_picker_parts, _settings_persona_view
-from app.bot.telegram_text import telegram_text_units
+from app.bot.max_text import max_text_units
 from app.llm.media_api import VideoResult
 from app.llm.video_settings import (
     VIDEO_ASPECT_RATIOS,
@@ -172,7 +172,7 @@ def test_settings_screens_fit_telegram_text(monkeypatch: pytest.MonkeyPatch) -> 
     ]
     assert len(calls) == len(screens)
     for text, markup in screens:
-        assert telegram_text_units(text) <= TELEGRAM_TEXT_SAFE
+        assert max_text_units(text) <= MAX_TEXT_SAFE
         assert markup.inline_keyboard
     assert screens[0][0].endswith("…")
     assert screens[1][0].endswith("…")

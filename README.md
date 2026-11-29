@@ -90,7 +90,7 @@ SpeechKit (`TTS_PROVIDER=speechkit`) ходит в Yandex TTS v3 и в эту с
 
 Без ключа погоды или валют соответствующий инструмент не регистрируется. Без `YC_*` и `UPLOAD_PUBLIC_BASE_URL` ссылка на большую загрузку не выдаётся, остальной бот работает.
 
-Загрузка больших файлов: одноразовая страница на health-порту, токен в HttpOnly-cookie, MIME проверяется и по расширению, и по сигнатуре. Объект лежит в Yandex Object Storage (`YC_BUCKET_NAME`, ключи, `YC_S3_ENDPOINT`). После загрузки бот стримит объект на диск и делает STT, не держа файл вторым экземпляром в памяти. Параллельно не больше `UPLOAD_MAX_CONCURRENT` (2) таких задач. Лимит тела — `UPLOAD_MAX_MB` (512). За nginx с TLS нужен `TRUST_PROXY=1` (в Compose уже стоит).
+Загрузка больших файлов: одноразовая страница на health-порту, токен в HttpOnly-cookie, MIME проверяется и по расширению, и по сигнатуре. Объект лежит в Yandex Object Storage (`YC_BUCKET_NAME`, ключи, `YC_S3_ENDPOINT`). После загрузки бот стримит объект на диск и делает STT, не держа файл вторым экземпляром в памяти. Параллельно не больше `UPLOAD_MAX_CONCURRENT` (2) таких задач. Лимит тела — `UPLOAD_MAX_MB` (512). За nginx с TLS нужен `TRUST_PROXY=1` (в Compose уже стоит). Лимит upload опирается на IP из последнего hop `X-Forwarded-For` (текущая схема: один nginx). Если перед nginx появится CDN/дополнительный прокси, edge должен нормализовать XFF, иначе разные пользователи могут попасть в один bucket rate-limit.
 
 ## Деньги и лимиты
 
@@ -255,6 +255,7 @@ VPS: пользователь `deploy`, каталог `/home/deploy/AI_assistan
 
 - `llm_spend_usd_total{kind}` — расход по виду вызова (chat, image, stt, tts, video).
 - `llm_cost_usd_total{kind,provider,model,source}` — тот же расход с разрезом. `source`: `cost_rub`, `usage`, `table`, `flat`.
+  Алерт на дрейф калибровки денег: доля оценок `table|flat` против факта `cost_rub` по окну 1ч — `(sum(increase(llm_cost_usd_total{source=~"table|flat"}[1h])) / sum(increase(llm_cost_usd_total{source=~"cost_rub|table|flat"}[1h]))) > 0.35` при объёме `> 5 USD` за час (см. `deploy/prometheus/alerts.yml`).
 - `llm_daily_budget_remaining_usd` — остаток глобального дневного потолка, если он задан.
 - `provider_fallback_total{from,to,reason}` — уход на запасной провайдер.
 - `api_calls_total`, `api_latency_seconds`, `errors_total` — внешние вызовы, метка `service` равна id провайдера (`polza` или `proxyapi`).

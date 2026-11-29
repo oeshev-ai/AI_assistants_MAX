@@ -28,7 +28,7 @@ from app.bot.runtime import _send_generated_image
 from app.infra.job_queue import ArqImageReady, poll_arq_image_urls
 from app.llm.errors import AssistAIError
 from app.max.errors import MaxBadRequest as TelegramBadRequest
-from app.max.errors import MaxNetworkError as TelegramNetworkError
+from app.max.errors import MaxNetworkError
 from app.max.errors import MaxRetryAfter as TelegramRetryAfter
 from app.max.errors import SendMessage
 from app.storage.file_delivery import InMemoryFileDeliveryStore
@@ -357,8 +357,8 @@ async def test_add_retries_when_the_record_changes_under_watch() -> None:
     ]
 
 
-def _network_error() -> TelegramNetworkError:
-    return TelegramNetworkError(
+def _network_error() -> MaxNetworkError:
+    return MaxNetworkError(
         method=SendMessage(chat_id=1, text="x"),
         message="HTTP Client says - ServerDisconnectedError: Server disconnected",
     )
@@ -718,7 +718,7 @@ class _DeliveryBot:
     ) -> None:
         del chat_id, request_timeout
         if self.fail:
-            raise TelegramNetworkError(
+            raise MaxNetworkError(
                 method=SendMessage(chat_id=1, text="x"),
                 message="Server disconnected",
             )
@@ -750,7 +750,7 @@ class _FailAfter(_DeliveryBot):
         request_timeout: int | None = None,
     ) -> None:
         if len(self.payloads) >= self.succeed:
-            raise TelegramNetworkError(
+            raise MaxNetworkError(
                 method=SendMessage(chat_id=1, text="x"),
                 message="Server disconnected",
             )

@@ -15,7 +15,7 @@ from app.bot.file_retry import (
 from app.bot.image_retry import IMAGE_KEEP_TEXT
 from app.bot.runtime import _send_outbound_media
 from app.max.errors import MaxBadRequest as TelegramBadRequest
-from app.max.errors import MaxNetworkError as TelegramNetworkError
+from app.max.errors import MaxNetworkError
 from app.max.errors import SendMessage
 from app.media.media_tools import OutboundMedia
 from app.storage.file_delivery import InMemoryFileDeliveryStore
@@ -49,7 +49,7 @@ class _Bot:
 
     async def send_voice(self, chat_id: int, voice: object, **_kwargs: object) -> None:
         if self.fail:
-            raise TelegramNetworkError(
+            raise MaxNetworkError(
                 method=SendMessage(chat_id=chat_id, text="x"),
                 message="Server disconnected",
             )
@@ -57,7 +57,7 @@ class _Bot:
 
     async def send_audio(self, chat_id: int, audio: object, **_kwargs: object) -> None:
         if self.fail:
-            raise TelegramNetworkError(
+            raise MaxNetworkError(
                 method=SendMessage(chat_id=chat_id, text="x"),
                 message="Server disconnected",
             )
@@ -67,7 +67,7 @@ class _Bot:
         self, chat_id: int, document: object, **_kwargs: object
     ) -> None:
         if self.fail:
-            raise TelegramNetworkError(
+            raise MaxNetworkError(
                 method=SendMessage(chat_id=chat_id, text="x"),
                 message="Server disconnected",
             )
@@ -93,7 +93,7 @@ class _Message:
         self.texts: list[str] = []
 
     async def answer_document(self, **_kwargs: object) -> None:
-        raise TelegramNetworkError(
+        raise MaxNetworkError(
             method=SendMessage(chat_id=1, text="x"),
             message="Server disconnected",
         )

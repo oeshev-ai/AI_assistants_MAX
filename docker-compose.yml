@@ -25,12 +25,10 @@ services:
       - |
         set -e
         MEM="$${REDIS_MAXMEMORY:-512mb}"
-        case "$$MEM" in
-          ''|*[!0-9A-Za-z]*)
-            echo "invalid REDIS_MAXMEMORY: $$MEM" >&2
-            exit 1
-            ;;
-        esac
+        if ! echo "$$MEM" | grep -Eq '^[0-9]+(kb|mb|gb)$$'; then
+          echo "invalid REDIS_MAXMEMORY: $$MEM (expected: ^[0-9]+(kb|mb|gb)$$)" >&2
+          exit 1
+        fi
         ARGS="--appendonly yes --maxmemory $$MEM --maxmemory-policy volatile-ttl"
         if [ -n "$$REDIS_PASSWORD" ]; then
           ARGS="$$ARGS --requirepass $$REDIS_PASSWORD"
@@ -68,12 +66,10 @@ services:
       - |
         set -e
         MEM="$${REDIS_MAXMEMORY:-768mb}"
-        case "$$MEM" in
-          ''|*[!0-9A-Za-z]*)
-            echo "invalid REDIS_MAXMEMORY: $$MEM" >&2
-            exit 1
-            ;;
-        esac
+        if ! echo "$$MEM" | grep -Eq '^[0-9]+(kb|mb|gb)$$'; then
+          echo "invalid REDIS_MAXMEMORY: $$MEM (expected: ^[0-9]+(kb|mb|gb)$$)" >&2
+          exit 1
+        fi
         ARGS="--appendonly yes --maxmemory $$MEM --maxmemory-policy noeviction"
         if [ -n "$$REDIS_PASSWORD" ]; then
           ARGS="$$ARGS --requirepass $$REDIS_PASSWORD"
@@ -172,7 +168,6 @@ services:
       BACKUP_DIR: /backups
       KEEP_DAYS: "7"
     volumes:
-      - redis_data:/data:ro
       - ./backups/redis:/backups
       - ./scripts/backup_redis.sh:/backup_redis.sh:ro
     entrypoint: ["/bin/sh", "/backup_redis.sh"]

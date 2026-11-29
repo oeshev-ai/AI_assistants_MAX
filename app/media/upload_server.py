@@ -159,7 +159,12 @@ def _request_is_https(request: web.Request) -> bool:
 
 
 def _client_key(request: web.Request) -> str:
-    """IP для лимита. За доверенным прокси берётся адрес, который дописал nginx."""
+    """IP для лимита.
+
+    При TRUST_PROXY=1 берём последний hop из X-Forwarded-For: это корректно для
+    схемы client -> nginx -> app. Если добавить CDN/ещё один прокси спереди и не
+    нормализовать XFF на edge, много клиентов могут схлопнуться в один IP-бакет.
+    """
     if _trust_proxy():
         forwarded = request.headers.get("X-Forwarded-For", "")
         parts = [part.strip() for part in forwarded.split(",") if part.strip()]

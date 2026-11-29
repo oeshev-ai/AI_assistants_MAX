@@ -25,7 +25,7 @@ from sentry_sdk.integrations.aiohttp import AioHttpIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
 
 import app.infra.job_queue as job_queue
-from app.bot.telegram_text import TELEGRAM_TEXT_LIMIT, TELEGRAM_TEXT_SAFE
+from app.bot.max_text import MAX_TEXT_LIMIT, MAX_TEXT_SAFE
 from app.infra.cost_tracker import BudgetExceededError, cost_tracker, set_billing_user
 from app.infra.health_server import start_health_server
 from app.infra.logging_setup import (

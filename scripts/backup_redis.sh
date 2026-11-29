@@ -24,11 +24,12 @@ if [ -n "${REDIS_PASSWORD}" ]; then
   export REDISCLI_AUTH
 fi
 
+# Capture LASTSAVE before BGSAVE to avoid racing on tiny datasets.
+BEFORE="$(redis-cli -h "${REDIS_HOST}" -p "${REDIS_PORT}" LASTSAVE)"
 echo "Triggering BGSAVE on ${REDIS_HOST}:${REDIS_PORT}..."
 redis-cli -h "${REDIS_HOST}" -p "${REDIS_PORT}" BGSAVE >/dev/null
 
 # Wait until lastsave advances (max ~60s).
-BEFORE="$(redis-cli -h "${REDIS_HOST}" -p "${REDIS_PORT}" LASTSAVE)"
 i=0
 while [ "$i" -lt 60 ]; do
   sleep 1
@@ -40,13 +41,11 @@ while [ "$i" -lt 60 ]; do
 done
 
 # Prefer --rdb when available (Redis 6+ redis-cli).
-if redis-cli --version >/dev/null 2>&1; then
-  if redis-cli -h "${REDIS_HOST}" -p "${REDIS_PORT}" --rdb "${TARGET}"; then
-    echo "Saved ${TARGET}"
-  else
-    echo "redis-cli --rdb failed; trying docker volume copy fallback is required manually" >&2
-    exit 1
-  fi
+if redis-cli -h "${REDIS_HOST}" -p "${REDIS_PORT}" --rdb "${TARGET}"; then
+  echo "Saved ${TARGET}"
+else
+  echo "redis-cli --rdb failed; trying docker volume copy fallback is required manually" >&2
+  exit 1
 fi
 
 # Prune old backups.

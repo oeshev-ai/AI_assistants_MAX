@@ -9,7 +9,7 @@ import pytest
 
 from app.bot.photo_router import PhotoDecision
 from app.llm.errors import AssistAIError
-from app.max.errors import MaxNetworkError as TelegramNetworkError
+from app.max.errors import MaxNetworkError
 from app.max.errors import SendMessage
 from app.media.media_tools import UserMedia
 from app.storage.pending_media import (
@@ -19,8 +19,8 @@ from app.storage.pending_media import (
 )
 
 
-def _network_error() -> TelegramNetworkError:
-    return TelegramNetworkError(
+def _network_error() -> MaxNetworkError:
+    return MaxNetworkError(
         method=SendMessage(chat_id=1, text="x"),
         message="disconnected",
     )

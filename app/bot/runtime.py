@@ -123,12 +123,12 @@ from app.bot.models import (  # noqa: F401
     _tts_voices_for,
     _vision_model_of,
 )
-from app.bot.telegram_text import (
-    TELEGRAM_TEXT_LIMIT,
-    TELEGRAM_TEXT_SAFE,
-    clip_telegram_text,
-    split_telegram_text,
-    telegram_text_units,
+from app.bot.max_text import (
+    MAX_TEXT_LIMIT,
+    MAX_TEXT_SAFE,
+    clip_max_text,
+    split_max_text,
+    max_text_units,
 )
 from app.infra.cost_tracker import prefer_cost_rub
 from app.infra.metrics import note_input_refused, note_input_trim
@@ -709,7 +709,7 @@ def _message_too_long(exc: TelegramBadRequest) -> bool:
 async def _send_text(message: Message, text: str) -> None:
     """Отправляет текст частями.
 
-    Кусок не длиннее TELEGRAM_TEXT_SAFE UTF-16 code units (потолок API — 4096).
+    Кусок не длиннее MAX_TEXT_SAFE UTF-16 code units (потолок API — 4096).
     TelegramBadRequest не пробрасывается: ответ уже оплачен, а отказ
     sendMessage иначе откатывает ход.
     """
@@ -719,7 +719,7 @@ async def _send_text(message: Message, text: str) -> None:
 
 async def _deliver_text(message: Message, payload: str) -> bool:
     """False — кусок не ушёл, хвост слать не нужно."""
-    for chunk in split_telegram_text(payload, TELEGRAM_TEXT_SAFE):
+    for chunk in split_max_text(payload, MAX_TEXT_SAFE):
         if not await _answer_chunk(message, chunk):
             return False
     return True
@@ -744,7 +744,7 @@ def _transcript_history_body(
     filename: str, transcript: str, *, link_sent: bool, shown: bool
 ) -> str:
     """Короткая реплика для темы. Полный текст и ссылка сюда не кладутся."""
-    excerpt = clip_telegram_text(transcript, _TRANSCRIPT_HISTORY_CHARS)
+    excerpt = clip_max_text(transcript, _TRANSCRIPT_HISTORY_CHARS)
     if shown and excerpt == transcript:
         return (
             f"Расшифровка «{filename}» отправлена текстом ({len(transcript)} символов)."
@@ -808,7 +808,7 @@ async def _park_transcript_copy(
         logger.warning("upload_transcript_link_failed", chat_id=chat_id)
         await _drop_transcript_object(storage, object_key, chat_id)
         return None
-    if not url or telegram_text_units(url) > TELEGRAM_TEXT_LIMIT:
+    if not url or max_text_units(url) > MAX_TEXT_LIMIT:
         await _drop_transcript_object(storage, object_key, chat_id)
         return None
     logger.info("upload_transcript_parked", chat_id=chat_id, bytes=len(raw))
@@ -817,14 +817,14 @@ async def _park_transcript_copy(
 
 async def _send_transcript_link(bot: Bot, chat_id: int, url: str) -> bool:
     """Одно сообщение: пояснение и ссылка. Обещание без URL не отправляется."""
-    from app.max.errors import MaxNetworkError as TelegramNetworkError
+    from app.max.errors import MaxNetworkError
 
     payload = f"{_PAID_TRANSCRIPT_MORE}\n{url}"
-    if telegram_text_units(payload) > TELEGRAM_TEXT_LIMIT:
+    if max_text_units(payload) > MAX_TEXT_LIMIT:
         return False
     try:
         await _flood_send(lambda: bot.send_message(chat_id, payload))
-    except (TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter):
+    except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
         logger.warning("upload_transcript_more_failed", chat_id=chat_id)
         return False
     return True
@@ -834,9 +834,9 @@ async def _send_paid_transcript_text(
     bot: Bot, chat_id: int, text: str, *, download_url: str | None
 ) -> tuple[bool, bool]:
     """Не больше пяти кусков. Пара: превью ушло целиком, ссылка ушла в чат."""
-    from app.max.errors import MaxNetworkError as TelegramNetworkError
+    from app.max.errors import MaxNetworkError
 
-    chunks = split_telegram_text(text, TELEGRAM_TEXT_SAFE)
+    chunks = split_max_text(text, MAX_TEXT_SAFE)
     if not chunks:
         return True, False
     shown = chunks[:_TRANSCRIPT_CHAT_CHUNKS]
@@ -845,13 +845,13 @@ async def _send_paid_transcript_text(
     )
     try:
         await _flood_send(lambda: bot.send_message(chat_id, intro))
-    except (TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter):
+    except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
         logger.warning("upload_transcript_intro_failed", chat_id=chat_id)
     preview_sent = True
     for chunk in shown:
         try:
             await _flood_send(lambda: bot.send_message(chat_id, chunk))
-        except (TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter):
+        except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
             logger.warning(
                 "upload_transcript_text_failed",
                 chat_id=chat_id,
@@ -868,7 +868,7 @@ async def _send_paid_transcript_text(
                 await _flood_send(
                     lambda: bot.send_message(chat_id, _PAID_TRANSCRIPT_MORE_UNSTORED)
                 )
-            except (TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter):
+            except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
                 logger.warning("upload_transcript_more_failed", chat_id=chat_id)
     return preview_sent, link_sent
 
@@ -934,7 +934,7 @@ async def _answer_chunk(message: Message, chunk: str) -> bool:
 
 async def _answer_halved(message: Message, chunk: str) -> bool:
     """Один запасной рез пополам. Повторный отказ наружу не уходит."""
-    shorter = clip_telegram_text(chunk, max(1, telegram_text_units(chunk) // 2))
+    shorter = clip_max_text(chunk, max(1, max_text_units(chunk) // 2))
     if not shorter or shorter == chunk:
         return False
     try:
@@ -1021,7 +1021,7 @@ def _note_tool_progress(names: list[str], delta_text: str) -> str:
 
 async def _edit_stream(status: Message, text: str, previous: str) -> str:
     """Обновляет черновик ответа. Повтор того же текста Telegram отвергает."""
-    visible = clip_telegram_text(text, TELEGRAM_TEXT_SAFE)
+    visible = clip_max_text(text, MAX_TEXT_SAFE)
     if not visible or visible == previous:
         return previous
     try:
@@ -1052,7 +1052,7 @@ async def _edit_upload_status(status: Message, text: str) -> None:
 
 async def _send_overflow(message: Message, text: str) -> None:
     """Доставляет хвост ответа, который не поместился в редактируемое сообщение."""
-    head = clip_telegram_text(text, TELEGRAM_TEXT_SAFE)
+    head = clip_max_text(text, MAX_TEXT_SAFE)
     rest = text[len(head) :]
     if rest.strip():
         await _deliver_text(message, rest)
@@ -1170,7 +1170,7 @@ async def _answer_photo_bytes(
     """
     from app.bot.image_retry import telegram_photo_needs_document
     from app.bot.photo_pacer import send_photo_paced
-    from app.max.errors import MaxNetworkError as TelegramNetworkError
+    from app.max.errors import MaxNetworkError
 
     if as_file:
         return await _flood_send(
@@ -1187,11 +1187,11 @@ async def _answer_photo_bytes(
         )
 
     async def _photo_or_retry_network() -> Message:
-        last_network: TelegramNetworkError | None = None
+        last_network: MaxNetworkError | None = None
         for attempt, pause in ((1, 1.0), (2, 4.0), (3, 8.0), (4, 0.0)):
             try:
                 return await send_photo_paced(message.chat.id, _send_photo)
-            except TelegramNetworkError as exc:
+            except MaxNetworkError as exc:
                 last_network = exc
                 logger.warning("telegram_photo_network", attempt=attempt, size=len(raw))
                 if pause <= 0:
@@ -1202,7 +1202,7 @@ async def _answer_photo_bytes(
         raise last_network
 
     last_error: TelegramBadRequest | None = None
-    network_error: TelegramNetworkError | None = None
+    network_error: MaxNetworkError | None = None
     for attempt in (1, 2):
         try:
             return await _photo_or_retry_network()
@@ -1214,7 +1214,7 @@ async def _answer_photo_bytes(
                 )
                 continue
             break
-        except TelegramNetworkError as exc:
+        except MaxNetworkError as exc:
             network_error = exc
             break
     if network_error is not None:
@@ -1225,7 +1225,7 @@ async def _answer_photo_bytes(
                     request_timeout=120,
                 )
             )
-        except TelegramNetworkError:
+        except MaxNetworkError:
             raise network_error
     if last_error is None or not telegram_photo_needs_document(last_error):
         if last_error is not None:
@@ -1246,7 +1246,7 @@ async def _answer_video_bytes(message: Message, raw: bytes, filename: str) -> Me
     заканчиваться одной попыткой: sendVideo повторяется, затем те же байты
     уходят документом.
     """
-    from app.max.errors import MaxNetworkError as TelegramNetworkError
+    from app.max.errors import MaxNetworkError
 
     async def _send_video() -> Message:
         return await message.answer_video(
@@ -1254,7 +1254,7 @@ async def _answer_video_bytes(message: Message, raw: bytes, filename: str) -> Me
             request_timeout=180,
         )
 
-    last_network: TelegramNetworkError | None = None
+    last_network: MaxNetworkError | None = None
     bad_request: TelegramBadRequest | None = None
     for attempt, pause in ((1, 1.0), (2, 4.0), (3, 8.0), (4, 0.0)):
         try:
@@ -1263,7 +1263,7 @@ async def _answer_video_bytes(message: Message, raw: bytes, filename: str) -> Me
             bad_request = exc
             logger.warning("telegram_video_rejected", attempt=attempt, size=len(raw))
             break
-        except TelegramNetworkError as exc:
+        except MaxNetworkError as exc:
             last_network = exc
             logger.warning("telegram_video_network", attempt=attempt, size=len(raw))
             if pause <= 0:
@@ -1276,7 +1276,7 @@ async def _answer_video_bytes(message: Message, raw: bytes, filename: str) -> Me
                 request_timeout=180,
             )
         )
-    except TelegramNetworkError:
+    except MaxNetworkError:
         if last_network is not None:
             raise last_network
         raise
@@ -1300,7 +1300,7 @@ async def _send_outbound_media(
                     IMAGE_RETRY_TEXT,
                     note_failed_image,
                 )
-                from app.max.errors import MaxNetworkError as TelegramNetworkError
+                from app.max.errors import MaxNetworkError
 
                 as_file = profile is not None and M._image_as_file(profile, item.model)
                 user_id = message.from_user.id if message.from_user else message.chat.id
@@ -1324,7 +1324,7 @@ async def _send_outbound_media(
                         )
                     except (
                         TelegramBadRequest,
-                        TelegramNetworkError,
+                        MaxNetworkError,
                         TelegramRetryAfter,
                     ):
                         if await note_failed_image(
@@ -1344,7 +1344,7 @@ async def _send_outbound_media(
                         )
                     except (
                         TelegramBadRequest,
-                        TelegramNetworkError,
+                        MaxNetworkError,
                         TelegramRetryAfter,
                     ):
                         from app.bot.file_retry import keep_paid_bytes
@@ -1362,7 +1362,7 @@ async def _send_outbound_media(
                         raise
             elif item.kind == "audio":
                 from app.bot.file_retry import AUDIO_KEEP_TEXT, keep_paid_bytes
-                from app.max.errors import MaxNetworkError as TelegramNetworkError
+                from app.max.errors import MaxNetworkError
 
                 if not item.data:
                     continue
@@ -1373,7 +1373,7 @@ async def _send_outbound_media(
                         await message.answer_voice(voice=audio)
                     else:
                         await message.answer_audio(audio=audio)
-                except (TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter):
+                except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
                     if await keep_paid_bytes(
                         message.chat.id,
                         user_id,
@@ -1387,14 +1387,14 @@ async def _send_outbound_media(
                     raise
             elif item.kind == "video":
                 from app.bot.video_retry import VIDEO_KEEP_TEXT, note_failed_video
-                from app.max.errors import MaxNetworkError as TelegramNetworkError
+                from app.max.errors import MaxNetworkError
 
                 if not item.data:
                     continue
                 user_id = message.from_user.id if message.from_user else message.chat.id
                 try:
                     await _answer_video_bytes(message, item.data, item.filename)
-                except (TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter):
+                except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
                     saved = False
                     if isinstance(item.url, str) and item.url:
                         saved = await note_failed_video(
@@ -1417,7 +1417,7 @@ async def _send_outbound_media(
                     raise
             elif item.kind == "document":
                 from app.bot.file_retry import TEXT_KEEP_TEXT, keep_paid_bytes
-                from app.max.errors import MaxNetworkError as TelegramNetworkError
+                from app.max.errors import MaxNetworkError
 
                 if not item.data:
                     continue
@@ -1431,7 +1431,7 @@ async def _send_outbound_media(
                             )
                         )
                     )
-                except (TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter):
+                except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
                     if await keep_paid_bytes(
                         message.chat.id,
                         user_id,
@@ -1464,7 +1464,7 @@ async def _send_generated_image(
         IMAGE_RETRY_TEXT,
         note_failed_image,
     )
-    from app.max.errors import MaxNetworkError as TelegramNetworkError
+    from app.max.errors import MaxNetworkError
 
     filename = "image.png" if index == 0 else f"image_{index + 1}.png"
     user_id = message.from_user.id if message.from_user else message.chat.id
@@ -1506,7 +1506,7 @@ async def _send_generated_image(
             "image_flood_bytes_unkept", chat_id=message.chat.id, bytes=len(raw)
         )
         raise
-    except (TelegramBadRequest, TelegramNetworkError):
+    except (TelegramBadRequest, MaxNetworkError):
         if _is_http_url(image) and await note_failed_image(
             message.chat.id, user_id, image, filename, as_file=as_file
         ):
@@ -1589,7 +1589,7 @@ async def _send_voice_reply(
     finally:
         await cost_tracker.release_reservation(user_id)
     from app.bot.file_retry import AUDIO_KEEP_TEXT, keep_paid_bytes
-    from app.max.errors import MaxNetworkError as TelegramNetworkError
+    from app.max.errors import MaxNetworkError
 
     async def _keep_speech() -> bool:
         return await keep_paid_bytes(
@@ -1606,20 +1606,20 @@ async def _send_voice_reply(
     if speech.mime_type == "audio/mpeg" or speech.filename.casefold().endswith(".mp3"):
         try:
             await message.answer_audio(audio=audio)
-        except (TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter) as exc:
+        except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter) as exc:
             logger.warning("Не удалось отправить озвучку (audio): %s", exc)
             if await _keep_speech():
                 await message.answer(AUDIO_KEEP_TEXT)
         return
     try:
         await message.answer_voice(voice=audio)
-    except (TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter) as exc:
+    except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter) as exc:
         logger.warning("Мессенджер не принял voice, пробую audio: %s", exc)
         try:
             await message.answer_audio(
                 audio=BufferedInputFile(speech.audio, filename=speech.filename)
             )
-        except (TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter) as nested:
+        except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter) as nested:
             logger.warning("Не удалось отправить озвучку: %s", nested)
             if await _keep_speech():
                 await message.answer(AUDIO_KEEP_TEXT)
@@ -1828,7 +1828,7 @@ async def _process_user_message_locked(
                 return
             if answer:
                 visible = await _edit_stream(status, display, shown)
-                head = clip_telegram_text(display, TELEGRAM_TEXT_SAFE)
+                head = clip_max_text(display, MAX_TEXT_SAFE)
                 if visible == head:
                     await _send_overflow(message, display)
                 else:
@@ -2267,7 +2267,7 @@ async def _process_s3_upload_session(
             await store.update(session)
             return
 
-        from app.max.errors import MaxNetworkError as TelegramNetworkError
+        from app.max.errors import MaxNetworkError
 
         transcript_bytes = transcript.encode("utf-8")
         history_body = (
@@ -2284,7 +2284,7 @@ async def _process_s3_upload_session(
                     caption=f"Расшифровка «{filename}» ({len(transcript)} симв.)",
                 )
             )
-        except (TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter):
+        except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
             from app.bot.file_retry import TEXT_KEEP_TEXT, keep_paid_bytes
 
             # Бакет доставки необязателен. False не должен ронять сессию:
@@ -2311,7 +2311,7 @@ async def _process_s3_upload_session(
                 # в пять сообщений, отдаётся ссылкой. Короткий текст в бакет не кладётся.
                 download_url: str | None = None
                 parked_key: str | None = None
-                pieces = split_telegram_text(transcript, TELEGRAM_TEXT_SAFE)
+                pieces = split_max_text(transcript, MAX_TEXT_SAFE)
                 if len(pieces) > _TRANSCRIPT_CHAT_CHUNKS:
                     parked = await _park_transcript_copy(
                         storage, chat_id, user_id, transcript_bytes
@@ -2602,7 +2602,7 @@ async def _process_vision_message_locked(
                 return
             if answer:
                 visible = await _edit_stream(status, display, shown)
-                head = clip_telegram_text(display, TELEGRAM_TEXT_SAFE)
+                head = clip_max_text(display, MAX_TEXT_SAFE)
                 if visible == head:
                     await _send_overflow(message, display)
                 else:
@@ -2731,7 +2731,7 @@ async def _show_interrupted_answer(
 ) -> None:
     """Оставляет частичный ответ в том же сообщении и дописывает хвост, если он не влез."""
     visible = await _edit_stream(status, answer, "")
-    head = clip_telegram_text(answer, TELEGRAM_TEXT_SAFE)
+    head = clip_max_text(answer, MAX_TEXT_SAFE)
     if visible == head:
         await _send_overflow(message, answer)
         return
@@ -2987,7 +2987,7 @@ async def _reset_flow(state: FSMContext) -> None:
 
 async def _delete_bot_message(message: Message) -> None:
     """Удаляет сообщение бота. Сбой Telegram не пробрасываем — это уборка."""
-    from app.max.errors import MaxNetworkError as TelegramNetworkError
+    from app.max.errors import MaxNetworkError
 
     try:
         await message.delete()
@@ -2996,7 +2996,7 @@ async def _delete_bot_message(message: Message) -> None:
             logger.debug("Сообщение уже удалено: %s", exc)
             return
         logger.warning("Не удалось удалить сообщение: %s", exc)
-    except TelegramNetworkError as exc:
+    except MaxNetworkError as exc:
         logger.warning("Не удалось удалить сообщение (сеть): %s", exc)
     except Exception as exc:
         logger.warning("Не удалось удалить сообщение: %s", exc)
@@ -3084,7 +3084,7 @@ async def _sweep_chrome(message: Message, state: FSMContext) -> None:
     anchor = stored.get(_MENU_ANCHOR)
     bot = message.bot
     if bot is not None:
-        from app.max.errors import MaxNetworkError as TelegramNetworkError
+        from app.max.errors import MaxNetworkError
 
         for item in raw_ids:
             if not is_message_id(item) or item == anchor:
@@ -3097,7 +3097,7 @@ async def _sweep_chrome(message: Message, state: FSMContext) -> None:
                     message.chat.id,
                     item,
                 )
-            except (TelegramNetworkError, Exception) as exc:
+            except (MaxNetworkError, Exception) as exc:
                 logger.warning(
                     "chrome_delete_failed",
                     chat_id=message.chat.id,
@@ -3203,11 +3203,11 @@ async def _dismiss_open_picker(message: Message, state: FSMContext) -> None:
 
 async def _close_screen(message: Message, state: FSMContext, key: str) -> None:
     """Удаляет экран с кнопками и забывает его id, чтобы не править пустое место."""
-    from app.max.errors import MaxNetworkError as TelegramNetworkError
+    from app.max.errors import MaxNetworkError
 
     try:
         await message.delete()
-    except (TelegramBadRequest, TelegramNetworkError) as exc:
+    except (TelegramBadRequest, MaxNetworkError) as exc:
         logger.warning("Не удалось удалить экран: %s", exc)
     await _forget_message_screens(state, message.message_id, key)
 

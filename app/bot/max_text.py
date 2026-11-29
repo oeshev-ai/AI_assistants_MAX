@@ -7,17 +7,17 @@
 from __future__ import annotations
 
 # Потолок text у POST/PUT /messages.
-TELEGRAM_TEXT_LIMIT = 4000
+MAX_TEXT_LIMIT = 4000
 # Запас ниже потолка.
-TELEGRAM_TEXT_SAFE = 3900
+MAX_TEXT_SAFE = 3900
 
 
-def telegram_text_units(text: str) -> int:
+def max_text_units(text: str) -> int:
     """Длина в символах Unicode."""
     return len(text)
 
 
-def clip_telegram_text(text: str, limit: int = TELEGRAM_TEXT_SAFE) -> str:
+def clip_max_text(text: str, limit: int = MAX_TEXT_SAFE) -> str:
     """Префикс не длиннее ``limit`` символов."""
     if limit <= 0 or not text:
         return ""
@@ -26,7 +26,7 @@ def clip_telegram_text(text: str, limit: int = TELEGRAM_TEXT_SAFE) -> str:
     return text[:limit]
 
 
-def split_telegram_text(text: str, limit: int = TELEGRAM_TEXT_SAFE) -> list[str]:
+def split_max_text(text: str, limit: int = MAX_TEXT_SAFE) -> list[str]:
     """Режет текст на куски не длиннее ``limit`` символов."""
     if limit <= 0 or not text:
         return []

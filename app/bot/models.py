@@ -28,10 +28,10 @@ from app.bot.constants import (
     model_hint,
     resolve_speechkit_voice,
 )
-from app.bot.telegram_text import (
-    TELEGRAM_TEXT_SAFE,
-    clip_telegram_text,
-    telegram_text_units,
+from app.bot.max_text import (
+    MAX_TEXT_SAFE,
+    clip_max_text,
+    max_text_units,
 )
 from app.infra.settings import get_settings
 from app.llm.models_config import resolve_text_model, resolve_tts_model
@@ -377,11 +377,11 @@ def _hints_block(models: tuple[str, ...], current: str | None = None) -> str:
 
 def _fit_screen(text: str) -> str:
     """Обрезает текст до безопасного лимита MAX (символы) с «…» на конце."""
-    if telegram_text_units(text) <= TELEGRAM_TEXT_SAFE:
+    if max_text_units(text) <= MAX_TEXT_SAFE:
         return text
-    if TELEGRAM_TEXT_SAFE <= 1:
+    if MAX_TEXT_SAFE <= 1:
         return "…"
-    return clip_telegram_text(text, TELEGRAM_TEXT_SAFE - 1) + "…"
+    return clip_max_text(text, MAX_TEXT_SAFE - 1) + "…"
 
 
 def _clip_label(prefix: str, name: str, *, suffix: str = "") -> str:

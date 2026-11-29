@@ -17,7 +17,7 @@ from app.bot.video_retry import (
 from app.llm.errors import AssistAIError
 from app.llm.media_api import video_user_error
 from app.max.errors import MaxBadRequest as TelegramBadRequest
-from app.max.errors import MaxNetworkError as TelegramNetworkError
+from app.max.errors import MaxNetworkError
 from app.max.errors import SendMessage
 from app.media.media_tools import OutboundMedia
 from app.storage.video_delivery import InMemoryVideoDeliveryStore
@@ -153,8 +153,8 @@ async def download_unused(url: str) -> bytes:
     raise AssertionError(url)
 
 
-def _network_error() -> TelegramNetworkError:
-    return TelegramNetworkError(
+def _network_error() -> MaxNetworkError:
+    return MaxNetworkError(
         method=SendMessage(chat_id=1, text="x"),
         message="HTTP Client says - ServerDisconnectedError: Server disconnected",
     )

@@ -8,12 +8,12 @@ import pytest
 
 from app.bot import runtime
 from app.bot.models import _fit_screen
-from app.bot.telegram_text import (
-    TELEGRAM_TEXT_LIMIT,
-    TELEGRAM_TEXT_SAFE,
-    clip_telegram_text,
-    split_telegram_text,
-    telegram_text_units,
+from app.bot.max_text import (
+    MAX_TEXT_LIMIT,
+    MAX_TEXT_SAFE,
+    clip_max_text,
+    split_max_text,
+    max_text_units,
 )
 from app.max.errors import (
     MaxBadRequest as TelegramBadRequest,
@@ -37,24 +37,24 @@ def _too_long(text: str) -> TelegramBadRequest:
 
 def test_emoji_is_one_character() -> None:
     assert len(EMOJI) == 1
-    assert telegram_text_units(EMOJI) == 1
-    assert TELEGRAM_TEXT_SAFE < TELEGRAM_TEXT_LIMIT
+    assert max_text_units(EMOJI) == 1
+    assert MAX_TEXT_SAFE < MAX_TEXT_LIMIT
 
 
 def test_clip_stays_under_character_limit() -> None:
-    text = EMOJI * TELEGRAM_TEXT_LIMIT
-    assert len(text) == TELEGRAM_TEXT_LIMIT
-    clipped = clip_telegram_text(text)
-    assert telegram_text_units(clipped) <= TELEGRAM_TEXT_SAFE
+    text = EMOJI * MAX_TEXT_LIMIT
+    assert len(text) == MAX_TEXT_LIMIT
+    clipped = clip_max_text(text)
+    assert max_text_units(clipped) <= MAX_TEXT_SAFE
     assert text.startswith(clipped)
 
 
 def test_split_keeps_every_character() -> None:
     text = json.loads('"hello \\ud800 world"') + EMOJI
-    assert clip_telegram_text(text) == text
-    parts = split_telegram_text(text, 7)
+    assert clip_max_text(text) == text
+    parts = split_max_text(text, 7)
     assert "".join(parts) == text
-    assert all(telegram_text_units(part) <= 7 for part in parts)
+    assert all(max_text_units(part) <= 7 for part in parts)
 
 
 async def test_send_and_edit_survive_lone_surrogate() -> None:
@@ -78,31 +78,31 @@ async def test_send_and_edit_survive_lone_surrogate() -> None:
 
 
 def test_clip_counts_characters() -> None:
-    assert clip_telegram_text(f"{EMOJI}a", 1) == EMOJI
-    assert clip_telegram_text(f"{EMOJI}a", 2) == f"{EMOJI}a"
-    assert clip_telegram_text(f"a{EMOJI}", 1) == "a"
-    assert clip_telegram_text(EMOJI * 3, 2) == EMOJI * 2
-    assert clip_telegram_text("abc", 0) == ""
-    assert clip_telegram_text("", 10) == ""
+    assert clip_max_text(f"{EMOJI}a", 1) == EMOJI
+    assert clip_max_text(f"{EMOJI}a", 2) == f"{EMOJI}a"
+    assert clip_max_text(f"a{EMOJI}", 1) == "a"
+    assert clip_max_text(EMOJI * 3, 2) == EMOJI * 2
+    assert clip_max_text("abc", 0) == ""
+    assert clip_max_text("", 10) == ""
 
 
 def test_split_covers_text_without_overlap() -> None:
     text = f"a{EMOJI}b" * 100
-    parts = split_telegram_text(text, 10)
+    parts = split_max_text(text, 10)
     assert "".join(parts) == text
     assert parts
-    assert all(telegram_text_units(part) <= 10 for part in parts)
+    assert all(max_text_units(part) <= 10 for part in parts)
 
 
 def test_fit_screen_counts_characters() -> None:
-    fitted = _fit_screen(EMOJI * (TELEGRAM_TEXT_SAFE + 5))
+    fitted = _fit_screen(EMOJI * (MAX_TEXT_SAFE + 5))
     assert fitted.endswith("…")
-    assert telegram_text_units(fitted) <= TELEGRAM_TEXT_SAFE
+    assert max_text_units(fitted) <= MAX_TEXT_SAFE
 
 
 async def test_send_text_splits_over_the_character_limit() -> None:
-    text = EMOJI * (TELEGRAM_TEXT_SAFE + 50)
-    assert telegram_text_units(text) > TELEGRAM_TEXT_SAFE
+    text = EMOJI * (MAX_TEXT_SAFE + 50)
+    assert max_text_units(text) > MAX_TEXT_SAFE
     sent: list[str] = []
 
     class _Message:
@@ -112,11 +112,11 @@ async def test_send_text_splits_over_the_character_limit() -> None:
     await runtime._send_text(_Message(), text)  # type: ignore[arg-type]
     assert "".join(sent) == text
     assert len(sent) >= 2
-    assert all(telegram_text_units(part) <= TELEGRAM_TEXT_SAFE for part in sent)
+    assert all(max_text_units(part) <= MAX_TEXT_SAFE for part in sent)
 
 
 async def test_edit_stream_and_overflow_share_character_cut() -> None:
-    text = EMOJI * (TELEGRAM_TEXT_SAFE + 40)
+    text = EMOJI * (MAX_TEXT_SAFE + 40)
     edited: list[str] = []
     sent: list[str] = []
 
@@ -129,16 +129,16 @@ async def test_edit_stream_and_overflow_share_character_cut() -> None:
             sent.append(value)
 
     shown = await runtime._edit_stream(_Status(), text, "")  # type: ignore[arg-type]
-    head = clip_telegram_text(text, TELEGRAM_TEXT_SAFE)
+    head = clip_max_text(text, MAX_TEXT_SAFE)
     assert edited == [head]
     assert shown == head
-    assert telegram_text_units(shown) <= TELEGRAM_TEXT_SAFE
+    assert max_text_units(shown) <= MAX_TEXT_SAFE
     await runtime._send_overflow(_Message(), text)  # type: ignore[arg-type]
     assert shown + "".join(sent) == text
 
 
 async def test_send_text_retries_when_telegram_says_too_long(monkeypatch) -> None:
-    monkeypatch.setattr(runtime, "TELEGRAM_TEXT_SAFE", 8)
+    monkeypatch.setattr(runtime, "MAX_TEXT_SAFE", 8)
     sent: list[str] = []
     failed = False
 
@@ -156,7 +156,7 @@ async def test_send_text_retries_when_telegram_says_too_long(monkeypatch) -> Non
 
 
 async def test_send_text_swallows_other_bad_request(monkeypatch) -> None:
-    monkeypatch.setattr(runtime, "TELEGRAM_TEXT_SAFE", 4)
+    monkeypatch.setattr(runtime, "MAX_TEXT_SAFE", 4)
     sent: list[str] = []
 
     class _Message:
@@ -180,7 +180,7 @@ def _flood(text: str, retry_after: int = 2) -> TelegramRetryAfter:
 
 
 async def test_send_text_waits_out_flood_and_sends_the_rest(monkeypatch) -> None:
-    monkeypatch.setattr(runtime, "TELEGRAM_TEXT_SAFE", 4)
+    monkeypatch.setattr(runtime, "MAX_TEXT_SAFE", 4)
     sleeps: list[float] = []
 
     async def _sleep(seconds: float) -> None:

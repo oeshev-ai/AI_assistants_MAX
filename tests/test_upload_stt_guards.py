@@ -12,13 +12,13 @@ import pytest
 
 import app.bot.runtime as runtime
 from app.bot.constants import MSG_UPLOAD_PROCESS_FAILED
-from app.bot.telegram_text import TELEGRAM_TEXT_SAFE, split_telegram_text
+from app.bot.max_text import MAX_TEXT_SAFE, split_max_text
 from app.infra import cost_tracker as cost_tracker_mod
 from app.infra.cost_tracker import BudgetExceededError, cost_tracker
 from app.infra.rate_limiter import rate_limiter
 from app.llm.errors import AssistAIError
 from app.llm.media_api import TranscriptionResult
-from app.max.errors import MaxNetworkError as TelegramNetworkError
+from app.max.errors import MaxNetworkError
 from app.max.errors import SendMessage
 from app.media.media_utils import MediaProcessingError
 from app.storage.s3_storage import TRANSCRIPT_URL_SECONDS, S3StorageError
@@ -606,8 +606,8 @@ async def test_upload_progress_names_each_chunk(
     bot.send_chat_action.assert_awaited()
 
 
-def _telegram_down(chat_id: int = 10) -> TelegramNetworkError:
-    return TelegramNetworkError(
+def _telegram_down(chat_id: int = 10) -> MaxNetworkError:
+    return MaxNetworkError(
         method=SendMessage(chat_id=chat_id, text="x"),
         message="Server disconnected",
     )
@@ -728,7 +728,7 @@ async def test_unkept_transcript_reaches_chat_and_session_stays_done(
 async def test_rejected_transcript_history_is_an_excerpt(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    text = "а" * (TELEGRAM_TEXT_SAFE * 5 + 50)
+    text = "а" * (MAX_TEXT_SAFE * 5 + 50)
     session, bot, parts = _patch_paid_transcript(monkeypatch, text=text, keep=False)
     opened = {"done": False}
 
@@ -776,7 +776,7 @@ async def test_unkept_transcript_chat_stops_after_five_chunks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     text = "".join(
-        f"#{index:02d}#" + ("x" * (TELEGRAM_TEXT_SAFE - 4)) for index in range(6)
+        f"#{index:02d}#" + ("x" * (MAX_TEXT_SAFE - 4)) for index in range(6)
     )
     session, bot, parts = _patch_paid_transcript(monkeypatch, text=text, keep=False)
 
@@ -790,7 +790,7 @@ async def test_unkept_transcript_chat_stops_after_five_chunks(
         session=session,
     )
 
-    chunks = split_telegram_text(text, TELEGRAM_TEXT_SAFE)
+    chunks = split_max_text(text, MAX_TEXT_SAFE)
     sent = [call.args[1] for call in bot.send_message.await_args_list]
     assert chunks[0] in sent
     assert chunks[runtime._TRANSCRIPT_CHAT_CHUNKS - 1] in sent
@@ -822,7 +822,7 @@ async def test_unkept_transcript_chat_stops_after_five_chunks(
 async def test_unkept_transcript_without_link_does_not_keep_the_object(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    text = "я" * (TELEGRAM_TEXT_SAFE * 5 + 50)
+    text = "я" * (MAX_TEXT_SAFE * 5 + 50)
     session, bot, parts = _patch_paid_transcript(monkeypatch, text=text, keep=False)
     parts.storage.create_presigned_get = AsyncMock(
         side_effect=S3StorageError("Не удалось создать ссылку скачивания")
@@ -853,7 +853,7 @@ async def test_unkept_transcript_without_link_does_not_keep_the_object(
 async def test_unkept_transcript_is_not_parked_when_lifecycle_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    text = "я" * (TELEGRAM_TEXT_SAFE * 5 + 50)
+    text = "я" * (MAX_TEXT_SAFE * 5 + 50)
     session, bot, parts = _patch_paid_transcript(monkeypatch, text=text, keep=False)
     parts.storage.ensure_transcript_lifecycle = AsyncMock(
         side_effect=S3StorageError("Не удалось задать срок хранения расшифровок")
