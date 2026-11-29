@@ -85,11 +85,24 @@ def test_message_and_callback_parse_attachments() -> None:
             "attachments": [
                 {
                     "type": "image",
+                    "size": 1200,
                     "payload": {"url": "https://cdn.example/a.jpg", "token": "t"},
                 },
                 {
                     "type": "image",
-                    "payload": {"url": "https://cdn.example/b.jpg", "token": "u"},
+                    "payload": {
+                        "url": "https://cdn.example/b.jpg",
+                        "token": "u",
+                        "file_size": 3400,
+                    },
+                },
+                {
+                    "type": "audio",
+                    "payload": {
+                        "url": "https://cdn.example/v.ogg",
+                        "duration": 4,
+                        "size": 9000,
+                    },
                 },
             ],
         },
@@ -102,6 +115,11 @@ def test_message_and_callback_parse_attachments() -> None:
     assert message.caption == "смотри"
     assert message.photo is not None and len(message.photo) == 2
     assert message.photo[0].file_id == "https://cdn.example/a.jpg"
+    assert message.photo[0].file_size == 1200
+    assert message.photo[1].file_size == 3400
+    assert message.voice is not None
+    assert message.voice.file_size == 9000
+    assert message.voice.duration == 4
 
     query = callback_from_api(
         {
@@ -195,3 +213,23 @@ async def test_send_retries_until_attachment_is_ready(
         await plain.aclose()
     assert sent.message_id == "mid.ok"
     assert sends == 2
+
+
+@pytest.mark.asyncio
+async def test_download_bytes_rejects_oversized_body() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            content=b"x" * 50,
+            headers={"Content-Length": "50"},
+        )
+
+    transport = httpx.MockTransport(handler)
+    plain = httpx.AsyncClient(transport=transport)
+    client = MaxClient("token", api=httpx.AsyncClient(transport=transport), plain=plain)
+    try:
+        with pytest.raises(MaxBadRequest) as caught:
+            await client.download_bytes("https://cdn.example/big.bin", max_bytes=16)
+        assert caught.value.code == "attachment.too_large"
+    finally:
+        await client.aclose()

@@ -488,12 +488,21 @@ class Bot:
         )
 
     async def download(
-        self, file: object, destination: io.BytesIO | None = None
+        self,
+        file: object,
+        destination: io.BytesIO | None = None,
+        *,
+        max_bytes: int | None = None,
     ) -> io.BytesIO:
         file_id = (
             file if isinstance(file, str) else str(getattr(file, "file_id", "") or "")
         )
-        data = await self.client.download_bytes(file_id)
+        known = getattr(file, "file_size", None)
+        limit = max_bytes
+        if limit is None and isinstance(known, int) and known > 0:
+            # Чуть выше заявленного размера: запас на расхождение метаданных.
+            limit = known
+        data = await self.client.download_bytes(file_id, max_bytes=limit)
         buffer = destination if destination is not None else io.BytesIO()
         buffer.write(data)
         return buffer
@@ -572,6 +581,19 @@ async def _send_when_ready(
             logger.info("attachment_not_ready", chat_id=chat_id)
     assert last is not None
     raise last
+
+
+def _attachment_size(attachment: dict[str, Any], payload: dict[str, Any]) -> int | None:
+    """Размер вложения: в Bot API бывает на корне или в payload."""
+    for source in (
+        attachment.get("size"),
+        attachment.get("file_size"),
+        payload.get("size"),
+        payload.get("file_size"),
+    ):
+        if isinstance(source, int) and source >= 0:
+            return source
+    return None
 
 
 def _mime_from_name(name: str) -> str:
@@ -664,35 +686,48 @@ def message_from_api(raw: dict[str, Any], bot: Bot) -> Message:
         url = str(payload.get("url") or "")
         token = str(payload.get("token") or "")
         file_id = url or token
+        size = _attachment_size(attachment, payload)
+        duration = (
+            payload.get("duration")
+            if isinstance(payload.get("duration"), int)
+            else (
+                attachment.get("duration")
+                if isinstance(attachment.get("duration"), int)
+                else None
+            )
+        )
         if kind == "image":
             photos.append(
-                File(file_id=file_id, mime_type="image/jpeg", file_name="photo.jpg")
+                File(
+                    file_id=file_id,
+                    mime_type="image/jpeg",
+                    file_name="photo.jpg",
+                    file_size=size,
+                )
             )
         elif kind == "audio":
+            # В MAX голосовые приходят type=audio; отдельного voice нет.
             voice = File(
                 file_id=file_id,
                 mime_type="audio/ogg",
                 file_name="voice.ogg",
-                duration=payload.get("duration")
-                if isinstance(payload.get("duration"), int)
-                else None,
+                file_size=size,
+                duration=duration,
             )
         elif kind == "video":
             video = File(
                 file_id=file_id,
                 mime_type="video/mp4",
                 file_name="video.mp4",
-                duration=payload.get("duration")
-                if isinstance(payload.get("duration"), int)
-                else None,
+                file_size=size,
+                duration=duration,
             )
         elif kind == "file":
-            size = attachment.get("size")
             filename = str(attachment.get("filename") or "file.bin")
             document = File(
                 file_id=file_id,
                 file_name=filename,
-                file_size=int(size) if isinstance(size, int) else None,
+                file_size=size,
                 mime_type=_mime_from_name(filename),
             )
     has_media = bool(photos or voice or video or document)

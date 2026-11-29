@@ -104,7 +104,8 @@ services:
       REDIS_QUEUE_HOST: redis-queue
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       ENVIRONMENT: production
-      # Держать в соответствии с .env: одного профиля worker недостаточно.
+      # Нужен тот же флаг, что у worker: иначе бот крутит медиа inline,
+      # а очередь с --profile arq простаивает (или наоборот).
       ARQ_ENABLED: ${ARQ_ENABLED:-0}
       METRICS_PORT: ${METRICS_PORT:-8083}
       METRICS_BIND: "0.0.0.0"
@@ -147,7 +148,8 @@ services:
       REDIS_HOST: redis
       REDIS_QUEUE_HOST: redis-queue
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-      ARQ_ENABLED: "1"
+      # Берём из .env; дефолт 1 только если профиль arq поднят без явного флага.
+      ARQ_ENABLED: ${ARQ_ENABLED:-1}
       ENVIRONMENT: production
     # Тот же образ: картинки и STT тоже держат байты файла в памяти.
     mem_limit: 1024m

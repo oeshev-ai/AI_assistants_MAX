@@ -16,6 +16,7 @@ from app.bot.constants import (
     Message,
     TelegramObject,
     TopicHistoryStorage,
+    logger,
 )
 from app.bot.states import (
     EditAssistantSG,
@@ -85,6 +86,11 @@ async def cmd_cancel(
         # Pending ключуется по persona — чистим все слоты пользователя в чате.
         had_pending = await pending_media.clear_user(message.chat.id, user_id)
     except Exception:
+        logger.exception(
+            "cancel_pending_clear_failed",
+            chat_id=message.chat.id,
+            user_id=user_id,
+        )
         had_pending = False
     current = await state.get_state()
     if current is None and not had_album and not had_pending:

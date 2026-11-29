@@ -209,6 +209,26 @@ class Settings:
         return _stripped("MAX_BOT_TOKEN")
 
     @property
+    def max_update_mode(self) -> str:
+        """``polling`` (dev) или ``webhook`` (prod-рекомендация MAX)."""
+        return _choice("MAX_UPDATE_MODE", "polling", {"polling", "webhook"})
+
+    @property
+    def max_webhook_secret(self) -> str:
+        return _stripped("MAX_WEBHOOK_SECRET")
+
+    @property
+    def max_webhook_url(self) -> str:
+        """Явный URL или ``{UPLOAD_PUBLIC_BASE_URL}/max/webhook``."""
+        raw = _stripped("MAX_WEBHOOK_URL")
+        if raw:
+            return raw
+        base = self.upload_public_base_url.rstrip("/")
+        if base:
+            return f"{base}/max/webhook"
+        return ""
+
+    @property
     def max_allowed_user_ids(self) -> str:
         return getenv("MAX_ALLOWED_USER_IDS", "") or ""
 

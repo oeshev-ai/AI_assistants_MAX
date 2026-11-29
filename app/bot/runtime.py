@@ -24,6 +24,7 @@ from app.bot.constants import (
     _SCREEN_TOPICS,
     DEFAULT_ASSISTANT_ID,
     DEFAULT_ASSISTANT_NAME,
+    MAX_VOICE_SIZE_MB,
     MSG_HISTORY,
     MSG_INTERNAL,
     MSG_PROFILE,
@@ -1954,9 +1955,14 @@ async def _download_voice(message: Message) -> tuple[bytes, str]:
     if bot is None:
         raise AssistAIError("Бот недоступен для скачивания голосового.")
     buffer = io.BytesIO()
+    limit = MAX_VOICE_SIZE_MB * 1024 * 1024
     try:
-        await bot.download(voice, destination=buffer)
+        await bot.download(voice, destination=buffer, max_bytes=limit)
     except Exception as exc:
+        if getattr(exc, "code", "") == "attachment.too_large":
+            raise AssistAIError(
+                f"Голосовое слишком большое. Максимум — {MAX_VOICE_SIZE_MB} МБ."
+            ) from exc
         logger.exception("Не удалось скачать голосовое")
         raise AssistAIError("Не удалось скачать голосовое сообщение.") from exc
     audio_bytes = buffer.getvalue()

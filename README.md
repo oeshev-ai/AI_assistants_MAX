@@ -2,7 +2,7 @@
 
 Бот MAX с несколькими персонами и темами. Диалог стримится, модель сама вызывает инструменты: погода, валюты, картинки, видео, расшифровка и озвучка. Основной провайдер — Polza.ai, запасной — ProxyAPI, ровно один раз на запрос.
 
-Стек: Python 3.11, Bot API MAX (`platform-api2.max.ru`, long polling), Redis 7, httpx, arq, Prometheus, Sentry, Docker Compose.
+Стек: Python 3.11, Bot API MAX (`platform-api2.max.ru`), Redis 7, httpx, arq, Prometheus, Sentry, Docker Compose. Апдейты: long polling (`MAX_UPDATE_MODE=polling`, удобно локально) или webhook (`webhook`, рекомендация MAX для prod) на `POST /max/webhook` через тот же HTTPS, что и загрузка файлов.
 
 ## Что умеет бот
 
@@ -129,6 +129,16 @@ Compose сам выставляет `ENVIRONMENT=production`, `REDIS_URL` на �
 - нет `REDIS_URL` или Redis не отвечает (FSM, общий клиент бюджетов и лимитов, темы, персоны);
 - `ARQ_ENABLED=1`, а пул очереди не поднялся — в процесс бота задачи не переносятся.
 
+`ENVIRONMENT=production` сам по себе не включает webhook. Для prod по рекомендации MAX:
+
+```text
+MAX_UPDATE_MODE=webhook
+MAX_WEBHOOK_SECRET=<5–256 символов A-Za-z0-9_->
+MAX_WEBHOOK_URL=https://assist-max.mrischool.ru/max/webhook
+```
+
+Пустой `MAX_WEBHOOK_URL` собирается как `{UPLOAD_PUBLIC_BASE_URL}/max/webhook`. Endpoint — `POST` на health-порту (Compose: `127.0.0.1:8085`); nginx (`deploy/nginx/assist-max.mrischool.ru.conf`) проксирует хост на 8085. Ответ `200` уходит сразу, обработка апдейта идёт в фоне. Секрет сверяется по заголовку `X-Max-Bot-Api-Secret` (constant-time); чужой секрет → `404`. При `polling` бот снимает webhook-подписки, чтобы режимы не дрались.
+
 Локально без Docker пустой allowlist пускает всех, бюджеты могут быть нулевыми, а недоступный Redis заменяется памятью процесса. Эта память не переживает рестарт и не общая между ботом и воркером.
 
 Allowlist проверяет сообщения и callback-кнопки. Чужому пользователю бот отвечает, что доступ только у авторизованных.
@@ -219,15 +229,15 @@ CI на push и pull request в `main`: сверка lock с `.in`, ruff, format
 
 ### Чеклист Deploy over SSH
 
-VPS: пользователь `deploy`, каталог `/home/deploy/AI_assistans` (не `/opt/vpd06`).
+VPS: пользователь `deploy`, каталог `/home/deploy/AI_assistants_MAX` (не `/opt/vpd06`).
 
 1. На `main` есть актуальный `docker-compose.yml` с `image: ${APP_IMAGE:-…}` (не только `build: .`). На сервере: `git pull` до этого коммита.
-2. В `/home/deploy/AI_assistans/.env`:
+2. В `/home/deploy/AI_assistants_MAX/.env`:
    ```text
    APP_IMAGE=ghcr.io/oeshev-ai/ai_assistans:<sha зелёного CI>
    ```
 3. Под `deploy`: `docker login ghcr.io` (PAT с `read:packages`), если пакет private.
-4. Первый раз вручную: `cd /home/deploy/AI_assistans && docker compose --profile arq pull && docker compose up -d`. Если воркер уже запущен, `up` тоже с `--profile arq`. Контейнер бота должен перейти на образ `ghcr.io/oeshev-ai/…`, не `ai-assistans-bot`.
+4. Первый раз вручную: `cd /home/deploy/AI_assistants_MAX && docker compose --profile arq pull && docker compose up -d`. Если воркер уже запущен, `up` тоже с `--profile arq`. Контейнер бота должен перейти на образ `ghcr.io/oeshev-ai/…`, не `ai-assistans-bot`.
 5. Секреты репозитория: `SSH_HOST`, `SSH_USER` (`deploy`), `SSH_PRIVATE_KEY` (отдельный ключ для Actions, pubkey в `authorized_keys` у `deploy`).
 6. Шаг `Deploy over SSH` в `.github/workflows/deploy.yml` включён и сам выбирает профиль: образ воркера подтягивается всегда, контейнер пересоздаётся только пока он `running` или `restarting`.
 

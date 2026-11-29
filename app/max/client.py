@@ -145,6 +145,44 @@ class MaxClient:
             return [item for item in updates if isinstance(item, dict)], marker
         return [item for item in updates if isinstance(item, dict)], int(next_marker)
 
+    async def subscribe(
+        self,
+        url: str,
+        *,
+        secret: str | None = None,
+        update_types: list[str] | None = None,
+    ) -> None:
+        """``POST /subscriptions`` — webhook. С polling одновременно не работает."""
+        body: dict[str, Any] = {"url": url}
+        if secret:
+            body["secret"] = secret
+        if update_types:
+            body["update_types"] = update_types
+        await self.request("POST", "/subscriptions", json=body)
+
+    async def list_subscriptions(self) -> list[dict[str, Any]]:
+        data = await self.request("GET", "/subscriptions")
+        if isinstance(data, list):
+            return [item for item in data if isinstance(item, dict)]
+        if isinstance(data, dict):
+            items = data.get("subscriptions") or data.get("url") or []
+            if isinstance(items, list):
+                return [item for item in items if isinstance(item, dict)]
+        return []
+
+    async def delete_subscription(self, url: str) -> None:
+        await self.request("DELETE", "/subscriptions", params={"url": url})
+
+    async def clear_subscriptions(self) -> None:
+        """Снимает все webhook-подписки — нужно перед long polling."""
+        for item in await self.list_subscriptions():
+            url = item.get("url")
+            if isinstance(url, str) and url.strip():
+                try:
+                    await self.delete_subscription(url.strip())
+                except Exception:
+                    logger.warning("subscription_delete_failed", url=url)
+
     async def send_message(self, chat_id: int, body: dict[str, Any]) -> dict[str, Any]:
         data = await self.request(
             "POST",
@@ -212,24 +250,54 @@ class MaxClient:
             )
         return _attachment_token(kind, meta, _json_or_empty(uploaded))
 
-    async def download_bytes(self, url: str) -> bytes:
-        """Скачивает вложение по URL. Токен бота на CDN не уходит."""
+    async def download_bytes(self, url: str, *, max_bytes: int | None = None) -> bytes:
+        """Скачивает вложение по URL. Токен бота на CDN не уходит.
+
+        ``max_bytes`` — потолок тела. Пустое значение = 25 МиБ, чтобы
+        вложение без ``file_size`` не раздуло RAM контейнера.
+        """
         if not url.startswith(("http://", "https://")):
             raise MaxBadRequest("attachment url missing", code="attachment.url")
+        limit = 25 * 1024 * 1024 if max_bytes is None else int(max_bytes)
+        if limit <= 0:
+            raise MaxBadRequest("download limit invalid", code="attachment.limit")
         try:
-            response = await self._plain.get(url)
+            async with self._plain.stream("GET", url) as response:
+                if response.status_code >= 400:
+                    raise MaxBadRequest(
+                        f"download {response.status_code}",
+                        code="attachment.download",
+                    )
+                declared = response.headers.get("Content-Length")
+                if declared is not None:
+                    try:
+                        if int(declared) > limit:
+                            raise MaxBadRequest(
+                                "attachment too large",
+                                code="attachment.too_large",
+                            )
+                    except ValueError:
+                        pass
+                chunks: list[bytes] = []
+                total = 0
+                async for chunk in response.aiter_bytes():
+                    total += len(chunk)
+                    if total > limit:
+                        raise MaxBadRequest(
+                            "attachment too large",
+                            code="attachment.too_large",
+                        )
+                    chunks.append(chunk)
+        except MaxBadRequest:
+            raise
         except httpx.TimeoutException as exc:
             raise MaxNetworkError(str(exc)) from exc
         except httpx.TransportError as exc:
             raise MaxNetworkError(str(exc)) from exc
-        if response.status_code >= 400:
-            raise MaxBadRequest(
-                f"download {response.status_code}",
-                code="attachment.download",
-            )
-        if not response.content:
+        data = b"".join(chunks)
+        if not data:
             raise MaxBadRequest("empty attachment", code="attachment.empty")
-        return response.content
+        return data
 
 
 def _attachment_token(kind: str, issued: dict[str, Any], uploaded: Any) -> str:

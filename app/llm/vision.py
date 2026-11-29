@@ -27,12 +27,21 @@ class VisionError(Exception):
         self.message = message
 
 
-async def download_telegram_file(bot: Any, file_id: str) -> bytes:
+async def download_telegram_file(
+    bot: Any, file_id: str, *, max_bytes: int | None = None
+) -> bytes:
     """Скачивает вложение. ``file_id`` — URL из Bot API MAX."""
+    limit = MAX_IMAGE_SIZE_MB * 1024 * 1024 if max_bytes is None else max_bytes
     buffer = io.BytesIO()
     try:
-        await bot.download(file_id, destination=buffer)
+        await bot.download(file_id, destination=buffer, max_bytes=limit)
     except Exception as exc:
+        code = getattr(exc, "code", "")
+        if code == "attachment.too_large":
+            limit_mb = max(1, (limit + 1024 * 1024 - 1) // (1024 * 1024))
+            raise VisionError(
+                f"Файл слишком большой. Максимум — {limit_mb} МБ."
+            ) from exc
         logger.exception("Не удалось скачать файл")
         raise VisionError("Не удалось загрузить файл") from exc
     data = buffer.getvalue()

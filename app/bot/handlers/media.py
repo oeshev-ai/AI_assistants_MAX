@@ -120,9 +120,14 @@ async def handle_audio(
         return
     try:
         buffer = io.BytesIO()
-        await bot.download(audio, destination=buffer)
+        await bot.download(audio, destination=buffer, max_bytes=_pull_limit_bytes())
         data = buffer.getvalue()
-    except Exception:
+    except Exception as exc:
+        if getattr(exc, "code", "") == "attachment.too_large":
+            await R._offer_cloud_upload_for_oversized(
+                message, assistant, state, media_kind="audio"
+            )
+            return
         logger.exception("audio_download_failed")
         await message.answer("Не удалось скачать аудио.")
         return
@@ -176,9 +181,14 @@ async def handle_video_file(
         return
     try:
         buffer = io.BytesIO()
-        await bot.download(video, destination=buffer)
+        await bot.download(video, destination=buffer, max_bytes=_pull_limit_bytes())
         data = buffer.getvalue()
-    except Exception:
+    except Exception as exc:
+        if getattr(exc, "code", "") == "attachment.too_large":
+            await R._offer_cloud_upload_for_oversized(
+                message, assistant, state, media_kind="video"
+            )
+            return
         logger.exception("video_download_failed")
         await message.answer("Не удалось скачать видео.")
         return
@@ -292,8 +302,18 @@ async def handle_document(
                 )
                 return
             try:
-                data = await download_telegram_file(bot, document.file_id)
+                data = await download_telegram_file(
+                    bot, document.file_id, max_bytes=_pull_limit_bytes()
+                )
             except VisionError as exc:
+                if "слишком большой" in exc.message.casefold():
+                    await R._offer_cloud_upload_for_oversized(
+                        message,
+                        assistant,
+                        state,
+                        media_kind="audio" if media_kind == "audio" else "video",
+                    )
+                    return
                 await message.answer(exc.message)
                 return
             if not data:

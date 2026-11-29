@@ -16,6 +16,7 @@ logger = structlog.get_logger("health")
 
 HealthProbe = Callable[[], Awaitable[None]]
 AppSetup = Callable[[web.Application], None]
+UPLOAD_ENABLED_KEY: web.AppKey[bool] = web.AppKey("upload_enabled", bool)
 # Readiness probes hit this often; upstream checks stay fresh within a few seconds.
 READY_CACHE_SECONDS = 5.0
 
@@ -82,7 +83,7 @@ async def readiness_payload(
     if providers:
         health["components"]["providers"] = providers
 
-    if request.app.get("upload_enabled"):
+    if request.app.get(UPLOAD_ENABLED_KEY):
         health["components"]["large_upload"] = "ok"
     else:
         health["components"]["large_upload"] = "disabled"
@@ -132,7 +133,7 @@ async def start_health_server(
     settings = get_settings()
     max_mb = settings.upload_max_mb
     app = web.Application(client_max_size=(max_mb + 8) * 1024 * 1024)
-    app["upload_enabled"] = False
+    app[UPLOAD_ENABLED_KEY] = False
     ready_cache: dict[str, Any] = {"until": 0.0, "body": None, "status": 200}
     ready_lock = asyncio.Lock()
 

@@ -340,36 +340,50 @@ async def _start_background(
     dispatcher.workflow_data["upload_store"] = upload_store
     dispatcher.workflow_data["s3_storage"] = s3_storage
 
-    def _setup_upload_http(app: Any) -> None:
+    def _setup_http(app: Any) -> None:
         if s3_storage is None or not settings.upload_public_base_url:
             logger.info(
                 "large_upload_disabled",
                 reason="YC_* or UPLOAD_PUBLIC_BASE_URL not configured",
             )
-            return
+        else:
 
-        async def _on_complete(session: UploadSession) -> None:
-            await R._process_s3_upload_session(
-                bot=bot,
-                assistant=assistant,
-                topic_storage=topic_storage,
-                assistant_storage=assistant_storage,
+            async def _on_complete(session: UploadSession) -> None:
+                await R._process_s3_upload_session(
+                    bot=bot,
+                    assistant=assistant,
+                    topic_storage=topic_storage,
+                    assistant_storage=assistant_storage,
+                    store=upload_store,
+                    storage=s3_storage,
+                    session=session,
+                )
+
+            setup_upload_routes(
+                app,
                 store=upload_store,
                 storage=s3_storage,
-                session=session,
+                on_complete=_on_complete,
+            )
+            from app.infra.health_server import UPLOAD_ENABLED_KEY
+
+            app[UPLOAD_ENABLED_KEY] = True
+            logger.info(
+                "large_upload_enabled",
+                public_base=settings.upload_public_base_url,
             )
 
-        setup_upload_routes(
-            app,
-            store=upload_store,
-            storage=s3_storage,
-            on_complete=_on_complete,
-        )
-        app["upload_enabled"] = True
-        logger.info(
-            "large_upload_enabled",
-            public_base=settings.upload_public_base_url,
-        )
+        if settings.max_update_mode == "webhook":
+            from app.max.webhook import setup_webhook_route
+
+            async def _on_update(update: dict[str, Any]) -> None:
+                await dispatcher.feed(bot, update)
+
+            setup_webhook_route(
+                app,
+                secret=settings.max_webhook_secret,
+                on_update=_on_update,
+            )
 
     health_runner = await start_health_server(
         port=health_port,
@@ -380,7 +394,7 @@ async def _start_background(
             for provider_id in assistant.provider_ids()
             if provider_id != "proxyapi"
         },
-        setup_app=_setup_upload_http,
+        setup_app=_setup_http,
     )
     dispatcher.workflow_data["health_runner"] = health_runner
     logger.info(
@@ -439,8 +453,10 @@ async def on_shutdown(dispatcher: Dispatcher) -> None:
     if health_runner is not None:
         app = getattr(health_runner, "app", None)
         if app is not None:
+            from app.max.webhook import drain_webhook_tasks
             from app.media.upload_server import drain_upload_tasks
 
+            await drain_webhook_tasks(app)
             await drain_upload_tasks(app)
         await health_runner.cleanup()
     await job_queue.close_job_queue()
@@ -492,12 +508,18 @@ class _ChromeBot(Bot):
 
 
 async def _poll(bot: Bot, dispatcher: Dispatcher) -> None:
-    """Long polling. Обрыв сети не останавливает цикл и не роняет меню."""
+    """Long polling. Marker двигаем только после успешной обработки пачки.
+
+    Иначе сбой хендлера навсегда теряет апдейт. Три подряд неудачи на той же
+    пачке считаем poison и всё же сдвигаем marker, чтобы цикл не клинил.
+    """
     marker: int | None = None
     pause = 1.0
+    poison_hits = 0
+    poison_marker: int | None = None
     while True:
         try:
-            updates, marker = await bot.client.get_updates(marker)
+            updates, next_marker = await bot.client.get_updates(marker)
         except asyncio.CancelledError:
             raise
         except MaxNetworkError as exc:
@@ -511,29 +533,102 @@ async def _poll(bot: Bot, dispatcher: Dispatcher) -> None:
             pause = min(pause * 2, 30.0)
             continue
         pause = 1.0
+        failed = False
         for update in updates:
             try:
                 await dispatcher.feed(bot, update)
             except Exception:
                 logger.exception("max_update_failed")
+                failed = True
+                break
+        if not failed:
+            marker = next_marker
+            poison_hits = 0
+            poison_marker = None
+            continue
+        if next_marker != poison_marker:
+            poison_marker = next_marker
+            poison_hits = 1
+        else:
+            poison_hits += 1
+        if poison_hits >= 3:
+            logger.error(
+                "max_update_poison_skipped",
+                marker=marker,
+                next_marker=next_marker,
+                updates=len(updates),
+            )
+            marker = next_marker
+            poison_hits = 0
+            poison_marker = None
+            continue
+        await asyncio.sleep(pause)
+        pause = min(pause * 2, 30.0)
+
+
+def _require_webhook_settings() -> tuple[str, str]:
+    """URL + secret для webhook. В production без них процесс не стартует."""
+    from app.max.webhook import secret_is_valid, validate_webhook_url
+
+    settings = get_settings()
+    secret = settings.max_webhook_secret
+    if not secret or not secret_is_valid(secret):
+        logger.error(
+            "max_webhook_secret_invalid",
+            hint="MAX_WEBHOOK_SECRET: 5–256 символов [A-Za-z0-9_-]",
+        )
+        raise SystemExit(1)
+    try:
+        url = validate_webhook_url(settings.max_webhook_url)
+    except ValueError as exc:
+        logger.error(
+            "max_webhook_url_invalid",
+            error=str(exc),
+            hint="Задайте MAX_WEBHOOK_URL=https://host/max/webhook "
+            "или UPLOAD_PUBLIC_BASE_URL",
+        )
+        raise SystemExit(1) from exc
+    return url, secret
+
+
+async def _serve_webhook(bot: Bot, dispatcher: Dispatcher, *, url: str, secret: str) -> None:
+    """Подписывается на webhook и ждёт, пока health-сервер принимает POST."""
+    await bot.client.subscribe(url, secret=secret)
+    logger.info("max_webhook_subscribed", url=url)
+    try:
+        await asyncio.Event().wait()
+    finally:
+        logger.info("max_webhook_stopping", url=url)
 
 
 async def main() -> None:
-    """Запускает long polling. Токен читается из MAX_BOT_TOKEN."""
+    """Точка входа: ``MAX_UPDATE_MODE=polling`` или ``webhook``."""
     load_project_dotenv()
     configure_logging()
     require_valid_settings()
     require_redis_password()
     init_sentry()
     warn_polza_user_hash_secret()
-    token = get_settings().max_bot_token
+    settings = get_settings()
+    token = settings.max_bot_token
     if not token:
         logger.error("max_token_missing")
         raise SystemExit(1)
 
+    mode = settings.max_update_mode
+    webhook_url = ""
+    webhook_secret = ""
+    if mode == "webhook":
+        webhook_url, webhook_secret = _require_webhook_settings()
+    elif is_production():
+        logger.warning(
+            "max_update_mode_polling_in_production",
+            hint="MAX рекомендует webhook; long polling ограничен по скорости и хранению",
+        )
+
     client = MaxClient(token)
     bot = _ChromeBot(client)
-    storage = await create_fsm_storage(get_settings().redis_url)
+    storage = await create_fsm_storage(settings.redis_url)
     dispatcher = Dispatcher(storage=storage)
     allowed_ids = parse_allowed_user_ids()
     if allowed_ids:
@@ -554,7 +649,16 @@ async def main() -> None:
     _register_handlers(dispatcher)
     try:
         await on_startup(dispatcher, bot)
-        await _poll(bot, dispatcher)
+        if mode == "webhook":
+            await _serve_webhook(
+                bot, dispatcher, url=webhook_url, secret=webhook_secret
+            )
+        else:
+            try:
+                await bot.client.clear_subscriptions()
+            except Exception:
+                logger.warning("max_subscriptions_clear_failed")
+            await _poll(bot, dispatcher)
     finally:
         await on_shutdown(dispatcher)
         await client.aclose()
