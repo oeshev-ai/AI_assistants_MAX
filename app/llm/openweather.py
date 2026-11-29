@@ -85,11 +85,6 @@ class OpenWeatherAPIError(Exception):
 # ==============================================================================
 
 
-class WeatherCondition(BaseModel):
-    description: str = Field(alias="description", default="Неизвестно")
-    icon: str = Field(alias="icon", default="")
-
-
 class CurrentWeather(BaseModel):
     temp: float = Field(alias="temp")
     feels_like: float = Field(alias="feels_like")

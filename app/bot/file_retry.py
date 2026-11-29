@@ -49,12 +49,6 @@ def bind_file_delivery(
     _storage = storage
 
 
-def keep_text_for(kind: str) -> str:
-    if kind == "audio":
-        return AUDIO_KEEP_TEXT
-    return TEXT_KEEP_TEXT
-
-
 async def keep_paid_bytes(
     chat_id: int,
     user_id: int,

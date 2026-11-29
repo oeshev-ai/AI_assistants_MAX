@@ -129,7 +129,7 @@ services:
       retries: 3
       start_period: 40s
     ports:
-      # Только localhost: наружу отдаёт nginx (assist.mrischool.ru → 8082)
+      # Только localhost: наружу отдаёт nginx (assist-max.mrischool.ru → HEALTH_PORT)
       - "127.0.0.1:${METRICS_PORT:-8083}:${METRICS_PORT:-8083}"
       - "127.0.0.1:${HEALTH_PORT:-8082}:${HEALTH_PORT:-8082}"
     depends_on:

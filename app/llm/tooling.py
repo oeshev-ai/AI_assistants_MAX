@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import uuid
 from abc import ABC, abstractmethod
-from typing import Any, Protocol
+from typing import Any
 
 import structlog
 
@@ -73,12 +73,6 @@ class BaseTool(ABC):
         При любой ошибке реализация возвращает ``{"error": "..."}``,
         а не пробрасывает исключение.
         """
-
-
-class ToolHost(Protocol):
-    """Минимальный контракт клиента для media/image tools."""
-
-    def register_tool(self, tool: BaseTool) -> None: ...
 
 
 class ToolRegistry:

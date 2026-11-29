@@ -58,7 +58,7 @@ jobs:
           python -m venv /tmp/prod-venv
           /tmp/prod-venv/bin/python -m pip install --upgrade pip
           /tmp/prod-venv/bin/pip install -r requirements-prod.txt
-          /tmp/prod-venv/bin/python -c "import aiogram, httpx, redis, arq, boto3, sentry_sdk"
+          /tmp/prod-venv/bin/python -c "import aiohttp, httpx, redis, arq, boto3, sentry_sdk, pydantic"
 
       - name: Docker image build smoke
         run: docker build -t ai-assistans:ci .

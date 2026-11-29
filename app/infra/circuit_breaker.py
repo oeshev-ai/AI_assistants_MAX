@@ -7,7 +7,6 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from enum import Enum
-from functools import wraps
 from typing import Any, ParamSpec, TypeVar
 
 import structlog
@@ -195,34 +194,6 @@ class AsyncCircuitBreaker:
                 self._half_open_permits = 0
                 self._probe_started_at = 0.0
                 logger.error("circuit_opened", circuit=self.name)
-
-
-def circuit(
-    *,
-    failure_threshold: int = 5,
-    recovery_timeout: float = 60.0,
-    expected_exception: type[BaseException] | tuple[type[BaseException], ...] = (
-        Exception,
-    ),
-    name: str = "default",
-) -> Callable[[Callable[P, Awaitable[R]]], Callable[P, Awaitable[R]]]:
-    """Decorator factory that wraps an async function with a dedicated breaker."""
-    breaker = AsyncCircuitBreaker(
-        name=name,
-        failure_threshold=failure_threshold,
-        recovery_timeout=recovery_timeout,
-        expected_exception=expected_exception,
-    )
-
-    def decorator(func: Callable[P, Awaitable[R]]) -> Callable[P, Awaitable[R]]:
-        @wraps(func)
-        async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-            return await breaker.call(func, *args, **kwargs)
-
-        wrapper.circuit_breaker = breaker  # type: ignore[attr-defined]
-        return wrapper
-
-    return decorator
 
 
 _provider_breakers: dict[str, AsyncCircuitBreaker] = {}

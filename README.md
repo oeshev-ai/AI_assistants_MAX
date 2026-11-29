@@ -170,7 +170,7 @@ LLM_USER_DAILY_BUDGET_USD=1.5
 docker compose up -d --build
 ```
 
-Проверка: `GET http://127.0.0.1:8082/live` отвечает, что процесс жив. `GET /ready` и `GET /health` пингуют Redis и провайдеров и отдают 503, если зависимость недоступна. Метрики Prometheus — `http://127.0.0.1:8083/metrics`. Порты меняются через `HEALTH_PORT` и `METRICS_PORT`.
+Проверка: `GET http://127.0.0.1:${HEALTH_PORT:-8082}/live` отвечает, что процесс жив (на VPS обычно `8085`). `GET /ready` и `GET /health` пингуют Redis и провайдеров и отдают 503, если зависимость недоступна. Метрики Prometheus — `http://127.0.0.1:8083/metrics`. Порты меняются через `HEALTH_PORT` и `METRICS_PORT`.
 
 Очередь картинок, TTS и STT (в `.env` ещё `ARQ_ENABLED=1`):
 
@@ -223,7 +223,7 @@ pip-compile --constraint=requirements-prod.txt --no-strip-extras --generate-hash
 
 CI на push и pull request в `main`: сверка lock с `.in`, ruff, format, mypy, pytest, установка `requirements-prod.txt`, сборка Docker-образа.
 
-После зелёного CI на push в `main` workflow Deploy публикует `ghcr.io/oeshev-ai/ai_assistans:latest` и тег по SHA проверенного коммита. На VPS `docker compose --profile arq pull` сначала скачивает этот SHA (тег только в окружении команды). После успешного pull тот же тег записывается в уже существующий `.env`. Если файла нет, деплой останавливается: пустой `.env` поднял бы стек без токенов и бюджетов. Так на хосте оказывается образ, который прошёл CI, а не плавающий `latest`. Оборванный pull оставляет прежний `APP_IMAGE`. Откат — поставить в `APP_IMAGE` SHA предыдущего зелёного деплоя и снова `compose up`. Второй деплой ждёт, пока первый закончит SSH. `up -d` идёт с профилем `arq`, только если контейнер `worker` уже `running` или `restarting`; иначе поднимаются бот и Redis, а очередь не стартует. Без `APP_IMAGE` Compose собирает локальный тег `ai-assistans:local`.
+После зелёного CI на push в `main` workflow Deploy публикует `ghcr.io/oeshev-ai/ai_assistants_max:latest` и тег по SHA проверенного коммита (имя = lower-case `github.repository`). На VPS `docker compose --profile arq pull` сначала скачивает этот SHA (тег только в окружении команды). После успешного pull тот же тег записывается в уже существующий `.env`. Если файла нет, деплой останавливается: пустой `.env` поднял бы стек без токенов и бюджетов. Так на хосте оказывается образ, который прошёл CI, а не плавающий `latest`. Оборванный pull оставляет прежний `APP_IMAGE`. Откат — поставить в `APP_IMAGE` SHA предыдущего зелёного деплоя и снова `compose up`. Второй деплой ждёт, пока первый закончит SSH. `up -d` идёт с профилем `arq`, только если контейнер `worker` уже `running` или `restarting`; иначе поднимаются бот и Redis, а очередь не стартует. Без `APP_IMAGE` Compose собирает локальный тег `ai-assistans:local`.
 
 Без секретов `SSH_HOST`, `SSH_USER` и `SSH_PRIVATE_KEY` этот шаг роняет job уже после публикации образа.
 
@@ -234,7 +234,7 @@ VPS: пользователь `deploy`, каталог `/home/deploy/AI_assistan
 1. На `main` есть актуальный `docker-compose.yml` с `image: ${APP_IMAGE:-…}` (не только `build: .`). На сервере: `git pull` до этого коммита.
 2. В `/home/deploy/AI_assistants_MAX/.env`:
    ```text
-   APP_IMAGE=ghcr.io/oeshev-ai/ai_assistans:<sha зелёного CI>
+   APP_IMAGE=ghcr.io/oeshev-ai/ai_assistants_max:<sha зелёного CI>
    ```
 3. Под `deploy`: `docker login ghcr.io` (PAT с `read:packages`), если пакет private.
 4. Первый раз вручную: `cd /home/deploy/AI_assistants_MAX && docker compose --profile arq pull && docker compose up -d`. Если воркер уже запущен, `up` тоже с `--profile arq`. Контейнер бота должен перейти на образ `ghcr.io/oeshev-ai/…`, не `ai-assistans-bot`.

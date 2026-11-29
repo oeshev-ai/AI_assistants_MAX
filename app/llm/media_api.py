@@ -655,24 +655,6 @@ async def _fetch_public_cdn(
     ) from last
 
 
-async def _fetch_public_video(
-    url: str,
-    pinned_ips: tuple[str, ...],
-    timeout: httpx.Timeout,
-    *,
-    attempts: int = 2,
-) -> bytes:
-    """Совместимость: прежнее имя для GET публичного CDN."""
-    return await _fetch_public_cdn(
-        url,
-        pinned_ips,
-        timeout,
-        attempts=attempts,
-        kind="video",
-        fail_message=video_user_error("download"),
-    )
-
-
 def _url_with_pinned_ip(url: str, ip: str) -> str:
     """Rewrite ``url`` netloc to ``ip`` (keep path/query); Host/SNI stay original."""
     parsed = urlparse(url)
