@@ -17,6 +17,7 @@ from app.storage.assistant_storage import (
     AssistantStorageError,
     InMemoryAssistantStorage,
 )
+from app.storage.topic_history import InMemoryTopicStorage
 
 
 class _State:
@@ -64,6 +65,7 @@ async def test_apply_refuses_while_wizard_is_open(
     preset = get_preset("helper")
     assert preset is not None
     storage = InMemoryAssistantStorage()
+    topics = InMemoryTopicStorage()
     chat_id = 9
     state = _State()
     state.current = NewAssistantSG.prompt.state
@@ -74,7 +76,8 @@ async def test_apply_refuses_while_wizard_is_open(
     edit = AsyncMock()
     monkeypatch.setattr(runtime, "_query_message", lambda query: query.message)
     monkeypatch.setattr(runtime, "_edit_inline", edit)
-    monkeypatch.setattr(runtime, "_reset_flow", AsyncMock())
+    reset_flow = AsyncMock()
+    monkeypatch.setattr(runtime, "_reset_flow", reset_flow)
 
     message = SimpleNamespace(
         chat=SimpleNamespace(id=chat_id),
@@ -90,7 +93,7 @@ async def test_apply_refuses_while_wizard_is_open(
         query,  # type: ignore[arg-type]
         assistant=_assistant(),  # type: ignore[arg-type]
         assistant_storage=storage,
-        topic_storage=SimpleNamespace(),
+        topic_storage=topics,
         state=state,  # type: ignore[arg-type]
     )
     assert _custom(await storage.list_assistants(chat_id)) == []
@@ -101,7 +104,7 @@ async def test_apply_refuses_while_wizard_is_open(
         show_alert=True,
     )
     edit.assert_not_awaited()
-    runtime._reset_flow.assert_not_awaited()
+    reset_flow.assert_not_awaited()
 
 
 def _custom(profiles: list[Any]) -> list[Any]:
@@ -117,6 +120,7 @@ async def test_double_apply_keeps_one_persona(
     preset = get_preset("helper")
     assert preset is not None
     storage = InMemoryAssistantStorage()
+    topics = InMemoryTopicStorage()
     chat_id = 6
     state = _State()
     edits: list[Any] = []
@@ -144,14 +148,14 @@ async def test_double_apply_keeps_one_persona(
         query,  # type: ignore[arg-type]
         assistant=_assistant(),  # type: ignore[arg-type]
         assistant_storage=storage,
-        topic_storage=SimpleNamespace(),
+        topic_storage=topics,
         state=state,  # type: ignore[arg-type]
     )
     await on_preset_apply(
         query,  # type: ignore[arg-type]
         assistant=_assistant(),  # type: ignore[arg-type]
         assistant_storage=storage,
-        topic_storage=SimpleNamespace(),
+        topic_storage=topics,
         state=state,  # type: ignore[arg-type]
     )
 
@@ -174,6 +178,7 @@ async def test_apply_retries_same_id_when_activation_fails(
     preset = get_preset("helper")
     assert preset is not None
     storage = InMemoryAssistantStorage()
+    topics = InMemoryTopicStorage()
     chat_id = 8
     state = _State()
     real_set = storage.set_active_assistant
@@ -206,7 +211,7 @@ async def test_apply_retries_same_id_when_activation_fails(
         query,  # type: ignore[arg-type]
         assistant=_assistant(),  # type: ignore[arg-type]
         assistant_storage=storage,
-        topic_storage=SimpleNamespace(),
+        topic_storage=topics,
         state=state,  # type: ignore[arg-type]
     )
     saved = _custom(await storage.list_assistants(chat_id))
@@ -220,7 +225,7 @@ async def test_apply_retries_same_id_when_activation_fails(
         query,  # type: ignore[arg-type]
         assistant=_assistant(),  # type: ignore[arg-type]
         assistant_storage=storage,
-        topic_storage=SimpleNamespace(),
+        topic_storage=topics,
         state=state,  # type: ignore[arg-type]
     )
     saved = _custom(await storage.list_assistants(chat_id))
@@ -259,6 +264,7 @@ async def test_parallel_apply_claims_one_persona(
     preset = get_preset("helper")
     assert preset is not None
     storage = InMemoryAssistantStorage()
+    topics = InMemoryTopicStorage()
     chat_id = 11
     state = _StallingState()
     monkeypatch.setattr(runtime, "_query_message", lambda query: query.message)
@@ -283,7 +289,7 @@ async def test_parallel_apply_claims_one_persona(
             query,  # type: ignore[arg-type]
             assistant=_assistant(),  # type: ignore[arg-type]
             assistant_storage=storage,
-            topic_storage=SimpleNamespace(),
+            topic_storage=topics,
             state=state,  # type: ignore[arg-type]
         )
 

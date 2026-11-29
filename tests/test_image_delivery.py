@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import builtins
 import json
 
 import pytest
@@ -28,9 +29,8 @@ from app.bot.runtime import _send_generated_image
 from app.infra.job_queue import ArqImageReady, poll_arq_image_urls
 from app.llm.errors import AssistAIError
 from app.max.errors import MaxBadRequest as TelegramBadRequest
-from app.max.errors import MaxNetworkError
+from app.max.errors import MaxNetworkError, SendMessage
 from app.max.errors import MaxRetryAfter as TelegramRetryAfter
-from app.max.errors import SendMessage
 from app.storage.file_delivery import InMemoryFileDeliveryStore
 from app.storage.image_delivery import (
     IMAGE_DELIVERY_TTL_SECONDS,
@@ -79,7 +79,7 @@ class _Bot:
 class _Redis:
     def __init__(self) -> None:
         self.kv: dict[str, str] = {}
-        self.sets: dict[str, set[str]] = {}
+        self.sets: dict[str, builtins.set[str]] = {}
         self.ttl: dict[str, int | None] = {}
         self.scans = 0
 
@@ -99,7 +99,7 @@ class _Redis:
     async def srem(self, key: str, member: str) -> None:
         self.sets.get(key, set()).discard(member)
 
-    async def smembers(self, key: str) -> set[str]:
+    async def smembers(self, key: str) -> builtins.set[str]:
         self.scans += 1
         return set(self.sets.get(key, set()))
 
@@ -236,13 +236,13 @@ class _FileBot(_Bot):
         super().__init__()
         self.documents: list[tuple[int, str | None]] = []
 
-    async def send_document(
-        self,
-        chat_id: int,
-        document: object,
-        caption: str | None = None,
-        request_timeout: int | None = None,
-    ) -> None:
+    async def send_document(self, *args: object, **kwargs: object) -> None:
+        chat_id = kwargs.get("chat_id", args[0] if args else 0)
+        caption = kwargs.get("caption")
+        if not isinstance(chat_id, int):
+            chat_id = 0
+        if caption is not None and not isinstance(caption, str):
+            caption = str(caption)
         self.documents.append((chat_id, caption))
 
 

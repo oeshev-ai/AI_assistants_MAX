@@ -96,6 +96,13 @@ from app.bot.constants import (
     set_user_media,
     time,
 )
+from app.bot.max_text import (
+    MAX_TEXT_LIMIT,
+    MAX_TEXT_SAFE,
+    clip_max_text,
+    max_text_units,
+    split_max_text,
+)
 from app.bot.models import (  # noqa: F401
     _chosen_model_line,
     _clip_label,
@@ -122,13 +129,6 @@ from app.bot.models import (  # noqa: F401
     _tts_model_of,
     _tts_voices_for,
     _vision_model_of,
-)
-from app.bot.max_text import (
-    MAX_TEXT_LIMIT,
-    MAX_TEXT_SAFE,
-    clip_max_text,
-    split_max_text,
-    max_text_units,
 )
 from app.infra.cost_tracker import prefer_cost_rub
 from app.infra.metrics import note_input_refused, note_input_trim

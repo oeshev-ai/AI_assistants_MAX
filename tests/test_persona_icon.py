@@ -59,11 +59,13 @@ async def test_icon_click_uses_persona_from_picker_open(
     )
     query = SimpleNamespace(data="asst_icon_menu", message=message, answer=AsyncMock())
     monkeypatch.setattr(runtime, "_query_message", lambda item: item.message)
-    monkeypatch.setattr(runtime, "_return_to_settings", AsyncMock())
+    return_to_settings = AsyncMock()
+    monkeypatch.setattr(runtime, "_return_to_settings", return_to_settings)
+    assistant: Any = SimpleNamespace()
 
     await on_asst_icon_menu(
         query,  # type: ignore[arg-type]
-        assistant=SimpleNamespace(),
+        assistant=assistant,
         assistant_storage=storage,
         state=state,  # type: ignore[arg-type]
     )
@@ -73,7 +75,7 @@ async def test_icon_click_uses_persona_from_picker_open(
     query.data = "set_icon:1"
     await on_set_persona_icon(
         query,  # type: ignore[arg-type]
-        assistant=SimpleNamespace(),
+        assistant=assistant,
         assistant_storage=storage,
         state=state,  # type: ignore[arg-type]
     )
@@ -84,8 +86,10 @@ async def test_icon_click_uses_persona_from_picker_open(
     active = await storage.get_active_assistant(chat_id)
     assert active is not None
     assert active.id == beta.id
-    runtime._return_to_settings.assert_awaited()
-    returned = runtime._return_to_settings.await_args.args[2]
+    return_to_settings.assert_awaited()
+    call = return_to_settings.await_args
+    assert call is not None
+    returned = call.args[2]
     assert returned.id == alpha.id
     assert returned.icon == PERSONA_ICONS[1]
 
@@ -104,11 +108,13 @@ async def test_icon_click_without_stored_id_does_not_touch_active(
     message = SimpleNamespace(chat=SimpleNamespace(id=chat_id), message_id=3)
     query = SimpleNamespace(data="set_icon:1", message=message, answer=AsyncMock())
     monkeypatch.setattr(runtime, "_query_message", lambda item: item.message)
-    monkeypatch.setattr(runtime, "_return_to_settings", AsyncMock())
+    return_to_settings = AsyncMock()
+    monkeypatch.setattr(runtime, "_return_to_settings", return_to_settings)
+    assistant: Any = SimpleNamespace()
 
     await on_set_persona_icon(
         query,  # type: ignore[arg-type]
-        assistant=SimpleNamespace(),
+        assistant=assistant,
         assistant_storage=storage,
         state=_State(),  # type: ignore[arg-type]
     )
@@ -117,4 +123,4 @@ async def test_icon_click_without_stored_id_does_not_touch_active(
     )
     assert saved.icon == "🤖"
     query.answer.assert_awaited_with("Ассистент не найден", show_alert=True)
-    runtime._return_to_settings.assert_not_awaited()
+    return_to_settings.assert_not_awaited()

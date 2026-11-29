@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -117,6 +118,7 @@ async def test_long_file_is_split_from_disk_not_loaded_whole(
     parts = await split_audio_file_for_stt(src, filename="big.mp3")
     assert seen["path"] == src
     assert seen["source_bytes"] == 10
+    assert isinstance(parts, list)
     assert b"0123456789" not in {item for item, _name in parts}
     assert parts == [(b"aa", "chunk_001.mp3"), (b"bb", "chunk_002.mp3")]
 
@@ -332,7 +334,7 @@ async def test_extract_failure_still_tries_fallback(
 @pytest.mark.asyncio
 async def test_cancel_kills_ffmpeg() -> None:
     proc = _HungProc()
-    task = asyncio.create_task(communicate_with_timeout(proc, timeout=30))
+    task = asyncio.create_task(communicate_with_timeout(cast(Any, proc), timeout=30))
     await asyncio.sleep(0)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):

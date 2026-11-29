@@ -7,14 +7,14 @@ import json
 import pytest
 
 from app.bot import runtime
-from app.bot.models import _fit_screen
 from app.bot.max_text import (
     MAX_TEXT_LIMIT,
     MAX_TEXT_SAFE,
     clip_max_text,
-    split_max_text,
     max_text_units,
+    split_max_text,
 )
+from app.bot.models import _fit_screen
 from app.max.errors import (
     MaxBadRequest as TelegramBadRequest,
 )

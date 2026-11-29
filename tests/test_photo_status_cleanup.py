@@ -9,8 +9,7 @@ import pytest
 
 from app.bot.photo_router import PhotoDecision
 from app.llm.errors import AssistAIError
-from app.max.errors import MaxNetworkError
-from app.max.errors import SendMessage
+from app.max.errors import MaxNetworkError, SendMessage
 from app.media.media_tools import UserMedia
 from app.storage.pending_media import (
     InMemoryPendingMediaStorage,

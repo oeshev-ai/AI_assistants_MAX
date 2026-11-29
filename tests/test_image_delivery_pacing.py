@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Iterator
+from typing import TypedDict
 
 import pytest
 
@@ -14,6 +15,11 @@ from app.max.errors import MaxRetryAfter as TelegramRetryAfter
 from app.max.errors import SendMessage
 
 
+class _ClockState(TypedDict):
+    t: float
+    sleeps: list[float]
+
+
 @pytest.fixture(autouse=True)
 def _clear_pacers() -> Iterator[None]:
     photo_pacer._pacers.clear()
@@ -22,8 +28,8 @@ def _clear_pacers() -> Iterator[None]:
 
 
 @pytest.fixture
-def clock(monkeypatch: pytest.MonkeyPatch) -> dict[str, float]:
-    state = {"t": 50.0}
+def clock(monkeypatch: pytest.MonkeyPatch) -> _ClockState:
+    state: _ClockState = {"t": 50.0, "sleeps": []}
     sleeps: list[float] = []
 
     def monotonic() -> float:
@@ -37,7 +43,7 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> dict[str, float]:
     monkeypatch.setattr(photo_pacer.asyncio, "sleep", sleep)
     monkeypatch.setattr("app.bot.runtime.asyncio.sleep", sleep)
     monkeypatch.setattr(time, "monotonic", monotonic)
-    state["sleeps"] = sleeps  # type: ignore[assignment]
+    state["sleeps"] = sleeps
     return state
 
 
@@ -50,7 +56,7 @@ def _flood(retry_after: int) -> TelegramRetryAfter:
 
 
 @pytest.mark.asyncio
-async def test_same_chat_waits_at_least_one_second(clock: dict[str, float]) -> None:
+async def test_same_chat_waits_at_least_one_second(clock: _ClockState) -> None:
     async def send() -> str:
         return "ok"
 
@@ -63,7 +69,7 @@ async def test_same_chat_waits_at_least_one_second(clock: dict[str, float]) -> N
 
 @pytest.mark.asyncio
 async def test_retry_after_is_slept_once_and_next_photo_still_sends(
-    clock: dict[str, float],
+    clock: _ClockState,
 ) -> None:
     sent: list[str] = []
 
@@ -95,7 +101,7 @@ async def test_retry_after_is_slept_once_and_next_photo_still_sends(
 
 
 @pytest.mark.asyncio
-async def test_long_photo_flood_is_not_waited_out(clock: dict[str, float]) -> None:
+async def test_long_photo_flood_is_not_waited_out(clock: _ClockState) -> None:
     calls = 0
 
     async def send() -> str:

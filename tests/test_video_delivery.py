@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import pytest
 
 from app.bot.runtime import _send_outbound_media
@@ -17,8 +19,7 @@ from app.bot.video_retry import (
 from app.llm.errors import AssistAIError
 from app.llm.media_api import video_user_error
 from app.max.errors import MaxBadRequest as TelegramBadRequest
-from app.max.errors import MaxNetworkError
-from app.max.errors import SendMessage
+from app.max.errors import MaxNetworkError, SendMessage
 from app.media.media_tools import OutboundMedia
 from app.storage.video_delivery import InMemoryVideoDeliveryStore
 
@@ -45,7 +46,7 @@ class _Bot:
 
 
 @pytest.fixture
-def store() -> InMemoryVideoDeliveryStore:
+def store() -> Iterator[InMemoryVideoDeliveryStore]:
     bind_video_delivery(InMemoryVideoDeliveryStore())
     yield current()
     bind_video_delivery(None)
@@ -102,7 +103,7 @@ async def test_paid_job_is_queued_and_then_sent(
     async def unused(url: str) -> bytes:
         raise AssertionError(url)
 
-    await deliver_due(bot, store, unused, resume=resume, now=10)
+    await deliver_due(bot, store, unused, resume=resume, now=10)  # type: ignore[arg-type]
     assert bot.videos == [(5, VIDEO_LATE_CAPTION)]
     assert store._items == {}
 
@@ -132,7 +133,7 @@ async def test_due_video_is_sent_and_dropped(
         assert url == "https://s3.polza.ai/a.mp4"
         return b"mp4"
 
-    await deliver_due(bot, store, download, now=120)
+    await deliver_due(bot, store, download, now=120)  # type: ignore[arg-type]
     assert bot.videos == [(5, VIDEO_LATE_CAPTION)]
     assert store._items == {}
 
@@ -143,7 +144,7 @@ async def test_expired_video_tells_the_user_once(
 ) -> None:
     await store.add(5, 9, "https://s3.polza.ai/a.mp4", "video.mp4", now=0)
     bot = _Bot()
-    await deliver_due(bot, store, download_unused, now=8 * 24 * 3600)
+    await deliver_due(bot, store, download_unused, now=8 * 24 * 3600)  # type: ignore[arg-type]
     assert bot.texts == [VIDEO_EXPIRED_TEXT]
     assert bot.videos == []
     assert store._items == {}

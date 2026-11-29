@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -38,10 +38,10 @@ async def test_deliver_album_clears_pending_on_text_rate_limit(
     pending = InMemoryPendingMediaStorage()
     turn = PhotoTurn(
         message=_Message(),  # type: ignore[arg-type]
-        assistant=SimpleNamespace(),
-        topic_storage=SimpleNamespace(),
-        assistant_storage=SimpleNamespace(),
-        state=SimpleNamespace(),
+        assistant=cast(Any, SimpleNamespace()),
+        topic_storage=cast(Any, SimpleNamespace()),
+        assistant_storage=cast(Any, SimpleNamespace()),
+        state=cast(Any, SimpleNamespace()),
         pending=pending,
     )
 

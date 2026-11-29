@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -419,7 +419,7 @@ async def test_stream_chat_tool_call_stitching(
     ]
     builder = _ToolCallBuilder()
     for fragment in fragments:
-        builder.add(fragment)
+        builder.add(cast(dict[str, Any], fragment))
     assert builder.calls()[0]["function"]["name"] == "get_weather_by_city"
     assert builder.calls()[0]["function"]["arguments"] == '{"city_name": "Москва"}'
 

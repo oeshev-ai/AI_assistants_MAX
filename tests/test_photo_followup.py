@@ -589,7 +589,7 @@ async def test_analyze_puts_the_album_back() -> None:
 
     original = flow.R._process_vision_message
     flow.R._process_vision_message = vision  # type: ignore[method-assign]
-    flow.R._reset_flow = reset  # type: ignore[method-assign]
+    setattr(flow.R, "_reset_flow", reset)
     try:
         await _execute(
             turn,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock
 
 import pytest
@@ -60,7 +60,7 @@ async def test_delete_persona_keeps_topics_if_profile_delete_fails(
     query = _Query("asst:del_yes:custom1", chat_id=chat_id)
     await on_asst_del_yes(
         query,  # type: ignore[arg-type]
-        assistant=SimpleNamespace(),
+        assistant=cast(Any, SimpleNamespace()),
         assistant_storage=assistants,
         topic_storage=topics,
         state=SimpleNamespace(update_data=AsyncMock()),  # type: ignore[arg-type]
@@ -68,7 +68,9 @@ async def test_delete_persona_keeps_topics_if_profile_delete_fails(
     listed = await topics.list_topics(chat_id, "custom1")
     assert any(item["name"] == "Работа" for item in listed)
     query.answer.assert_awaited()
-    assert "fail" in query.answer.await_args.args[0]
+    answer_call = query.answer.await_args
+    assert answer_call is not None
+    assert "fail" in answer_call.args[0]
 
 
 @pytest.mark.asyncio
@@ -115,7 +117,7 @@ async def test_delete_persona_profile_first_then_topics(
     message.answer = AsyncMock()
     await on_asst_del_yes(
         query,  # type: ignore[arg-type]
-        assistant=SimpleNamespace(),
+        assistant=cast(Any, SimpleNamespace()),
         assistant_storage=assistants,
         topic_storage=topics,
         state=SimpleNamespace(update_data=AsyncMock()),  # type: ignore[arg-type]
@@ -147,8 +149,10 @@ async def test_topic_delete_uses_assistant_from_callback(
         return "text", SimpleNamespace()
 
     monkeypatch.setattr(runtime, "_finish_topic_delete", finish)
-    monkeypatch.setattr(runtime, "_edit_inline", AsyncMock())
-    monkeypatch.setattr(runtime, "_apply_reply_menu", AsyncMock())
+    edit_inline = AsyncMock()
+    apply_reply_menu = AsyncMock()
+    monkeypatch.setattr(runtime, "_edit_inline", edit_inline)
+    monkeypatch.setattr(runtime, "_apply_reply_menu", apply_reply_menu)
     monkeypatch.setattr(
         runtime,
         "_persona_id_for_query",
@@ -165,13 +169,13 @@ async def test_topic_delete_uses_assistant_from_callback(
     )
     await on_topic_delete_yes(
         query,  # type: ignore[arg-type]
-        topic_storage=SimpleNamespace(),
-        assistant_storage=SimpleNamespace(),
+        topic_storage=cast(Any, SimpleNamespace()),
+        assistant_storage=cast(Any, SimpleNamespace()),
         state=SimpleNamespace(update_data=AsyncMock()),  # type: ignore[arg-type]
     )
     assert called == {"assistant_id": "personaA", "topic_id": "topic99"}
     # Список тем ещё открыт — нижнее меню не возвращаем.
-    runtime._apply_reply_menu.assert_not_called()
+    apply_reply_menu.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -199,8 +203,10 @@ async def test_topic_delete_skips_menu_for_inactive_persona(
     await topics.set_active_topic(chat_id, active.id, active_topic)
     other_topic = await topics.create_topic(chat_id, other.id, "Чужая")
 
-    monkeypatch.setattr(runtime, "_edit_inline", AsyncMock())
-    monkeypatch.setattr(runtime, "_apply_reply_menu", AsyncMock())
+    edit_inline = AsyncMock()
+    apply_reply_menu = AsyncMock()
+    monkeypatch.setattr(runtime, "_edit_inline", edit_inline)
+    monkeypatch.setattr(runtime, "_apply_reply_menu", apply_reply_menu)
     message = create_autospec(Message, instance=True)
     message.chat = SimpleNamespace(id=chat_id)
     message.message_id = 10
@@ -217,13 +223,13 @@ async def test_topic_delete_skips_menu_for_inactive_persona(
         assistant_storage=assistants,
         state=state,  # type: ignore[arg-type]
     )
-    runtime._apply_reply_menu.assert_not_called()
+    apply_reply_menu.assert_not_called()
     foreign_names = [
         item["name"] for item in await topics.list_topics(chat_id, other.id)
     ]
     assert "Чужая" not in foreign_names
 
-    runtime._apply_reply_menu.reset_mock()
+    apply_reply_menu.reset_mock()
     own = SimpleNamespace(
         data=f"topic_del_yes:{active.id}:{active_topic}",
         message=message,
@@ -236,7 +242,7 @@ async def test_topic_delete_skips_menu_for_inactive_persona(
         state=state,  # type: ignore[arg-type]
     )
     # Экран тем остаётся — меню «Персоны»/«Темы» не ставим.
-    runtime._apply_reply_menu.assert_not_called()
+    apply_reply_menu.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -263,13 +269,8 @@ async def test_rename_uses_flow_assistant_id(
     monkeypatch.setattr(runtime, "_menu_for", AsyncMock(return_value=SimpleNamespace()))
     monkeypatch.setattr(runtime, "_apply_reply_menu", AsyncMock())
     monkeypatch.setattr(runtime, "_open_topics", AsyncMock())
-    monkeypatch.setattr(
-        runtime,
-        "_active_profile",
-        AsyncMock(
-            return_value=SimpleNamespace(id=DEFAULT_ASSISTANT_ID),
-        ),
-    )
+    active_profile = AsyncMock(return_value=SimpleNamespace(id=DEFAULT_ASSISTANT_ID))
+    monkeypatch.setattr(runtime, "_active_profile", active_profile)
 
     answers: list[str] = []
 
@@ -284,7 +285,7 @@ async def test_rename_uses_flow_assistant_id(
         _Message(),  # type: ignore[arg-type]
         state=_State(),  # type: ignore[arg-type]
         topic_storage=topics,
-        assistant_storage=SimpleNamespace(),
+        assistant_storage=cast(Any, SimpleNamespace()),
     )
     renamed = await topics.list_topics(1, "bound")
     assert renamed[0]["name"] == "Beta"
@@ -322,13 +323,11 @@ async def test_new_topic_without_persona_resets_the_step(
     import app.bot.runtime as runtime
 
     topics = InMemoryTopicStorage()
-    monkeypatch.setattr(runtime, "_reset_flow", AsyncMock())
+    reset_flow = AsyncMock()
+    monkeypatch.setattr(runtime, "_reset_flow", reset_flow)
     monkeypatch.setattr(runtime, "_menu_for", AsyncMock(return_value=SimpleNamespace()))
-    monkeypatch.setattr(
-        runtime,
-        "_active_profile",
-        AsyncMock(return_value=SimpleNamespace(id=DEFAULT_ASSISTANT_ID)),
-    )
+    active_profile = AsyncMock(return_value=SimpleNamespace(id=DEFAULT_ASSISTANT_ID))
+    monkeypatch.setattr(runtime, "_active_profile", active_profile)
     message = _text_message("Работа")
     await sg_new_topic_name(
         message,
@@ -336,8 +335,8 @@ async def test_new_topic_without_persona_resets_the_step(
         topic_storage=topics,
     )
     assert message.answers == ["Персона для новой темы не выбрана."]
-    runtime._reset_flow.assert_awaited_once()
-    runtime._active_profile.assert_not_called()
+    reset_flow.assert_awaited_once()
+    active_profile.assert_not_called()
     assert await topics.list_topics(1, DEFAULT_ASSISTANT_ID) == []
 
 
@@ -350,22 +349,20 @@ async def test_rename_without_persona_resets_the_step(
     topics = InMemoryTopicStorage()
     await topics.create_topic(1, "bound", "Alpha")
     topic_id = (await topics.list_topics(1, "bound"))[0]["id"]
-    monkeypatch.setattr(runtime, "_reset_flow", AsyncMock())
+    reset_flow = AsyncMock()
+    monkeypatch.setattr(runtime, "_reset_flow", reset_flow)
     monkeypatch.setattr(runtime, "_menu_for", AsyncMock(return_value=SimpleNamespace()))
-    monkeypatch.setattr(
-        runtime,
-        "_active_profile",
-        AsyncMock(return_value=SimpleNamespace(id=DEFAULT_ASSISTANT_ID)),
-    )
+    active_profile = AsyncMock(return_value=SimpleNamespace(id=DEFAULT_ASSISTANT_ID))
+    monkeypatch.setattr(runtime, "_active_profile", active_profile)
     message = _text_message("Beta")
     await sg_rename_topic_name(
         message,
         state=_flow_state({"flow_topic_id": topic_id}),
         topic_storage=topics,
-        assistant_storage=SimpleNamespace(),
+        assistant_storage=cast(Any, SimpleNamespace()),
     )
     assert message.answers == ["Персона для переименования не выбрана."]
-    runtime._reset_flow.assert_awaited_once()
-    runtime._active_profile.assert_not_called()
+    reset_flow.assert_awaited_once()
+    active_profile.assert_not_called()
     assert (await topics.list_topics(1, "bound"))[0]["name"] == "Alpha"
     assert await topics.list_topics(1, DEFAULT_ASSISTANT_ID) == []

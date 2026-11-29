@@ -8,9 +8,9 @@ from types import SimpleNamespace
 import pytest
 
 from app.bot.constants import MAX_TEXT_SAFE
+from app.bot.max_text import max_text_units
 from app.bot.models import _fit_screen
 from app.bot.screens.settings import _model_picker_parts, _settings_persona_view
-from app.bot.max_text import max_text_units
 from app.llm.media_api import VideoResult
 from app.llm.video_settings import (
     VIDEO_ASPECT_RATIOS,
@@ -58,13 +58,15 @@ def test_empty_profile_uses_seedance_defaults() -> None:
 
 
 def test_invalid_video_fields_fall_back_to_defaults() -> None:
-    profile = AssistantProfile(
-        name="Мусор",
-        system_prompt=_PROMPT,
-        video_aspect_ratio="99:1",
-        video_duration=99,
-        video_resolution="4k",
-        video_generate_audio="maybe",
+    profile = AssistantProfile.model_validate(
+        {
+            "name": "Мусор",
+            "system_prompt": _PROMPT,
+            "video_aspect_ratio": "99:1",
+            "video_duration": 99,
+            "video_resolution": "4k",
+            "video_generate_audio": "maybe",
+        }
     )
     assert profile.video_aspect_ratio is None
     assert profile.video_duration is None
@@ -74,10 +76,12 @@ def test_invalid_video_fields_fall_back_to_defaults() -> None:
 
 
 def test_generate_audio_string_is_stored_as_bool() -> None:
-    profile = AssistantProfile(
-        name="Звук",
-        system_prompt=_PROMPT,
-        video_generate_audio="true",
+    profile = AssistantProfile.model_validate(
+        {
+            "name": "Звук",
+            "system_prompt": _PROMPT,
+            "video_generate_audio": "true",
+        }
     )
     assert profile.video_generate_audio is True
 

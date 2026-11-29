@@ -180,7 +180,7 @@ async def test_upload_cookie_paths_are_upload_only() -> None:
         assert resp.status == 302
         paths: list[str] = []
         for header in resp.headers.getall("Set-Cookie"):
-            parsed: SimpleCookie[str] = SimpleCookie()
+            parsed = SimpleCookie()
             parsed.load(header)
             paths.append(parsed["upload_token"]["path"])
             assert parsed["upload_token"]["httponly"]

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock
 
 import pytest
@@ -72,9 +72,9 @@ async def test_voice_rejected_while_wizard_open() -> None:
 
     await handle_voice(
         _Message(),  # type: ignore[arg-type]
-        assistant=SimpleNamespace(),
-        topic_storage=SimpleNamespace(),
-        assistant_storage=SimpleNamespace(),
+        assistant=cast(Any, SimpleNamespace()),
+        topic_storage=cast(Any, SimpleNamespace()),
+        assistant_storage=cast(Any, SimpleNamespace()),
         state=_State("NewAssistantSG:name"),  # type: ignore[arg-type]
     )
     assert answers
@@ -177,7 +177,8 @@ async def test_long_voice_transcript_is_rejected(
         chat.rate_limiter, "check_text_limit", AsyncMock(return_value=True)
     )
     monkeypatch.setattr(chat.cost_tracker, "check_budget", AsyncMock())
-    monkeypatch.setattr(chat.cost_tracker, "record", AsyncMock())
+    record_cost = AsyncMock()
+    monkeypatch.setattr(chat.cost_tracker, "record", record_cost)
     monkeypatch.setattr(chat.cost_tracker, "release_reservation", AsyncMock())
     monkeypatch.setattr(
         chat.job_queue,
@@ -204,14 +205,14 @@ async def test_long_voice_transcript_is_rejected(
 
     await handle_voice(
         _Message(),  # type: ignore[arg-type]
-        assistant=SimpleNamespace(),
-        topic_storage=SimpleNamespace(),
-        assistant_storage=SimpleNamespace(),
+        assistant=cast(Any, SimpleNamespace()),
+        topic_storage=cast(Any, SimpleNamespace()),
+        assistant_storage=cast(Any, SimpleNamespace()),
         state=_State(None),  # type: ignore[arg-type]
     )
     assert processed == []
     assert any("4000" in text for text in edits)
-    chat.cost_tracker.record.assert_awaited()
+    record_cost.assert_awaited()
 
 
 @pytest.mark.asyncio
@@ -253,8 +254,8 @@ async def test_cancel_clears_pending_for_all_personas(
     await cmd_cancel(
         _Message(),  # type: ignore[arg-type]
         state=_State(None),  # type: ignore[arg-type]
-        assistant_storage=SimpleNamespace(),
-        topic_storage=SimpleNamespace(),
+        assistant_storage=cast(Any, SimpleNamespace()),
+        topic_storage=cast(Any, SimpleNamespace()),
         pending_media=pending,
     )
     assert await pending.get(5, "a", 9) is None
@@ -290,9 +291,9 @@ async def test_cancel_words_without_slot_do_not_reach_llm(
         message = _Message(word)
         await handle_text(
             message,  # type: ignore[arg-type]
-            assistant=SimpleNamespace(),
-            topic_storage=SimpleNamespace(),
-            assistant_storage=SimpleNamespace(),
+            assistant=cast(Any, SimpleNamespace()),
+            topic_storage=cast(Any, SimpleNamespace()),
+            assistant_storage=cast(Any, SimpleNamespace()),
             state=_State(None),  # type: ignore[arg-type]
             pending_media=None,
         )

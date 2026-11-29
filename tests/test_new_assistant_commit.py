@@ -64,7 +64,8 @@ async def test_commit_retries_same_id_when_activation_fails(
 
     monkeypatch.setattr(storage, "set_active_assistant", flaky_set)
     monkeypatch.setattr(runtime, "_query_message", lambda query: query.message)
-    monkeypatch.setattr(runtime, "_reset_flow", AsyncMock())
+    reset_flow = AsyncMock()
+    monkeypatch.setattr(runtime, "_reset_flow", reset_flow)
     monkeypatch.setattr(runtime, "_cleanup_wizard_ui", AsyncMock())
     monkeypatch.setattr(runtime, "_open_settings", AsyncMock())
 
@@ -89,7 +90,7 @@ async def test_commit_retries_same_id_when_activation_fails(
     query.answer.assert_awaited_with(
         "Профили ассистентов временно недоступны.", show_alert=True
     )
-    runtime._reset_flow.assert_not_awaited()
+    reset_flow.assert_not_awaited()
 
     await on_asst_new_commit(
         query,  # type: ignore[arg-type]
@@ -100,4 +101,4 @@ async def test_commit_retries_same_id_when_activation_fails(
     active = await storage.get_active_assistant(chat_id)
     assert active is not None
     assert active.id == saved[0]
-    runtime._reset_flow.assert_awaited()
+    reset_flow.assert_awaited()

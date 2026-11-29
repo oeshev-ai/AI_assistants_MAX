@@ -19,6 +19,7 @@ def _ensure_supported_python() -> None:
             f"Unsupported Python {running}. This project requires Python {required}+."
         )
 
+
 if __name__ == "__main__":
     _ensure_supported_python()
     from app.bot.main import main

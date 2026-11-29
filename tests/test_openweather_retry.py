@@ -38,7 +38,7 @@ async def _client_with(
     get: Callable[..., Awaitable[httpx.Response]],
 ) -> OpenWeatherClient:
     client = OpenWeatherClient(OWMConfig(api_key="test-key"))
-    client._client.get = get  # type: ignore[method-assign]
+    setattr(client._client, "get", get)
     return client
 
 
@@ -157,8 +157,8 @@ async def test_notification_updated_shows_city_time() -> None:
     async def air(lat: float, lon: float) -> dict:
         return {"list": []}
 
-    client.get_weather_by_city = weather  # type: ignore[method-assign]
-    client.get_air_pollution = air  # type: ignore[method-assign]
+    setattr(client, "get_weather_by_city", weather)
+    setattr(client, "get_air_pollution", air)
     try:
         text = await client.format_notification("Красноярск")
     finally:

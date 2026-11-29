@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock
 
 import pytest
@@ -59,7 +59,7 @@ async def test_edit_prompt_strips_and_rejects_over_limit(
     await sg_edit_prompt(
         padded,  # type: ignore[arg-type]
         state=_State(profile.id),  # type: ignore[arg-type]
-        assistant=SimpleNamespace(),
+        assistant=cast(Any, SimpleNamespace()),
         assistant_storage=storage,
     )
     saved = next(
@@ -72,7 +72,7 @@ async def test_edit_prompt_strips_and_rejects_over_limit(
     await sg_edit_prompt(
         too_long,  # type: ignore[arg-type]
         state=state,  # type: ignore[arg-type]
-        assistant=SimpleNamespace(),
+        assistant=cast(Any, SimpleNamespace()),
         assistant_storage=storage,
     )
     kept = next(
@@ -87,7 +87,7 @@ async def test_edit_prompt_strips_and_rejects_over_limit(
     await sg_edit_prompt(
         blank,  # type: ignore[arg-type]
         state=_State(profile.id),  # type: ignore[arg-type]
-        assistant=SimpleNamespace(),
+        assistant=cast(Any, SimpleNamespace()),
         assistant_storage=storage,
     )
     still = next(

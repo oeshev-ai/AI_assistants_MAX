@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any, cast
 from urllib.parse import urlparse
 
 import pytest
@@ -53,7 +54,7 @@ def test_worker_keeps_job_result_for_a_minute(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(worker, "_prepare_worker_process", lambda: None)
     monkeypatch.setattr(worker, "require_valid_settings", lambda: None)
     monkeypatch.delenv("REDIS_QUEUE_URL", raising=False)
-    settings_cls = worker._worker_settings_class()
+    settings_cls = cast(Any, worker._worker_settings_class())
     assert settings_cls.keep_result == 60
     image_keep = {
         item.name: item.keep_result_s

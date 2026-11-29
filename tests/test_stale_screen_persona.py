@@ -148,6 +148,7 @@ async def test_topic_new_and_use_keep_persona_from_the_button(
     import app.bot.runtime as runtime
 
     topics = InMemoryTopicStorage()
+    assistant_storage = InMemoryAssistantStorage()
     chat_id = 4
     topic_id = await topics.create_topic(chat_id, "personaA", "Alpha")
     await topics.create_topic(chat_id, "personaB", "Beta")
@@ -162,7 +163,7 @@ async def test_topic_new_and_use_keep_persona_from_the_button(
     new_query = _query("topic:new:personaA", chat_id=chat_id)
     await on_topic_new(
         new_query,  # type: ignore[arg-type]
-        assistant_storage=SimpleNamespace(),
+        assistant_storage=assistant_storage,
         state=state,  # type: ignore[arg-type]
     )
     assert state.data["flow_assistant_id"] == "personaA"
@@ -171,7 +172,7 @@ async def test_topic_new_and_use_keep_persona_from_the_button(
     await on_topic_use(
         use_query,  # type: ignore[arg-type]
         topic_storage=topics,
-        assistant_storage=SimpleNamespace(),
+        assistant_storage=assistant_storage,
         state=_State(),  # type: ignore[arg-type]
     )
     assert await topics.get_active_topic(chat_id, "personaA") == topic_id
@@ -182,7 +183,7 @@ async def test_topic_new_and_use_keep_persona_from_the_button(
     await on_topic_rename(
         rename_query,  # type: ignore[arg-type]
         topic_storage=topics,
-        assistant_storage=SimpleNamespace(),
+        assistant_storage=assistant_storage,
         state=state,  # type: ignore[arg-type]
     )
     assert state.data["flow_assistant_id"] == "personaA"
@@ -198,7 +199,7 @@ async def test_topic_new_and_use_keep_persona_from_the_button(
     await on_topic_delete_ask(
         delete_query,  # type: ignore[arg-type]
         topic_storage=topics,
-        assistant_storage=SimpleNamespace(),
+        assistant_storage=assistant_storage,
     )
     confirm = _callbacks(seen["markup"])
     assert f"topic_del_yes:personaA:{topic_id}" in confirm
@@ -212,6 +213,7 @@ async def test_topics_page_lists_persona_from_the_button(
     import app.bot.runtime as runtime
 
     topics = InMemoryTopicStorage()
+    assistant_storage = InMemoryAssistantStorage()
     chat_id = 5
     topic_id = await topics.create_topic(chat_id, "personaA", "Alpha")
     monkeypatch.setattr(
@@ -228,7 +230,7 @@ async def test_topics_page_lists_persona_from_the_button(
     await on_topics_page(
         query,  # type: ignore[arg-type]
         topic_storage=topics,
-        assistant_storage=SimpleNamespace(),
+        assistant_storage=assistant_storage,
     )
     assert f"topic:use:personaA:{topic_id}" in _callbacks(seen["markup"])
     assert "Alpha" in seen["text"] or any(
@@ -303,21 +305,27 @@ async def test_done_closes_the_list_without_moving_the_menu(
 ) -> None:
     import app.bot.runtime as runtime
 
-    monkeypatch.setattr(runtime, "_close_screen", AsyncMock())
-    monkeypatch.setattr(runtime, "_apply_reply_menu", AsyncMock())
+    close_screen = AsyncMock()
+    apply_reply_menu = AsyncMock()
+    monkeypatch.setattr(runtime, "_close_screen", close_screen)
+    monkeypatch.setattr(runtime, "_apply_reply_menu", apply_reply_menu)
     state = _State()
 
     assistants = _query("asst:done")
     await on_assistants_done(assistants, state)  # type: ignore[arg-type]
-    runtime._close_screen.assert_awaited_once()
-    assert runtime._close_screen.await_args.args[2] == _SCREEN_ASSISTANTS
-    runtime._apply_reply_menu.assert_not_called()
+    close_screen.assert_awaited_once()
+    first_args = close_screen.await_args
+    assert first_args is not None
+    assert first_args.args[2] == _SCREEN_ASSISTANTS
+    apply_reply_menu.assert_not_called()
 
-    runtime._close_screen.reset_mock()
+    close_screen.reset_mock()
     topics = _query("topic:done")
     await on_topics_done(topics, state)  # type: ignore[arg-type]
-    assert runtime._close_screen.await_args.args[2] == _SCREEN_TOPICS
-    runtime._apply_reply_menu.assert_not_called()
+    second_args = close_screen.await_args
+    assert second_args is not None
+    assert second_args.args[2] == _SCREEN_TOPICS
+    apply_reply_menu.assert_not_called()
 
 
 @pytest.mark.asyncio

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator, Awaitable
-from typing import TypeVar
+from typing import Any, TypeVar, cast
 
 import pytest
 import pytest_asyncio
@@ -255,7 +255,7 @@ async def test_topic_names_are_unique_per_persona(
     if isinstance(storage, RedisTopicStorage):
         await storage._redis.delete(storage._active_key(22, AID))
     else:
-        storage._chats[(22, AID)].active = ""
+        cast(InMemoryTopicStorage, storage)._chats[(22, AID)].active = ""
     await storage.ensure_active(22, AID, "Общая")
     assert [item["name"] for item in await storage.list_topics(22, AID)] == [
         "Общая",
@@ -275,15 +275,17 @@ async def test_delete_topic_failure_keeps_catalog_and_history(
     client = redis_storage._redis
     real_pipeline = client.pipeline
 
-    def pipeline(*args: object, **kwargs: object) -> object:
-        pipe = real_pipeline(*args, **kwargs)
+    def pipeline(transaction: bool = True, shard_hint: str | None = None) -> Any:
+        pipe = real_pipeline(transaction=transaction, shard_hint=shard_hint)
         real_execute = pipe.execute
 
-        async def execute(*exec_args: object, **exec_kwargs: object) -> object:
+        async def execute(
+            raise_on_error: bool = True,
+        ) -> list[Any]:
             queued = [part for item in pipe.command_stack for part in item[0]]
             if history_key in queued:
                 raise RedisError("down")
-            return await real_execute(*exec_args, **exec_kwargs)
+            return cast(list[Any], await real_execute(raise_on_error=raise_on_error))
 
         pipe.execute = execute  # type: ignore[method-assign]
         return pipe
@@ -386,11 +388,11 @@ def _count_exists(storage: RedisTopicStorage) -> list[int]:
     client = storage._redis
     original = client.exists
 
-    async def counted(*keys: object) -> int:
+    async def counted(*keys: str) -> int:
         calls[0] += 1
         return await _await_redis(original(*keys))
 
-    client.exists = counted  # type: ignore[method-assign]
+    client.exists = cast(Any, counted)  # type: ignore[method-assign]
     return calls
 
 
@@ -422,13 +424,13 @@ async def test_legacy_probe_is_not_cached_after_redis_error(
     original = client.exists
     state = {"fail": True, "calls": 0}
 
-    async def flaky(*keys: object) -> int:
+    async def flaky(*keys: str) -> int:
         state["calls"] += 1
         if state["fail"]:
             raise RedisError("down")
         return await _await_redis(original(*keys))
 
-    client.exists = flaky  # type: ignore[method-assign]
+    client.exists = cast(Any, flaky)  # type: ignore[method-assign]
     with pytest.raises(TopicStorageError):
         await redis_storage.list_topics(4, AID)
 
@@ -451,7 +453,12 @@ async def test_failed_legacy_migration_is_retried(
     )
     real_pipeline = client.pipeline
 
-    def busy_pipeline(*_args: object, **_kwargs: object) -> object:
+    def busy_pipeline(
+        transaction: bool = True,
+        shard_hint: str | None = None,
+    ) -> Any:
+        del transaction, shard_hint
+
         class _Pipe:
             async def __aenter__(self) -> _Pipe:
                 return self
@@ -497,16 +504,22 @@ async def test_append_messages_writes_a_tool_round_at_once(
         4, AID, topic_id, {"role": "user", "content": "нарисуй"}, 20
     )
     updates = 0
-    original = storage._update_history if storage_name == "redis" else None
+    redis_store = storage if isinstance(storage, RedisTopicStorage) else None
+    original = redis_store._update_history if redis_store is not None else None
 
-    async def counting(*args: object, **kwargs: object) -> None:
+    async def counting(
+        chat_id: int,
+        assistant_id: str,
+        topic_id: str,
+        mutator: Any,
+    ) -> None:
         nonlocal updates
         updates += 1
         assert original is not None
-        await original(*args, **kwargs)
+        await original(chat_id, assistant_id, topic_id, mutator)
 
-    if original is not None:
-        storage._update_history = counting  # type: ignore[method-assign]
+    if redis_store is not None and original is not None:
+        redis_store._update_history = counting  # type: ignore[method-assign]
 
     await storage.append_messages(
         4,

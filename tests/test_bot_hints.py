@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from app.bot.constants import MAX_TEXT_SAFE
+from app.bot.max_text import max_text_units
 from app.bot.models import (
     _fit_screen,
     _hints_block,
@@ -13,7 +14,6 @@ from app.bot.models import (
     _text_model_of,
 )
 from app.bot.screens.draft import _icons_keyboard
-from app.bot.max_text import max_text_units
 from app.llm.models_config import (
     AVAILABLE_IMAGE_MODELS,
     AVAILABLE_TEXT_MODELS,

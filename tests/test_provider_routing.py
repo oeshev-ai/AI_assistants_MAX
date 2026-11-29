@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -426,7 +427,7 @@ async def test_timeout_does_not_fall_back_for_paid_image(
     """Sync TIMEOUT мог уже создать картинку у primary — второй хост не зовём."""
     client = multi_client_factory()
     with respx.mock(assert_all_called=False) as router:
-        router.post(_POLZA_MEDIA).mock(side_effect=polza_response)
+        router.post(_POLZA_MEDIA).mock(side_effect=cast(Any, polza_response))
         proxy = router.post(_PROXY_IMAGES).mock(
             return_value=httpx.Response(200, json=_PROXY_OK)
         )

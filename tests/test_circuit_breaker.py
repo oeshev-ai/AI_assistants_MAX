@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -175,7 +176,7 @@ async def test_generator_close_releases_half_open_permit(
     clock = _clock(monkeypatch)
     await _trip_open(breaker, clock)
 
-    async def chunks() -> AsyncIterator[str]:
+    async def chunks() -> AsyncGenerator[str, None]:
         async with breaker.attempt() as probe:
             yield "partial"
             await probe.success()
@@ -288,7 +289,7 @@ async def test_early_stream_close_does_not_stick_half_open(
         "model": "openai/gpt-4o",
         "messages": [{"role": "user", "content": "hi"}],
     }
-    agen = assist_client._iter_chat_chunks(messages)
+    agen = cast(Any, assist_client._iter_chat_chunks(messages))
     chunk = await anext(agen)
     assert chunk["choices"][0]["delta"]["content"] == "a"
     await agen.aclose()

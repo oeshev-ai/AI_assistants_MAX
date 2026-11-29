@@ -15,8 +15,7 @@ from app.bot.file_retry import (
 from app.bot.image_retry import IMAGE_KEEP_TEXT
 from app.bot.runtime import _send_outbound_media
 from app.max.errors import MaxBadRequest as TelegramBadRequest
-from app.max.errors import MaxNetworkError
-from app.max.errors import SendMessage
+from app.max.errors import MaxNetworkError, SendMessage
 from app.media.media_tools import OutboundMedia
 from app.storage.file_delivery import InMemoryFileDeliveryStore
 

@@ -18,8 +18,7 @@ from app.infra.cost_tracker import BudgetExceededError, cost_tracker
 from app.infra.rate_limiter import rate_limiter
 from app.llm.errors import AssistAIError
 from app.llm.media_api import TranscriptionResult
-from app.max.errors import MaxNetworkError
-from app.max.errors import SendMessage
+from app.max.errors import MaxNetworkError, SendMessage
 from app.media.media_utils import MediaProcessingError
 from app.storage.s3_storage import TRANSCRIPT_URL_SECONDS, S3StorageError
 from app.storage.upload_sessions import UploadSession
@@ -277,11 +276,8 @@ async def test_verified_mime_skips_second_probe(
     monkeypatch.setattr(cost_tracker, "release_reservation", AsyncMock())
     monkeypatch.setattr(cost_tracker, "record", AsyncMock())
     monkeypatch.setattr("app.media.file_magic.mime_compatible", probe)
-    monkeypatch.setattr(
-        runtime,
-        "prepare_audio_file_for_stt",
-        AsyncMock(return_value=[(b"mp3", "audio.mp3")]),
-    )
+    prepare_audio = AsyncMock(return_value=[(b"mp3", "audio.mp3")])
+    monkeypatch.setattr(runtime, "prepare_audio_file_for_stt", prepare_audio)
     monkeypatch.setattr(
         "app.media.media_utils.audio_duration_seconds",
         AsyncMock(return_value=10.0),
@@ -312,7 +308,7 @@ async def test_verified_mime_skips_second_probe(
         session=session,
     )
     probe.assert_not_called()
-    runtime.prepare_audio_file_for_stt.assert_awaited()
+    prepare_audio.assert_awaited()
 
 
 @pytest.mark.asyncio
@@ -775,9 +771,7 @@ async def test_rejected_transcript_history_is_an_excerpt(
 async def test_unkept_transcript_chat_stops_after_five_chunks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    text = "".join(
-        f"#{index:02d}#" + ("x" * (MAX_TEXT_SAFE - 4)) for index in range(6)
-    )
+    text = "".join(f"#{index:02d}#" + ("x" * (MAX_TEXT_SAFE - 4)) for index in range(6))
     session, bot, parts = _patch_paid_transcript(monkeypatch, text=text, keep=False)
 
     await runtime._process_s3_upload_session(
