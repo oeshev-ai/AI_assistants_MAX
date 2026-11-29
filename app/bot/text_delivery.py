@@ -17,8 +17,8 @@ from app.bot.constants import (
     Callable,
     CallbackQuery,
     InlineKeyboardMarkup,
+    MaxBadRequest,
     Message,
-    TelegramBadRequest,
     asyncio,
     httpx,
     logger,
@@ -56,7 +56,7 @@ from app.bot.models import (  # noqa: F401
     _tts_voices_for,
     _vision_model_of,
 )
-from app.max.errors import MaxRetryAfter as TelegramRetryAfter
+from app.max.errors import MaxRetryAfter
 
 
 def _public_error(exc: BaseException) -> str:
@@ -83,7 +83,7 @@ def _log_handler_error(exc: BaseException) -> None:
     logger.exception("Непредвиденная ошибка")
 
 
-def _message_too_long(exc: TelegramBadRequest) -> bool:
+def _message_too_long(exc: MaxBadRequest) -> bool:
     text = str(exc).lower()
     return "message is too long" in text or "message_too_long" in text
 
@@ -92,7 +92,7 @@ async def _send_text(message: Message, text: str) -> None:
     """Отправляет текст частями.
 
     Кусок не длиннее MAX_TEXT_SAFE UTF-16 code units (потолок API — 4096).
-    TelegramBadRequest не пробрасывается: ответ уже оплачен, а отказ
+    MaxBadRequest не пробрасывается: ответ уже оплачен, а отказ
     sendMessage иначе откатывает ход.
     """
     payload = text.strip() or "Пустой ответ."
@@ -118,7 +118,7 @@ async def _retry_after_flood(send: Callable[[], Awaitable[Any]]) -> Any:
     """
     try:
         return await send()
-    except TelegramRetryAfter as exc:
+    except MaxRetryAfter as exc:
         if exc.retry_after > _FLOOD_WAIT_LIMIT:
             logger.warning(
                 "Flood control Telegram, пауза %s с длиннее %s с",
@@ -131,11 +131,11 @@ async def _retry_after_flood(send: Callable[[], Awaitable[Any]]) -> Any:
         return await send()
 
 
-def _flood_refused() -> TelegramRetryAfter:
+def _flood_refused() -> MaxRetryAfter:
     """Отказ без паузы. Тип тот же, что ловят отправка фото и очередь доставки."""
     from app.max.errors import SendMessage
 
-    return TelegramRetryAfter(
+    return MaxRetryAfter(
         method=SendMessage(chat_id=0, text=""),
         message="Flood control exceeded",
         retry_after=_FLOOD_WAIT_LIMIT + 1,
@@ -143,7 +143,7 @@ def _flood_refused() -> TelegramRetryAfter:
 
 
 async def _flood_send(send: Callable[[], Awaitable[Any]]) -> Any:
-    """Повтор flood control. Слишком длинная пауза и второй 429 — ``TelegramRetryAfter``."""
+    """Повтор flood control. Слишком длинная пауза и второй 429 — ``MaxRetryAfter``."""
     sent = await _retry_after_flood(send)
     if sent is False:
         raise _flood_refused()
@@ -155,10 +155,10 @@ async def _answer_chunk(message: Message, chunk: str) -> bool:
         if await _retry_after_flood(lambda: message.answer(chunk)) is False:
             return False
         return True
-    except TelegramRetryAfter as exc:
+    except MaxRetryAfter as exc:
         logger.warning("Повтор после flood control не прошёл: %s", exc)
         return False
-    except TelegramBadRequest as exc:
+    except MaxBadRequest as exc:
         if not _message_too_long(exc):
             logger.warning("Не удалось отправить сообщение: %s", exc)
             return False
@@ -174,10 +174,10 @@ async def _answer_halved(message: Message, chunk: str) -> bool:
     try:
         if await _retry_after_flood(lambda: message.answer(shorter)) is False:
             return False
-    except TelegramRetryAfter as exc:
+    except MaxRetryAfter as exc:
         logger.warning("Повтор после flood control не прошёл: %s", exc)
         return False
-    except TelegramBadRequest as exc:
+    except MaxBadRequest as exc:
         logger.warning("Повторная отправка отклонена: %s", exc)
         return False
     rest = chunk[len(shorter) :]
@@ -201,10 +201,10 @@ async def _edit_or_answer(
             is False
         ):
             return
-    except TelegramRetryAfter as exc:
+    except MaxRetryAfter as exc:
         logger.warning("Повтор после flood control не прошёл: %s", exc)
         return
-    except TelegramBadRequest as exc:
+    except MaxBadRequest as exc:
         if "message is not modified" in str(exc).lower():
             return
         logger.warning("Не удалось отредактировать сообщение: %s", exc)
@@ -261,10 +261,10 @@ async def _edit_stream(status: Message, text: str, previous: str) -> str:
     try:
         if await _retry_after_flood(lambda: status.edit_text(visible)) is False:
             return previous
-    except TelegramRetryAfter as exc:
+    except MaxRetryAfter as exc:
         logger.warning("Повтор после flood control не прошёл: %s", exc)
         return previous
-    except TelegramBadRequest as exc:
+    except MaxBadRequest as exc:
         if "message is not modified" in str(exc).lower():
             return previous
         logger.warning("Не удалось обновить сообщение: %s", exc)
@@ -277,9 +277,9 @@ async def _edit_upload_status(status: Message, text: str) -> None:
     try:
         if await _retry_after_flood(lambda: status.edit_text(text)) is False:
             return
-    except TelegramRetryAfter as exc:
+    except MaxRetryAfter as exc:
         logger.warning("Повтор после flood control не прошёл: %s", exc)
-    except TelegramBadRequest as exc:
+    except MaxBadRequest as exc:
         if "message is not modified" not in str(exc).lower():
             logger.warning("Не удалось обновить статус загрузки: %s", exc)
 

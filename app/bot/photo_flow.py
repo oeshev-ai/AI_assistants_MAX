@@ -235,16 +235,16 @@ async def _deliver_images(
     """Отправляет пачку. Уже отправленный file_id сохраняется, если следующая упала.
 
     Короткий flood ждётся внутри отправки. Длинный кладёт уже скачанные байты
-    в бакет и не обрывает остальные кадры. Сюда ``TelegramRetryAfter`` доходит,
+    в бакет и не обрывает остальные кадры. Сюда ``MaxRetryAfter`` доходит,
     только если бакет кадр не принял.
     """
-    from app.max.errors import MaxRetryAfter as TelegramRetryAfter
+    from app.max.errors import MaxRetryAfter
 
     kept: str | None = None
     for index, image in enumerate(images):
         try:
             sent = await R._send_generated_image(message, image, index, as_file=as_file)
-        except TelegramRetryAfter:
+        except MaxRetryAfter:
             logger.warning(
                 "telegram_photo_retry_exhausted",
                 chat_id=message.chat.id,

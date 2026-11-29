@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from app.bot.constants import (
     Bot,
+    MaxBadRequest,
     S3Storage,
-    TelegramBadRequest,
     logger,
 )
 from app.bot.max_text import (
@@ -43,7 +43,7 @@ from app.bot.models import (  # noqa: F401
     _vision_model_of,
 )
 from app.bot.text_delivery import _flood_send
-from app.max.errors import MaxRetryAfter as TelegramRetryAfter
+from app.max.errors import MaxRetryAfter
 from app.storage.s3_storage import (
     TRANSCRIPT_PREFIX,
     TRANSCRIPT_RETENTION_DAYS,
@@ -149,7 +149,7 @@ async def _send_transcript_link(bot: Bot, chat_id: int, url: str) -> bool:
         return False
     try:
         await _flood_send(lambda: bot.send_message(chat_id, payload))
-    except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
+    except (MaxBadRequest, MaxNetworkError, MaxRetryAfter):
         logger.warning("upload_transcript_more_failed", chat_id=chat_id)
         return False
     return True
@@ -170,13 +170,13 @@ async def _send_paid_transcript_text(
     )
     try:
         await _flood_send(lambda: bot.send_message(chat_id, intro))
-    except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
+    except (MaxBadRequest, MaxNetworkError, MaxRetryAfter):
         logger.warning("upload_transcript_intro_failed", chat_id=chat_id)
     preview_sent = True
     for chunk in shown:
         try:
             await _flood_send(lambda: bot.send_message(chat_id, chunk))
-        except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
+        except (MaxBadRequest, MaxNetworkError, MaxRetryAfter):
             logger.warning(
                 "upload_transcript_text_failed",
                 chat_id=chat_id,
@@ -193,6 +193,6 @@ async def _send_paid_transcript_text(
                 await _flood_send(
                     lambda: bot.send_message(chat_id, _PAID_TRANSCRIPT_MORE_UNSTORED)
                 )
-            except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
+            except (MaxBadRequest, MaxNetworkError, MaxRetryAfter):
                 logger.warning("upload_transcript_more_failed", chat_id=chat_id)
     return preview_sent, link_sent

@@ -28,9 +28,7 @@ from app.bot.photo_flow import _deliver_images
 from app.bot.runtime import _send_generated_image
 from app.infra.job_queue import ArqImageReady, poll_arq_image_urls
 from app.llm.errors import AssistAIError
-from app.max.errors import MaxBadRequest as TelegramBadRequest
-from app.max.errors import MaxNetworkError, SendMessage
-from app.max.errors import MaxRetryAfter as TelegramRetryAfter
+from app.max.errors import MaxBadRequest, MaxNetworkError, MaxRetryAfter, SendMessage
 from app.storage.file_delivery import InMemoryFileDeliveryStore
 from app.storage.image_delivery import (
     IMAGE_DELIVERY_TTL_SECONDS,
@@ -429,7 +427,7 @@ async def test_messenger_rejection_keeps_the_paid_url(
 
         async def answer_photo(self, **_kwargs: object) -> object:
             self.photos += 1
-            raise TelegramBadRequest("upload token missing", code="upload.token")
+            raise MaxBadRequest("upload token missing", code="upload.token")
 
     message = _Rejected()
 
@@ -1206,7 +1204,7 @@ class _FloodAlbum:
     async def answer_photo(self, **_kwargs: object) -> _SentFrame:
         self.calls += 1
         if self.calls == 1:
-            raise TelegramRetryAfter(
+            raise MaxRetryAfter(
                 method=SendMessage(chat_id=self.chat.id, text="x"),
                 message="flood",
                 retry_after=45,

@@ -15,21 +15,13 @@ from app.bot.max_text import (
     split_max_text,
 )
 from app.bot.models import _fit_screen
-from app.max.errors import (
-    MaxBadRequest as TelegramBadRequest,
-)
-from app.max.errors import (
-    MaxRetryAfter as TelegramRetryAfter,
-)
-from app.max.errors import (
-    SendMessage,
-)
+from app.max.errors import MaxBadRequest, MaxRetryAfter, SendMessage
 
 EMOJI = "😀"
 
 
-def _too_long(text: str) -> TelegramBadRequest:
-    return TelegramBadRequest(
+def _too_long(text: str) -> MaxBadRequest:
+    return MaxBadRequest(
         method=SendMessage(chat_id=1, text=text),
         message="Bad Request: message is too long",
     )
@@ -162,7 +154,7 @@ async def test_send_text_swallows_other_bad_request(monkeypatch) -> None:
     class _Message:
         async def answer(self, value: str) -> None:
             sent.append(value)
-            raise TelegramBadRequest(
+            raise MaxBadRequest(
                 method=SendMessage(chat_id=1, text=value),
                 message="Bad Request: chat not found",
             )
@@ -171,8 +163,8 @@ async def test_send_text_swallows_other_bad_request(monkeypatch) -> None:
     assert sent == ["abcd"]
 
 
-def _flood(text: str, retry_after: int = 2) -> TelegramRetryAfter:
-    return TelegramRetryAfter(
+def _flood(text: str, retry_after: int = 2) -> MaxRetryAfter:
+    return MaxRetryAfter(
         method=SendMessage(chat_id=1, text=text),
         message="Flood control exceeded",
         retry_after=retry_after,
@@ -334,7 +326,7 @@ async def test_document_send_waits_only_a_short_flood(monkeypatch) -> None:
             calls += 1
             raise _flood("file", 80)
 
-    with pytest.raises(TelegramRetryAfter):
+    with pytest.raises(MaxRetryAfter):
         await runtime._answer_photo_bytes(
             _Blocked(),  # type: ignore[arg-type]
             b"png",

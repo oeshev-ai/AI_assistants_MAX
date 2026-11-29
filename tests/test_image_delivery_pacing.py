@@ -11,8 +11,7 @@ import pytest
 from app.bot import photo_pacer
 from app.bot.image_retry import _send_bytes
 from app.bot.photo_pacer import send_photo_paced
-from app.max.errors import MaxRetryAfter as TelegramRetryAfter
-from app.max.errors import SendMessage
+from app.max.errors import MaxRetryAfter, SendMessage
 
 
 class _ClockState(TypedDict):
@@ -47,8 +46,8 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> _ClockState:
     return state
 
 
-def _flood(retry_after: int) -> TelegramRetryAfter:
-    return TelegramRetryAfter(
+def _flood(retry_after: int) -> MaxRetryAfter:
+    return MaxRetryAfter(
         method=SendMessage(chat_id=1, text="x"),
         message="flood",
         retry_after=retry_after,
@@ -93,7 +92,7 @@ async def test_retry_after_is_slept_once_and_next_photo_still_sends(
     for name in ("a.png", "b.png"):
         try:
             await _send_bytes(bot, 9, b"png", name)  # type: ignore[arg-type]
-        except TelegramRetryAfter:
+        except MaxRetryAfter:
             failed.append(name)
     assert failed == ["a.png"]
     assert sent == ["a.png", "a.png", "b.png"]
@@ -109,7 +108,7 @@ async def test_long_photo_flood_is_not_waited_out(clock: _ClockState) -> None:
         calls += 1
         raise _flood(45)
 
-    with pytest.raises(TelegramRetryAfter):
+    with pytest.raises(MaxRetryAfter):
         await send_photo_paced(4, send)
     assert calls == 1
     assert clock["sleeps"] == []

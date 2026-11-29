@@ -7,7 +7,7 @@ import uuid
 
 import structlog
 
-from app.max.errors import MaxBadRequest as TelegramBadRequest
+from app.max.errors import MaxBadRequest
 from app.max.types import Bot, BufferedInputFile
 from app.storage.file_delivery import (
     FileDelivery,
@@ -175,7 +175,7 @@ async def _send_bytes(bot: Bot, chat_id: int, raw: bytes, item: KeptFile) -> Non
                     request_timeout=120,
                 )
                 return
-            except TelegramBadRequest:
+            except MaxBadRequest:
                 payload = BufferedInputFile(raw, filename=item.filename)
         await bot.send_audio(
             chat_id,

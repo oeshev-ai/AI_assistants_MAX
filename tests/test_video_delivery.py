@@ -18,8 +18,7 @@ from app.bot.video_retry import (
 )
 from app.llm.errors import AssistAIError
 from app.llm.media_api import video_user_error
-from app.max.errors import MaxBadRequest as TelegramBadRequest
-from app.max.errors import MaxNetworkError, SendMessage
+from app.max.errors import MaxBadRequest, MaxNetworkError, SendMessage
 from app.media.media_tools import OutboundMedia
 from app.storage.video_delivery import InMemoryVideoDeliveryStore
 
@@ -240,11 +239,11 @@ async def test_messenger_rejection_keeps_the_video_url(
     class _Rejected(_VideoMessage):
         async def answer_video(self, **_kwargs: object) -> object:
             self.videos += 1
-            raise TelegramBadRequest("upload token missing", code="upload.token")
+            raise MaxBadRequest("upload token missing", code="upload.token")
 
         async def answer_document(self, **_kwargs: object) -> object:
             self.documents += 1
-            raise TelegramBadRequest("upload token missing", code="upload.token")
+            raise MaxBadRequest("upload token missing", code="upload.token")
 
     message = _Rejected(fail_videos=0)
     try:

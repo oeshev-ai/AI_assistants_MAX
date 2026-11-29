@@ -30,7 +30,7 @@ def is_message_id(value: object) -> TypeGuard[MessageId]:
     return isinstance(value, str) and bool(value)
 
 
-class TelegramObject:
+class MaxObject:
     """База событий для middleware."""
 
 
@@ -164,7 +164,7 @@ def keyboard_attachment(markup: object | None) -> dict[str, Any] | None:
     return {"type": "inline_keyboard", "payload": {"buttons": rows[:30]}}
 
 
-class Message(TelegramObject):
+class Message(MaxObject):
     def __init__(
         self,
         *,
@@ -310,7 +310,7 @@ class Message(TelegramObject):
         return self.bot
 
 
-class CallbackQuery(TelegramObject):
+class CallbackQuery(MaxObject):
     def __init__(
         self,
         *,

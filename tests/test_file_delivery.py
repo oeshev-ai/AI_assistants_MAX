@@ -14,8 +14,7 @@ from app.bot.file_retry import (
 )
 from app.bot.image_retry import IMAGE_KEEP_TEXT
 from app.bot.runtime import _send_outbound_media
-from app.max.errors import MaxBadRequest as TelegramBadRequest
-from app.max.errors import MaxNetworkError, SendMessage
+from app.max.errors import MaxBadRequest, MaxNetworkError, SendMessage
 from app.media.media_tools import OutboundMedia
 from app.storage.file_delivery import InMemoryFileDeliveryStore
 
@@ -207,7 +206,7 @@ async def test_edited_image_bytes_are_kept_when_messenger_rejects(
 
     class _ImageMessage(_Message):
         async def answer_photo(self, **_kwargs: object) -> None:
-            raise TelegramBadRequest("upload token missing", code="upload.token")
+            raise MaxBadRequest("upload token missing", code="upload.token")
 
     message = _ImageMessage()
     try:
@@ -239,10 +238,10 @@ async def test_paid_audio_is_kept_when_messenger_rejects(
 
     class _AudioMessage(_Message):
         async def answer_voice(self, **_kwargs: object) -> None:
-            raise TelegramBadRequest("upload token missing", code="upload.token")
+            raise MaxBadRequest("upload token missing", code="upload.token")
 
         async def answer_audio(self, **_kwargs: object) -> None:
-            raise TelegramBadRequest("upload token missing", code="upload.token")
+            raise MaxBadRequest("upload token missing", code="upload.token")
 
     message = _AudioMessage()
     try:

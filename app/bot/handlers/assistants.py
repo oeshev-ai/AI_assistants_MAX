@@ -21,8 +21,8 @@ from app.bot.constants import (
     AssistantStorageError,
     CallbackQuery,
     FSMContext,
+    MaxBadRequest,
     Message,
-    TelegramBadRequest,
     TopicHistoryStorage,
     TopicStorageError,
     ValidationError,
@@ -394,7 +394,7 @@ async def sg_new_assistant_prompt(
     if is_message_id(prev_id) and bot is not None:
         try:
             await bot.delete_message(chat_id=message.chat.id, message_id=prev_id)
-        except TelegramBadRequest as exc:
+        except MaxBadRequest as exc:
             logger.debug(
                 "draft_screen_delete_gone",
                 chat_id=message.chat.id,

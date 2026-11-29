@@ -13,8 +13,8 @@ from app.bot.constants import (
     AssistantStorage,
     CallbackQuery,
     FSMContext,
+    MaxBadRequest,
     Message,
-    TelegramBadRequest,
     TopicHistoryStorage,
     UploadSessionStore,
     UserMedia,
@@ -60,7 +60,7 @@ async def on_upload_cancel(
         if isinstance(query.message, Message):
             try:
                 await query.message.edit_reply_markup(reply_markup=None)
-            except TelegramBadRequest as exc:
+            except MaxBadRequest as exc:
                 logger.debug(
                     "upload_cancel_markup_gone",
                     chat_id=chat_id,

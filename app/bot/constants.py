@@ -63,12 +63,7 @@ from app.llm.vision import (
     process_pdf,
 )
 from app.max.dispatcher import BaseMiddleware, Dispatcher
-from app.max.errors import (
-    MaxBadRequest as TelegramBadRequest,
-)
-from app.max.errors import (
-    SendMessage,
-)
+from app.max.errors import MaxBadRequest, SendMessage
 from app.max.filters import Command, CommandStart, F
 from app.max.fsm import FSMContext, MemoryStorage, State, StatesGroup
 from app.max.types import (
@@ -78,9 +73,9 @@ from app.max.types import (
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    MaxObject,
     Message,
     MessageId,
-    TelegramObject,
 )
 from app.media.media_tools import (
     MediaTurnScope,

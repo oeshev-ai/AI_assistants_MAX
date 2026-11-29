@@ -21,8 +21,8 @@ from app.bot.constants import (
     CallbackQuery,
     FSMContext,
     InlineKeyboardMarkup,
+    MaxBadRequest,
     Message,
-    TelegramBadRequest,
     TopicHistoryStorage,
     TopicStorageError,
     image_model_family,
@@ -182,7 +182,7 @@ async def _return_to_settings(
     text, markup = screens._settings_persona_view(profile, assistant)
     try:
         await message.delete()
-    except TelegramBadRequest as exc:
+    except MaxBadRequest as exc:
         logger.warning("Не удалось удалить выбор модели: %s", exc)
     data = await state.get_data()
     if _SCREEN_PICKER in data:
@@ -203,7 +203,7 @@ async def _return_to_settings(
                 reply_markup=markup,
             )
             return
-        except TelegramBadRequest as exc:
+        except MaxBadRequest as exc:
             lowered = str(exc).lower()
             if "message is not modified" in lowered:
                 return

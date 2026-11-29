@@ -19,11 +19,11 @@ from app.bot.constants import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Literal,
+    MaxBadRequest,
     MediaProcessingError,
     Message,
     S3Storage,
     S3StorageError,
-    TelegramBadRequest,
     TopicHistoryStorage,
     UploadMediaKind,
     UploadSession,
@@ -82,7 +82,7 @@ from app.bot.transcript_delivery import (
 from app.bot.ui_chrome import _append_chrome
 from app.infra.cost_tracker import prefer_cost_rub
 from app.infra.settings import get_settings
-from app.max.errors import MaxRetryAfter as TelegramRetryAfter
+from app.max.errors import MaxRetryAfter
 from app.max.types import MessageId
 from app.media.media_utils import prepare_audio_file_for_stt
 
@@ -129,7 +129,7 @@ async def _delete_chat_messages(
     for message_id in message_ids:
         try:
             await bot.delete_message(chat_id=chat_id, message_id=message_id)
-        except TelegramBadRequest:
+        except MaxBadRequest:
             continue
         except Exception:
             logger.debug(
@@ -433,7 +433,7 @@ async def _process_s3_upload_session(
                     caption=f"Расшифровка «{filename}» ({len(transcript)} симв.)",
                 )
             )
-        except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
+        except (MaxBadRequest, MaxNetworkError, MaxRetryAfter):
             from app.bot.file_retry import TEXT_KEEP_TEXT, keep_paid_bytes
 
             # Бакет доставки необязателен. False не должен ронять сессию:

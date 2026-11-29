@@ -13,8 +13,8 @@ from app.bot.constants import (
     BaseMiddleware,
     Callable,
     FSMContext,
+    MaxObject,
     Message,
-    TelegramObject,
     TopicHistoryStorage,
     logger,
 )
@@ -127,8 +127,8 @@ class _CommandLeavesWizard(BaseMiddleware):
 
     async def __call__(
         self,
-        handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
-        event: TelegramObject,
+        handler: Callable[[MaxObject, dict[str, Any]], Awaitable[Any]],
+        event: MaxObject,
         data: dict[str, Any],
     ) -> Any:
         if isinstance(event, Message):

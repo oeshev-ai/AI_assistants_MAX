@@ -10,9 +10,9 @@ from app.bot.constants import (
     AssistantProfile,
     BudgetExceededError,
     BufferedInputFile,
+    MaxBadRequest,
     Message,
     OutboundMedia,
-    TelegramBadRequest,
     asyncio,
     base64,
     binascii,
@@ -54,7 +54,7 @@ from app.bot.models import (  # noqa: F401
 )
 from app.bot.text_delivery import _flood_send, _log_handler_error
 from app.infra.cost_tracker import prefer_cost_rub
-from app.max.errors import MaxRetryAfter as TelegramRetryAfter
+from app.max.errors import MaxRetryAfter
 
 
 def _is_http_url(value: str) -> bool:
@@ -200,12 +200,12 @@ async def _answer_photo_bytes(
             raise RuntimeError("Повтор отправки фото закончился без ошибки сети")
         raise last_network
 
-    last_error: TelegramBadRequest | None = None
+    last_error: MaxBadRequest | None = None
     network_error: MaxNetworkError | None = None
     for attempt in (1, 2):
         try:
             return await _photo_or_retry_network()
-        except TelegramBadRequest as exc:
+        except MaxBadRequest as exc:
             last_error = exc
             if "IMAGE_PROCESS_FAILED" in str(exc) and attempt == 1:
                 logger.warning(
@@ -254,11 +254,11 @@ async def _answer_video_bytes(message: Message, raw: bytes, filename: str) -> Me
         )
 
     last_network: MaxNetworkError | None = None
-    bad_request: TelegramBadRequest | None = None
+    bad_request: MaxBadRequest | None = None
     for attempt, pause in ((1, 1.0), (2, 4.0), (3, 8.0), (4, 0.0)):
         try:
             return await _send_video()
-        except TelegramBadRequest as exc:
+        except MaxBadRequest as exc:
             bad_request = exc
             logger.warning("telegram_video_rejected", attempt=attempt, size=len(raw))
             break
@@ -279,7 +279,7 @@ async def _answer_video_bytes(message: Message, raw: bytes, filename: str) -> Me
         if last_network is not None:
             raise last_network
         raise
-    except TelegramBadRequest:
+    except MaxBadRequest:
         if bad_request is not None:
             raise bad_request
         raise
@@ -322,9 +322,9 @@ async def _send_outbound_media(
                             message, raw, item.filename, as_file=as_file
                         )
                     except (
-                        TelegramBadRequest,
+                        MaxBadRequest,
                         MaxNetworkError,
-                        TelegramRetryAfter,
+                        MaxRetryAfter,
                     ):
                         if await note_failed_image(
                             message.chat.id,
@@ -342,9 +342,9 @@ async def _send_outbound_media(
                             message, item.data, item.filename, as_file=as_file
                         )
                     except (
-                        TelegramBadRequest,
+                        MaxBadRequest,
                         MaxNetworkError,
-                        TelegramRetryAfter,
+                        MaxRetryAfter,
                     ):
                         from app.bot.file_retry import keep_paid_bytes
 
@@ -372,7 +372,7 @@ async def _send_outbound_media(
                         await message.answer_voice(voice=audio)
                     else:
                         await message.answer_audio(audio=audio)
-                except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
+                except (MaxBadRequest, MaxNetworkError, MaxRetryAfter):
                     if await keep_paid_bytes(
                         message.chat.id,
                         user_id,
@@ -393,7 +393,7 @@ async def _send_outbound_media(
                 user_id = message.from_user.id if message.from_user else message.chat.id
                 try:
                     await _answer_video_bytes(message, item.data, item.filename)
-                except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
+                except (MaxBadRequest, MaxNetworkError, MaxRetryAfter):
                     saved = False
                     if isinstance(item.url, str) and item.url:
                         saved = await note_failed_video(
@@ -430,7 +430,7 @@ async def _send_outbound_media(
                             )
                         )
                     )
-                except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter):
+                except (MaxBadRequest, MaxNetworkError, MaxRetryAfter):
                     if await keep_paid_bytes(
                         message.chat.id,
                         user_id,
@@ -487,7 +487,7 @@ async def _send_generated_image(
         raise AssistAIError("Провайдер вернул пустое изображение.")
     try:
         return await _answer_photo_bytes(message, raw, filename, as_file=as_file)
-    except TelegramRetryAfter:
+    except MaxRetryAfter:
         from app.bot.file_retry import keep_paid_bytes
 
         saved = await keep_paid_bytes(
@@ -505,7 +505,7 @@ async def _send_generated_image(
             "image_flood_bytes_unkept", chat_id=message.chat.id, bytes=len(raw)
         )
         raise
-    except (TelegramBadRequest, MaxNetworkError):
+    except (MaxBadRequest, MaxNetworkError):
         if _is_http_url(image) and await note_failed_image(
             message.chat.id, user_id, image, filename, as_file=as_file
         ):
@@ -605,20 +605,20 @@ async def _send_voice_reply(
     if speech.mime_type == "audio/mpeg" or speech.filename.casefold().endswith(".mp3"):
         try:
             await message.answer_audio(audio=audio)
-        except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter) as exc:
+        except (MaxBadRequest, MaxNetworkError, MaxRetryAfter) as exc:
             logger.warning("Не удалось отправить озвучку (audio): %s", exc)
             if await _keep_speech():
                 await message.answer(AUDIO_KEEP_TEXT)
         return
     try:
         await message.answer_voice(voice=audio)
-    except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter) as exc:
+    except (MaxBadRequest, MaxNetworkError, MaxRetryAfter) as exc:
         logger.warning("Мессенджер не принял voice, пробую audio: %s", exc)
         try:
             await message.answer_audio(
                 audio=BufferedInputFile(speech.audio, filename=speech.filename)
             )
-        except (TelegramBadRequest, MaxNetworkError, TelegramRetryAfter) as nested:
+        except (MaxBadRequest, MaxNetworkError, MaxRetryAfter) as nested:
             logger.warning("Не удалось отправить озвучку: %s", nested)
             if await _keep_speech():
                 await message.answer(AUDIO_KEEP_TEXT)

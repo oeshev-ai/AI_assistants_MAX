@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 import structlog
 
 from app.llm.errors import AssistAIError
-from app.max.errors import MaxBadRequest as TelegramBadRequest
+from app.max.errors import MaxBadRequest
 from app.max.types import Bot, BufferedInputFile
 from app.storage.image_delivery import (
     ImageDelivery,
@@ -403,7 +403,7 @@ async def _send_bytes(
 
     try:
         await send_photo_paced(chat_id, _send_photo)
-    except TelegramBadRequest as exc:
+    except MaxBadRequest as exc:
         if not telegram_photo_needs_document(exc):
             raise
         await _flood_send(_document)

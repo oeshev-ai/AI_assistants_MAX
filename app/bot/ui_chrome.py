@@ -18,9 +18,9 @@ from app.bot.constants import (
     CallbackQuery,
     FSMContext,
     InlineKeyboardMarkup,
+    MaxBadRequest,
+    MaxObject,
     Message,
-    TelegramBadRequest,
-    TelegramObject,
     Token,
     logger,
 )
@@ -110,7 +110,7 @@ async def _delete_bot_message(message: Message) -> None:
 
     try:
         await message.delete()
-    except TelegramBadRequest as exc:
+    except MaxBadRequest as exc:
         if "message to delete not found" in str(exc):
             logger.debug("Сообщение уже удалено: %s", exc)
             return
@@ -144,7 +144,7 @@ async def _delete_menu_messages(
     for item in message_ids:
         try:
             await bot.delete_message(chat_id=message.chat.id, message_id=item)
-        except TelegramBadRequest as exc:
+        except MaxBadRequest as exc:
             logger.debug(
                 "menu_message_already_gone",
                 chat_id=message.chat.id,
@@ -210,7 +210,7 @@ async def _sweep_chrome(message: Message, state: FSMContext) -> None:
                 continue
             try:
                 await bot.delete_message(chat_id=message.chat.id, message_id=item)
-            except TelegramBadRequest:
+            except MaxBadRequest:
                 logger.debug(
                     "Служебное сообщение уже удалено chat_id=%s message_id=%s",
                     message.chat.id,
@@ -262,8 +262,8 @@ class _CleanChat(BaseMiddleware):
 
     async def __call__(
         self,
-        handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
-        event: TelegramObject,
+        handler: Callable[[MaxObject, dict[str, Any]], Awaitable[Any]],
+        event: MaxObject,
         data: dict[str, Any],
     ) -> Any:
         state = data.get("state")
@@ -314,7 +314,7 @@ async def _dismiss_open_picker(message: Message, state: FSMContext) -> None:
         return
     try:
         await bot.delete_message(chat_id=message.chat.id, message_id=picker_id)
-    except TelegramBadRequest as exc:
+    except MaxBadRequest as exc:
         logger.warning("Не удалось закрыть выбор модели: %s", exc)
     data.pop(_SCREEN_PICKER, None)
     await state.set_data(data)
@@ -326,7 +326,7 @@ async def _close_screen(message: Message, state: FSMContext, key: str) -> None:
 
     try:
         await message.delete()
-    except (TelegramBadRequest, MaxNetworkError) as exc:
+    except (MaxBadRequest, MaxNetworkError) as exc:
         logger.warning("Не удалось удалить экран: %s", exc)
     await _forget_message_screens(state, message.message_id, key)
 
@@ -337,7 +337,7 @@ async def _edit_inline(
     """Правит текст и кнопки. Повтор того же текста Telegram не считает ошибкой."""
     try:
         await message.edit_text(text, reply_markup=markup)
-    except TelegramBadRequest as exc:
+    except MaxBadRequest as exc:
         if "message is not modified" not in str(exc).lower():
             logger.warning("Не удалось обновить сообщение: %s", exc)
 
@@ -388,7 +388,7 @@ async def _upsert_screen(
                 reply_markup=markup,
             )
             return
-        except TelegramBadRequest as exc:
+        except MaxBadRequest as exc:
             lowered = str(exc).lower()
             if "message is not modified" in lowered:
                 return

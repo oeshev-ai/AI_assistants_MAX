@@ -9,7 +9,7 @@ import structlog
 
 from app.infra.access import is_user_allowed
 from app.max.dispatcher import BaseMiddleware
-from app.max.types import CallbackQuery, Message, TelegramObject
+from app.max.types import CallbackQuery, MaxObject, Message
 
 logger = structlog.get_logger("bot.middleware")
 
@@ -27,8 +27,8 @@ class AllowlistMiddleware(BaseMiddleware):
 
     async def __call__(
         self,
-        handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
-        event: TelegramObject,
+        handler: Callable[[MaxObject, dict[str, Any]], Awaitable[Any]],
+        event: MaxObject,
         data: dict[str, Any],
     ) -> Any:
         if not self._allowed:
