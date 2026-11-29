@@ -143,7 +143,7 @@ def test_persona_menu_puts_video_under_image_model() -> None:
     assert "Видео: 9:16, 10 с, 480p, со звуком" in text
 
 
-def test_settings_screens_fit_telegram_text(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_settings_screens_fit_max_text(monkeypatch: pytest.MonkeyPatch) -> None:
     """Длинный каталог или подсказка обрезаются, кнопки экрана остаются."""
     import app.bot.screens.settings as settings
 

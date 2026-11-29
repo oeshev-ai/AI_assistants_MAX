@@ -137,7 +137,9 @@ MAX_WEBHOOK_SECRET=<5–256 символов A-Za-z0-9_->
 MAX_WEBHOOK_URL=https://assist-max.mrischool.ru/max/webhook
 ```
 
-Пустой `MAX_WEBHOOK_URL` собирается как `{UPLOAD_PUBLIC_BASE_URL}/max/webhook`. Endpoint — `POST` на health-порту (Compose: `127.0.0.1:8085`); nginx (`deploy/nginx/assist-max.mrischool.ru.conf`) проксирует хост на 8085. Ответ `200` уходит сразу, обработка апдейта идёт в фоне. Секрет сверяется по заголовку `X-Max-Bot-Api-Secret` (constant-time); чужой секрет → `404`. При `polling` бот снимает webhook-подписки, чтобы режимы не дрались.
+Пустой `MAX_WEBHOOK_URL` собирается как `{UPLOAD_PUBLIC_BASE_URL}/max/webhook`. Endpoint — `POST` на health-порту (Compose: `127.0.0.1:8085`); nginx (`deploy/nginx/assist-max.mrischool.ru.conf`) проксирует хост на 8085. Ответ `200` уходит сразу, обработка апдейта идёт в фоне. Секрет сверяется по заголовку `X-Max-Bot-Api-Secret` (constant-time); чужой секрет → `404`. Тело ограничено 2 МиБ и на nginx (`client_max_body_size`), и в aiohttp (health-app иначе держит потолок под upload). При `polling` бот снимает webhook-подписки, чтобы режимы не дрались.
+
+На nginx для `/max/webhook` стоит `limit_req` 50r/s с burst 100 на IP (MAX шлёт апдейты со своих серверов — общий egress). Отсев `limit_req` даёт **503 до приложения**, метрики бота его не видят. Смотрите `/var/log/nginx/max-webhook.access.log`: `status=503` и `limit=REJECTED`. Пример: `awk '$9==503 || /limit=REJECTED/' /var/log/nginx/max-webhook.access.log`. Рост 503 на вебхуке — риск ретраев MAX и снятия подписки.
 
 Локально без Docker пустой allowlist пускает всех, бюджеты могут быть нулевыми, а недоступный Redis заменяется памятью процесса. Эта память не переживает рестарт и не общая между ботом и воркером.
 
@@ -178,7 +180,7 @@ docker compose up -d --build
 docker compose --profile arq up -d --build
 ```
 
-Воркер — `arq worker.WorkerSettings`. Он выполняет `generate_image_task`, `edit_image_task`, `synthesize_speech_task`, `transcribe_audio_task`. `ARQ_JOB_TIMEOUT` не может быть меньше `180 + POLZA_TOTAL_WAIT + 30` (создание и опрос картинки), иначе воркер не стартует. По умолчанию таймаут задачи 450 с, одна попытка на задачу, одновременно до `ARQ_MAX_JOBS` (10).
+Воркер — `arq worker.WorkerSettings`. Он выполняет `generate_image_task`, `edit_image_task`, `synthesize_speech_task`, `transcribe_audio_task`. `ARQ_JOB_TIMEOUT` не может быть меньше `180 + POLZA_TOTAL_WAIT + 30` (создание и опрос картинки), иначе воркер не стартует. По умолчанию таймаут задачи 450 с, одна попытка на задачу, одновременно до `ARQ_MAX_JOBS` (10). Healthcheck compose: `arq worker.WorkerSettings --check` (sentinel в Redis, `health_check_interval=30`).
 
 Снимок Redis (профиль `backup`, файлы в `./backups/redis`, хранятся 7 дней):
 

@@ -5,6 +5,10 @@ from __future__ import annotations
 import asyncio
 import sys
 
+from app.python_version import ensure_supported_python
+
+ensure_supported_python()
+
 from app.bot.main import main
 
 if __name__ == "__main__":

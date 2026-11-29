@@ -10,6 +10,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from app.max.webhook import (
     WEBHOOK_PATH,
+    _read_webhook_body,
     secret_is_valid,
     secrets_match,
     setup_webhook_route,
@@ -62,6 +63,44 @@ async def test_webhook_rejects_bad_secret_with_404() -> None:
             headers={"X-Max-Bot-Api-Secret": "wrong"},
         )
         assert bad.status == 404
+        assert seen == []
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_read_webhook_body_rejects_content_length() -> None:
+    class _Req:
+        content_length = 100
+        content = None
+
+    with pytest.raises(web.HTTPRequestEntityTooLarge):
+        await _read_webhook_body(_Req(), limit=64)  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_webhook_rejects_body_over_cap() -> None:
+    seen: list[dict[str, object]] = []
+
+    async def on_update(update: dict[str, object]) -> None:
+        seen.append(update)
+
+    app = web.Application(client_max_size=64 * 1024 * 1024)
+    setup_webhook_route(
+        app, secret="good_secret", on_update=on_update, max_body_bytes=64
+    )
+    client = TestClient(TestServer(app))
+    await client.start_server()
+    try:
+        resp = await client.post(
+            WEBHOOK_PATH,
+            data=b"x" * 65,
+            headers={
+                "X-Max-Bot-Api-Secret": "good_secret",
+                "Content-Type": "application/json",
+            },
+        )
+        assert resp.status == 413
         assert seen == []
     finally:
         await client.close()

@@ -323,6 +323,9 @@ def _worker_settings_class() -> type:
         # Одна попытка: повтор после падения создал бы вторую платную задачу.
         max_tries = 1
         job_timeout = get_settings().arq_job_timeout
+        # Дефолт arq — 3600 с: compose ``arq --check`` видел бы протухший
+        # sentinel почти час. 30 с совпадает с interval healthcheck в compose.
+        health_check_interval = 30
         # Дефолт arq — час. TTS и STT читаются сразу, в Redis им не место.
         # Картинки переопределяют срок в ``functions``: цикл доставки забирает
         # URL или base64.

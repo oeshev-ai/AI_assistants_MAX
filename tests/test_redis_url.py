@@ -56,6 +56,7 @@ def test_worker_keeps_job_result_for_a_minute(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.delenv("REDIS_QUEUE_URL", raising=False)
     settings_cls = cast(Any, worker._worker_settings_class())
     assert settings_cls.keep_result == 60
+    assert settings_cls.health_check_interval == 30
     image_keep = {
         item.name: item.keep_result_s
         for item in settings_cls.functions

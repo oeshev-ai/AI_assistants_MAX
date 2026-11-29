@@ -11,12 +11,7 @@ import structlog
 
 from app.llm.errors import AssistAIError
 from app.llm.media_api import download_public_video
-from app.max.errors import (
-    MaxBadRequest as TelegramBadRequest,
-)
-from app.max.errors import (
-    MaxNetworkError,
-)
+from app.max.errors import MaxBadRequest, MaxNetworkError
 from app.max.types import Bot, BufferedInputFile
 from app.storage.video_delivery import (
     InMemoryVideoDeliveryStore,
@@ -257,7 +252,7 @@ async def _send_bytes(bot: Bot, chat_id: int, raw: bytes, filename: str) -> None
             caption=VIDEO_LATE_CAPTION,
             request_timeout=180,
         )
-    except (TelegramBadRequest, MaxNetworkError):
+    except (MaxBadRequest, MaxNetworkError):
         from app.bot.runtime import _flood_send
 
         await _flood_send(

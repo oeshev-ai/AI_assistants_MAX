@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import json
 import re
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -15,6 +16,10 @@ from aiohttp import web
 logger = structlog.get_logger("max.webhook")
 
 WEBHOOK_PATH = "/max/webhook"
+# Совпадает с nginx ``client_max_body_size 2m`` на /max/webhook.
+# Health-app держит client_max_size под upload (сотни МБ) — без своего
+# потолка webhook на 127.0.0.1 мог бы принять гигантское тело.
+WEBHOOK_MAX_BODY_BYTES = 2 * 1024 * 1024
 _SECRET_RE = re.compile(r"^[A-Za-z0-9_-]{5,256}$")
 _SECRET_HEADER = "X-Max-Bot-Api-Secret"
 
@@ -52,11 +57,23 @@ def validate_webhook_url(url: str) -> str:
     return cleaned
 
 
+async def _read_webhook_body(request: web.Request, limit: int) -> bytes:
+    """Читает тело с жёстким потолком (не полагается на app client_max_size)."""
+    length = request.content_length
+    if length is not None and length > limit:
+        raise web.HTTPRequestEntityTooLarge(max_size=limit, actual_size=length)
+    body = await request.content.read(limit + 1)
+    if len(body) > limit:
+        raise web.HTTPRequestEntityTooLarge(max_size=limit, actual_size=len(body))
+    return body
+
+
 def setup_webhook_route(
     app: web.Application,
     *,
     secret: str,
     on_update: UpdateHandler,
+    max_body_bytes: int = WEBHOOK_MAX_BODY_BYTES,
 ) -> None:
     """``POST /max/webhook``: 200 сразу, обработка в фоне (как в доке MAX)."""
 
@@ -66,7 +83,11 @@ def setup_webhook_route(
             # Как TS SDK: 404, не 401 — не светим факт существования endpoint.
             return web.Response(status=404, text="Not Found")
         try:
-            payload = await request.json()
+            raw = await _read_webhook_body(request, max_body_bytes)
+        except web.HTTPRequestEntityTooLarge:
+            return web.Response(status=413, text="payload too large")
+        try:
+            payload = json.loads(raw) if raw else None
         except Exception:
             logger.warning("webhook_bad_json")
             return web.Response(status=400, text="bad json")
@@ -82,7 +103,7 @@ def setup_webhook_route(
 
     app[WEBHOOK_TASKS_KEY] = set()
     app.router.add_post(WEBHOOK_PATH, handle)
-    logger.info("max_webhook_route", path=WEBHOOK_PATH)
+    logger.info("max_webhook_route", path=WEBHOOK_PATH, max_body_bytes=max_body_bytes)
 
 
 async def drain_webhook_tasks(app: web.Application, *, timeout: float = 25.0) -> None:
