@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import re
+
 import httpx
 import pytest
 
@@ -18,22 +22,29 @@ from app.max.types import (
 )
 
 
+def _sha256_hex(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest().upper()
+
+
+def _pem_to_der(pem: bytes) -> bytes:
+    match = re.search(
+        b"-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----",
+        pem,
+        flags=re.DOTALL,
+    )
+    assert match is not None
+    return base64.b64decode(match.group(1))
+
+
 def test_root_ca_is_loaded_on_top_of_default_trust() -> None:
     assert root_ca_path().is_file()
     context = api_ssl_context()
     der_list = context.get_ca_certs(binary_form=True)
     assert der_list
 
-    from cryptography import x509
-    from cryptography.hazmat.primitives import hashes
-
-    pem = root_ca_path().read_bytes()
-    cert = x509.load_pem_x509_certificate(pem)
-    assert cert.fingerprint(hashes.SHA256()).hex().upper() == ROOT_SHA256
-    loaded = {
-        x509.load_der_x509_certificate(item).fingerprint(hashes.SHA256()).hex().upper()
-        for item in der_list
-    }
+    packaged = _pem_to_der(root_ca_path().read_bytes())
+    assert _sha256_hex(packaged) == ROOT_SHA256
+    loaded = {_sha256_hex(item) for item in der_list}
     assert ROOT_SHA256 in loaded
 
 
