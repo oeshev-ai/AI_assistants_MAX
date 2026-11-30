@@ -418,9 +418,7 @@ async def _upsert_screen(
             lowered = str(exc).lower()
             if "message is not modified" in lowered:
                 if reused_menu:
-                    await _promote_menu_to_screen(
-                        message, state, key, data, target
-                    )
+                    await _promote_menu_to_screen(message, state, key, data, target)
                 return
             logger.warning("Не удалось обновить экран: %s", exc)
         else:
