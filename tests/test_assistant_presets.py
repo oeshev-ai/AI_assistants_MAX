@@ -19,12 +19,20 @@ from app.storage.assistant_presets import (
     validate_catalog,
 )
 from app.storage.assistant_storage import DEFAULT_PERSONA_PROMPT, AssistantProfile
-from app.storage.persona_icons import DEFAULT_ICON, normalize_icon, persona_label
+from app.storage.persona_icons import (
+    DEFAULT_ICON,
+    PERSONA_ICONS,
+    normalize_icon,
+    persona_label,
+)
 
 
 def test_validate_catalog_passes() -> None:
     validate_catalog()
     assert len(ASSISTANT_PRESETS) == 10
+    helper = get_preset("helper")
+    assert helper is not None
+    assert helper.icon == PERSONA_ICONS[10] == "🧑‍💼"
 
 
 def test_preset_models_in_catalogs() -> None:
@@ -137,7 +145,7 @@ def test_old_profile_without_icon_defaults() -> None:
             "system_prompt": DEFAULT_PERSONA_PROMPT,
         }
     )
-    assert profile.icon == "🤖"
+    assert profile.icon == DEFAULT_ICON
 
 
 def test_empty_icon_normalized() -> None:
@@ -149,12 +157,14 @@ def test_empty_icon_normalized() -> None:
             "icon": "",
         }
     )
-    assert profile.icon == "🤖"
+    assert profile.icon == DEFAULT_ICON
 
 
 def test_persona_label_and_normalize_icon() -> None:
     assert normalize_icon(None) == DEFAULT_ICON
     assert normalize_icon("???") == DEFAULT_ICON
-    assert normalize_icon("💻") == "💻"
-    assert persona_label("Dev", "💻") == "💻 Dev"
+    assert normalize_icon("🤖") == DEFAULT_ICON
+    assert normalize_icon("💻") == DEFAULT_ICON
+    assert normalize_icon("🧑‍💻") == "🧑‍💻"
+    assert persona_label("Dev", "🧑‍💻") == "🧑‍💻 Dev"
     assert persona_label("Dev", None) == f"{DEFAULT_ICON} Dev"

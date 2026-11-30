@@ -8,14 +8,17 @@ from typing import Any
 import pytest
 
 from app.bot.constants import (
+    _CHROME_BUCKET,
     _MENU_ANCHOR,
     _MENU_STALE,
+    _SCREEN_SETTINGS,
 )
 from app.bot.models import _reply_menu
 from app.bot.runtime import (
     _apply_reply_menu,
     _CleanChat,
     _drop_menu_anchor,
+    _upsert_screen,
 )
 from app.max.fsm import FSMContext, MemoryStorage
 from app.max.types import Chat, InlineKeyboardButton, InlineKeyboardMarkup, Message
@@ -41,9 +44,20 @@ class _Bot:
     def __init__(self) -> None:
         self.deleted: list[object] = []
         self.sent = 0
+        self.edits: list[tuple[object, str]] = []
 
     async def delete_message(self, *, chat_id: int, message_id: object) -> None:
         self.deleted.append(message_id)
+
+    async def edit_message_text(
+        self,
+        text: str,
+        *,
+        chat_id: int,
+        message_id: object,
+        reply_markup: object = None,
+    ) -> None:
+        self.edits.append((message_id, text))
 
     async def send_message(
         self, chat_id: int, text: str, reply_markup: object = None, **_kwargs: object
@@ -151,3 +165,51 @@ def test_reply_menu_has_personas_topics_and_settings() -> None:
     assert labels[1].startswith("Темы [")
     assert labels[2] == "Настройки"
     assert payloads == ["menu:assistants", "menu:topics", "menu:settings"]
+
+
+def _screen_markup() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="Модель", callback_data="set:model")]
+        ]
+    )
+
+
+@pytest.mark.asyncio
+async def test_upsert_screen_edits_menu_in_place() -> None:
+    bot = _Bot()
+    state = _State({_MENU_ANCHOR: "menu.9", _MENU_STALE: ["menu.8"]})
+    bucket: list[object] = []
+    token = _CHROME_BUCKET.set(bucket)  # type: ignore[arg-type]
+    try:
+        await _upsert_screen(
+            _message(bot),  # type: ignore[arg-type]
+            state,  # type: ignore[arg-type]
+            _SCREEN_SETTINGS,
+            "Настройки",
+            _screen_markup(),
+        )
+    finally:
+        _CHROME_BUCKET.reset(token)
+    assert bot.edits == [("menu.9", "Настройки")]
+    assert bot.sent == 0
+    assert bot.deleted == ["menu.8"]
+    assert state.data[_MENU_ANCHOR] is None
+    assert state.data[_SCREEN_SETTINGS] == "menu.9"
+    assert bucket == ["menu.9"]
+
+
+@pytest.mark.asyncio
+async def test_upsert_screen_answers_when_no_message_to_edit() -> None:
+    bot = _Bot()
+    state = _State()
+    await _upsert_screen(
+        _message(bot),  # type: ignore[arg-type]
+        state,  # type: ignore[arg-type]
+        _SCREEN_SETTINGS,
+        "Настройки",
+        _screen_markup(),
+    )
+    assert bot.edits == []
+    assert bot.sent == 1
+    assert state.data[_SCREEN_SETTINGS] == "menu.1"

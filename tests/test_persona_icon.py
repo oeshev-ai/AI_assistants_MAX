@@ -13,7 +13,7 @@ from app.storage.assistant_storage import (
     InMemoryAssistantStorage,
     default_assistant_profile,
 )
-from app.storage.persona_icons import PERSONA_ICONS
+from app.storage.persona_icons import DEFAULT_ICON, PERSONA_ICONS
 
 
 class _State:
@@ -34,7 +34,7 @@ class _State:
 
 def _profile(profile_id: str, name: str) -> Any:
     return default_assistant_profile().model_copy(
-        update={"id": profile_id, "name": name, "icon": "🤖"}
+        update={"id": profile_id, "name": name, "icon": DEFAULT_ICON}
     )
 
 
@@ -82,7 +82,7 @@ async def test_icon_click_uses_persona_from_picker_open(
 
     saved = {item.id: item for item in await storage.list_assistants(chat_id)}
     assert saved[alpha.id].icon == PERSONA_ICONS[1]
-    assert saved[beta.id].icon == "🤖"
+    assert saved[beta.id].icon == DEFAULT_ICON
     active = await storage.get_active_assistant(chat_id)
     assert active is not None
     assert active.id == beta.id
@@ -121,6 +121,6 @@ async def test_icon_click_without_stored_id_does_not_touch_active(
     saved = next(
         item for item in await storage.list_assistants(chat_id) if item.id == alpha.id
     )
-    assert saved.icon == "🤖"
+    assert saved.icon == DEFAULT_ICON
     query.answer.assert_awaited_with("Ассистент не найден", show_alert=True)
     return_to_settings.assert_not_awaited()

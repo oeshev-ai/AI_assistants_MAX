@@ -25,7 +25,7 @@ class AssistantPreset(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     id: str = Field(min_length=1, max_length=16)
-    icon: str = Field(min_length=1, max_length=8)
+    icon: str = Field(min_length=1, max_length=16)
     name: str = Field(min_length=1, max_length=50)
     summary: str = Field(min_length=1, max_length=120)
     system_prompt: str = Field(min_length=10)
@@ -41,7 +41,7 @@ class AssistantPreset(BaseModel):
 ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
     AssistantPreset(
         id="helper",
-        icon="🤖",
+        icon="🧑‍💼",
         name="Помощник",
         summary="Повседневные вопросы, погода, курсы, картинки",
         system_prompt=(
@@ -56,7 +56,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
     ),
     AssistantPreset(
         id="dev",
-        icon="💻",
+        icon="🧑‍💻",
         name="Сеньор-разработчик",
         summary="Код, ревью и архитектура без воды",
         system_prompt=(
@@ -90,7 +90,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
     ),
     AssistantPreset(
         id="analyst",
-        icon="📊",
+        icon="🤵",
         name="Бизнес-аналитик",
         summary="Вывод, аргументы, рекомендации",
         system_prompt=(
@@ -106,7 +106,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
     ),
     AssistantPreset(
         id="tutor",
-        icon="🎓",
+        icon="🧑‍🎓",
         name="Репетитор",
         summary="Объясняет просто, с аналогиями",
         system_prompt=(
@@ -143,7 +143,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
     ),
     AssistantPreset(
         id="artist",
-        icon="🎨",
+        icon="🧑‍🎨",
         name="Художник",
         summary="Сразу рисует по запросу",
         system_prompt=(
@@ -174,7 +174,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
     ),
     AssistantPreset(
         id="docs",
-        icon="🔍",
+        icon="🕵️",
         name="Аналитик документов",
         summary="Разбор фото, сканов и PDF",
         system_prompt=(

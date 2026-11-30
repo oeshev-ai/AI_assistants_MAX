@@ -51,12 +51,15 @@ def test_text_model_keyboard_closes_with_done() -> None:
 
 
 def test_draft_icon_done_stays_on_wizard_callback() -> None:
-    keyboard = _icons_keyboard("asst:new_icon", "🤖", done="asst:new_icon_back")
+    from app.storage.persona_icons import DEFAULT_ICON
+
+    keyboard = _icons_keyboard("asst:new_icon", DEFAULT_ICON, done="asst:new_icon_back")
     callbacks = [
         button.callback_data for row in keyboard.inline_keyboard for button in row
     ]
     assert "picker:done" not in callbacks
     assert callbacks[-1] == "asst:new_icon_back"
+    assert keyboard.inline_keyboard[0][0].text == f"✅ {DEFAULT_ICON}"
 
 
 async def test_settings_navigation_removes_open_picker() -> None:
@@ -94,7 +97,9 @@ async def test_settings_navigation_removes_open_picker() -> None:
 
 
 def test_persona_icon_done_closes_picker() -> None:
-    keyboard = _icons_keyboard("set_icon", "🤖")
+    from app.storage.persona_icons import DEFAULT_ICON
+
+    keyboard = _icons_keyboard("set_icon", DEFAULT_ICON)
     callbacks = [
         button.callback_data for row in keyboard.inline_keyboard for button in row
     ]

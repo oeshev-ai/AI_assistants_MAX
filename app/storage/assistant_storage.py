@@ -30,6 +30,7 @@ from app.llm.video_settings import (
     coerce_generate_audio,
     coerce_resolution,
 )
+from app.storage.persona_icons import DEFAULT_ICON, normalize_icon
 from app.storage.redis_config import RedisConfig
 
 logger = structlog.get_logger("AssistantStorage")
@@ -126,7 +127,7 @@ class AssistantProfile(BaseModel):
         default_factory=lambda: uuid.uuid4().hex[:8], min_length=1, max_length=32
     )
     name: str = Field(min_length=1, max_length=50)
-    icon: str = Field(default="🤖", max_length=8)
+    icon: str = Field(default=DEFAULT_ICON, max_length=16)
     system_prompt: str = Field(min_length=10)
     text_model: str | None = None
     image_model: str | None = None
@@ -177,7 +178,7 @@ class AssistantProfile(BaseModel):
     @classmethod
     def _normalize_icon(cls, value: str) -> str:
         cleaned = value.strip() if isinstance(value, str) else ""
-        return cleaned or "🤖"
+        return normalize_icon(cleaned or None)
 
     @field_validator("video_aspect_ratio", mode="before")
     @classmethod
@@ -233,7 +234,7 @@ def default_assistant_profile() -> AssistantProfile:
     return AssistantProfile(
         id=DEFAULT_ASSISTANT_ID,
         name=DEFAULT_ASSISTANT_NAME,
-        icon="🤖",
+        icon=DEFAULT_ICON,
         system_prompt=DEFAULT_PERSONA_PROMPT,
     )
 

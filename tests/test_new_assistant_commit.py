@@ -23,7 +23,7 @@ class _State:
         self.data: dict[str, Any] = {
             "flow_name": "Алиса",
             "flow_prompt": "Ты внимательный собеседник.",
-            "flow_icon": "🤖",
+            "flow_icon": "🧓",
         }
 
     async def get_state(self) -> str | None:

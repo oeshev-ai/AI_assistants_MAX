@@ -363,6 +363,24 @@ async def _drop_flow(state: FSMContext) -> None:
     await state.set_data(kept)
 
 
+async def _promote_menu_to_screen(
+    message: Message,
+    state: FSMContext,
+    key: str,
+    data: dict[str, Any],
+    message_id: MessageId,
+) -> None:
+    """Меню стало экраном: якорь снимаем, id идёт в chrome для поздней уборки."""
+    bucket = _CHROME_BUCKET.get()
+    if bucket is not None and message_id not in bucket:
+        bucket.append(message_id)
+    stale = [item for item in _menu_ids_to_delete(data) if item != message_id]
+    leftover = await _delete_menu_messages(message, stale)
+    await state.update_data(
+        {key: message_id, _MENU_ANCHOR: None, _MENU_STALE: leftover}
+    )
+
+
 async def _upsert_screen(
     message: Message,
     state: FSMContext,
@@ -370,28 +388,46 @@ async def _upsert_screen(
     text: str,
     markup: InlineKeyboardMarkup,
 ) -> None:
-    """Повторный вызов экрана правит прежнее сообщение, иначе отправляет новое.
+    """Правит текущий экран или сообщение /menu. Новое — только если править нечего.
 
-    Сообщение /menu снимается, экран уходит отдельно и потом убирается
-    как служебный.
+    Удаление /menu и сразу sendMessage клиент MAX показывает как мигание:
+    пузырь появляется, пропадает и рисуется снова. Вложенные кнопки уже
+    только edit, поэтому не мигают.
     """
-    await _drop_menu_anchor(message, state)
     data = await state.get_data()
-    message_id = data.get(key)
     bot = message.bot
-    if is_message_id(message_id) and bot is not None:
+    screen_id = data.get(key)
+    menu_id = data.get(_MENU_ANCHOR)
+    target: MessageId | None = None
+    reused_menu = False
+    if is_message_id(screen_id):
+        target = screen_id
+    elif is_message_id(menu_id):
+        target = menu_id
+        reused_menu = True
+
+    if target is not None and bot is not None:
         try:
             await bot.edit_message_text(
                 text,
                 chat_id=message.chat.id,
-                message_id=message_id,
+                message_id=target,
                 reply_markup=markup,
             )
-            return
         except MaxBadRequest as exc:
             lowered = str(exc).lower()
             if "message is not modified" in lowered:
+                if reused_menu:
+                    await _promote_menu_to_screen(
+                        message, state, key, data, target
+                    )
                 return
             logger.warning("Не удалось обновить экран: %s", exc)
+        else:
+            if reused_menu:
+                await _promote_menu_to_screen(message, state, key, data, target)
+            return
+
+    await _drop_menu_anchor(message, state)
     sent = await message.answer(text, reply_markup=markup)
     await state.update_data({key: sent.message_id})

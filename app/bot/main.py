@@ -55,6 +55,7 @@ from app.infra.settings import get_settings, load_project_dotenv, require_valid_
 from app.max.client import MaxClient
 from app.max.errors import MaxNetworkError
 from app.max.fsm import RedisStorage
+from app.max.types import _UNSET as _REPLY_MARKUP_UNSET
 from app.storage.pending_media import PendingMediaStorage, create_pending_media_storage
 
 _SENSITIVE_KEYS = frozenset(
@@ -287,6 +288,9 @@ async def _start_background(
 
     image_store = open_image_delivery_store(shared_redis)
     bind_image_delivery(image_store)
+    from app.bot.persona_header import bind_persona_header
+
+    bind_persona_header(assistant_storage)
 
     async def _resume_image(provider: str, job_id: str) -> bytes:
         return await assistant.recover_paid_file(provider, job_id, kind="image")
@@ -449,6 +453,9 @@ async def on_shutdown(dispatcher: Dispatcher) -> None:
     from app.bot.file_retry import bind_file_delivery
 
     bind_file_delivery(None)
+    from app.bot.persona_header import bind_persona_header
+
+    bind_persona_header(None)
     health_runner = dispatcher.workflow_data.get("health_runner")
     if health_runner is not None:
         app = getattr(health_runner, "app", None)
@@ -488,6 +495,7 @@ class _ChromeBot(Bot):
     """Запоминает исходящий текст, чтобы убрать служебные реплики из чата.
 
     Ответ персоны и сообщение с меню уходят с выключенным учётом и остаются.
+    Имя активной персоны — первая строка текста и подписи к медиа.
     """
 
     async def send_message(
@@ -497,14 +505,57 @@ class _ChromeBot(Bot):
         reply_markup: object | None = None,
         **kwargs: object,
     ) -> Message:
+        from app.bot.persona_header import attach_persona_header
+
+        labeled = await attach_persona_header(chat_id, text)
         result = await super().send_message(
-            chat_id, text, reply_markup=reply_markup, **kwargs
+            chat_id, labeled or text, reply_markup=reply_markup, **kwargs
         )
         if not _KEEP_OUTGOING.get() and result.message_id:
             bucket = _CHROME_BUCKET.get()
             if bucket is not None and result.message_id not in bucket:
                 bucket.append(result.message_id)
         return result
+
+    async def edit_message_text(
+        self,
+        text: str,
+        *,
+        chat_id: int,
+        message_id: str | int,
+        reply_markup: object = _REPLY_MARKUP_UNSET,
+    ) -> Message:
+        from app.bot.persona_header import attach_persona_header
+
+        labeled = await attach_persona_header(chat_id, text)
+        return await super().edit_message_text(
+            labeled or text,
+            chat_id=chat_id,
+            message_id=message_id,
+            reply_markup=reply_markup,
+        )
+
+    async def _send_bytes(
+        self,
+        chat_id: int,
+        *,
+        kind: str,
+        payload: object,
+        filename: str,
+        caption: str | None,
+        reply_markup: object | None,
+    ) -> Message:
+        from app.bot.persona_header import attach_persona_header
+
+        labeled = await attach_persona_header(chat_id, caption)
+        return await super()._send_bytes(
+            chat_id,
+            kind=kind,
+            payload=payload,
+            filename=filename,
+            caption=labeled,
+            reply_markup=reply_markup,
+        )
 
 
 async def _poll(bot: Bot, dispatcher: Dispatcher) -> None:

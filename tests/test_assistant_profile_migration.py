@@ -9,6 +9,7 @@ from app.storage.assistant_storage import (
     compose_system_prompt,
     default_assistant_profile,
 )
+from app.storage.persona_icons import DEFAULT_ICON
 
 
 def test_old_profile_gets_voice_defaults() -> None:
@@ -24,7 +25,7 @@ def test_old_profile_gets_voice_defaults() -> None:
     )
 
     assert profile.voice_mode == "auto"
-    assert profile.icon == "🤖"
+    assert profile.icon == DEFAULT_ICON
     assert profile.tts_model is None
     assert profile.tts_voice is None
     assert profile.tts_role is None
