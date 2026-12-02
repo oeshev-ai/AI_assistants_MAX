@@ -31,9 +31,11 @@ class _Message:
         self.text = text
         self.chat = SimpleNamespace(id=chat_id)
         self.answers: list[str] = []
+        self.markups: list[Any] = []
 
-    async def answer(self, text: str, **_kwargs: Any) -> None:
+    async def answer(self, text: str, **kwargs: Any) -> None:
         self.answers.append(text)
+        self.markups.append(kwargs.get("reply_markup"))
 
 
 @pytest.mark.asyncio
@@ -94,4 +96,8 @@ async def test_edit_prompt_strips_and_rejects_over_limit(
         item for item in await storage.list_assistants(chat_id) if item.id == profile.id
     )
     assert still.system_prompt == "Ты отвечаешь коротко и по делу."
-    assert blank.answers == ["Промпт минимум 10 символов. /cancel — отмена."]
+    assert blank.answers == ["Промпт минимум 10 символов."]
+    assert "/cancel" not in blank.answers[0]
+    button = blank.markups[0].inline_keyboard[0][0]
+    assert button.text == "Отмена"
+    assert button.callback_data == "asst:edit_back"

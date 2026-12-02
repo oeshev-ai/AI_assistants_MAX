@@ -20,6 +20,7 @@ from app.storage.assistant_storage import (
     default_assistant_profile,
 )
 from app.storage.persona_icons import DEFAULT_ICON, persona_label
+from app.storage.topic_history import InMemoryTopicStorage
 
 
 def test_with_persona_header_prefixes_once() -> None:
@@ -60,6 +61,27 @@ async def test_header_for_chat_uses_active_persona() -> None:
 
 
 @pytest.mark.asyncio
+async def test_header_appends_active_topic_in_brackets() -> None:
+    storage = InMemoryAssistantStorage()
+    topics = InMemoryTopicStorage()
+    custom = default_assistant_profile().model_copy(
+        update={"id": "coder", "name": "Сеньор", "icon": "🧑‍💻"}
+    )
+    await storage.save_assistant(3, custom)
+    await storage.set_active_assistant(3, "coder")
+    topic_id = await topics.create_topic(3, "coder", "General")
+    await topics.set_active_topic(3, "coder", topic_id)
+    bind_persona_header(storage, topics)
+    try:
+        assert await header_for_chat(3) == "🧑‍💻 Сеньор [Общая]"
+        text = await attach_persona_header(3, "Готово")
+        assert text == "🧑‍💻 Сеньор [Общая]\nГотово"
+        assert await attach_persona_header(3, text) == text
+    finally:
+        bind_persona_header(None)
+
+
+@pytest.mark.asyncio
 async def test_attach_skips_when_unbound() -> None:
     bind_persona_header(None)
     assert await attach_persona_header(1, "как есть") == "как есть"
@@ -69,7 +91,13 @@ async def test_attach_skips_when_unbound() -> None:
 async def test_chrome_bot_prefixes_send_edit_and_caption(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from app.bot.main import _ChromeBot
+    from app.bot.main import _REPLY_MARKUP_UNSET, _ChromeBot
+
+    def _bucket(reply_markup: object, with_buttons: str, plain: str) -> str:
+        has_buttons = (
+            reply_markup is not None and reply_markup is not _REPLY_MARKUP_UNSET
+        )
+        return with_buttons if has_buttons else plain
 
     captured: dict[str, Any] = {}
 
@@ -80,7 +108,8 @@ async def test_chrome_bot_prefixes_send_edit_and_caption(
         reply_markup: object | None = None,
         **_kwargs: object,
     ) -> Message:
-        captured["send"] = text
+        key = _bucket(reply_markup, "send", "plain_send")
+        captured[key] = text
         return Message(message_id="m1", chat=Chat(id=chat_id), text=text, bot=self)
 
     async def fake_edit(
@@ -91,7 +120,8 @@ async def test_chrome_bot_prefixes_send_edit_and_caption(
         message_id: str | int,
         reply_markup: object = None,
     ) -> Message:
-        captured["edit"] = text
+        key = _bucket(reply_markup, "edit", "plain_edit")
+        captured[key] = text
         return Message(
             message_id=str(message_id), chat=Chat(id=chat_id), text=text, bot=self
         )
@@ -106,7 +136,8 @@ async def test_chrome_bot_prefixes_send_edit_and_caption(
         caption: str | None,
         reply_markup: object | None,
     ) -> Message:
-        captured["caption"] = caption
+        key = _bucket(reply_markup, "caption", "plain_caption")
+        captured[key] = caption
         return Message(message_id="m2", chat=Chat(id=chat_id), bot=self)
 
     monkeypatch.setattr(Bot, "send_message", fake_send)
@@ -127,10 +158,26 @@ async def test_chrome_bot_prefixes_send_edit_and_caption(
             caption=None,
             reply_markup=None,
         )
+        menu = object()
+        await bot.send_message(9, "Главное меню", reply_markup=menu)
+        await bot.edit_message_text(
+            "Настройки", chat_id=9, message_id="m1", reply_markup=menu
+        )
+        await bot._send_bytes(
+            9,
+            kind="image",
+            payload=b"x",
+            filename="a.jpg",
+            caption="Картинка",
+            reply_markup=menu,
+        )
     finally:
         bind_persona_header(None)
 
     header = f"{DEFAULT_ICON} Стандартный"
-    assert captured["send"] == f"{header}\nОтвет"
-    assert captured["edit"] == f"{header}\nСтатус"
-    assert captured["caption"] == header
+    assert captured["send"] == "Главное меню"
+    assert captured["edit"] == "Настройки"
+    assert captured["caption"] == "Картинка"
+    assert captured["plain_send"] == f"{header}\nОтвет"
+    assert captured["plain_edit"] == f"{header}\nСтатус"
+    assert captured["plain_caption"] == header

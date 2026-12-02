@@ -83,6 +83,41 @@ def test_keyboard_attachment_uses_callback_payload() -> None:
     ]
 
 
+def test_keyboard_attachment_maps_style_to_intent() -> None:
+    markup = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="Готово", callback_data="ok", style="success"
+                ),
+                InlineKeyboardButton(
+                    text="Удалить", callback_data="del", style="danger"
+                ),
+                InlineKeyboardButton(text="Ок", callback_data="plain"),
+            ]
+        ]
+    )
+    attachment = keyboard_attachment(markup)
+    assert attachment is not None
+    assert attachment["payload"]["buttons"] == [
+        [
+            {
+                "type": "callback",
+                "text": "Готово",
+                "payload": "ok",
+                "intent": "positive",
+            },
+            {
+                "type": "callback",
+                "text": "Удалить",
+                "payload": "del",
+                "intent": "negative",
+            },
+            {"type": "callback", "text": "Ок", "payload": "plain"},
+        ]
+    ]
+
+
 def test_message_and_callback_parse_attachments() -> None:
     raw = {
         "sender": {"user_id": 7, "first_name": "Оля", "is_bot": False},

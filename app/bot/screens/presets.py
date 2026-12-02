@@ -103,12 +103,6 @@ def _preset_preview_parts(
             ],
             [
                 InlineKeyboardButton(
-                    text="✏️ Создать и настроить",
-                    callback_data=f"preset:edit:{preset.id}",
-                )
-            ],
-            [
-                InlineKeyboardButton(
                     text="← К каталогу",
                     callback_data="preset:list",
                 )

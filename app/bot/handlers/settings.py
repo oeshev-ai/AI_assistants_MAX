@@ -8,7 +8,6 @@ import app.bot.screens as screens
 from app.bot import models as M
 from app.bot import runtime as R
 from app.bot.constants import (
-    _SCREEN_PICKER,
     _SCREEN_PRESETS,
     _SCREEN_SETTINGS,
     _VOICE_MODE_LABELS,
@@ -96,7 +95,7 @@ async def on_set_text_menu(
     assistant_storage: AssistantStorage,
     state: FSMContext,
 ) -> None:
-    """Открывает выбор текстовой модели отдельным сообщением."""
+    """Открывает выбор текстовой модели в сообщении настроек."""
     await R._open_model_menu(query, assistant, assistant_storage, state, kind="text")
 
 
@@ -106,7 +105,7 @@ async def on_video_menu(
     assistant_storage: AssistantStorage,
     state: FSMContext,
 ) -> None:
-    """Открывает настройки ролика активной персоны отдельным сообщением."""
+    """Открывает настройки ролика в сообщении настроек персоны."""
     await R._open_model_menu(query, assistant, assistant_storage, state, kind="video")
 
 
@@ -149,7 +148,7 @@ async def on_set_image_menu(
     assistant_storage: AssistantStorage,
     state: FSMContext,
 ) -> None:
-    """Открывает выбор модели картинок отдельным сообщением."""
+    """Открывает выбор модели картинок в сообщении настроек."""
     await R._open_model_menu(query, assistant, assistant_storage, state, kind="image")
 
 
@@ -283,11 +282,10 @@ async def on_history_menu(
     profile = await R._profile_for_ui(query, message, assistant_storage, assistant_id)
     if profile is None:
         return
-    await state.update_data({_SCREEN_SETTINGS: message.message_id})
     text, markup = screens._model_picker_parts(profile, assistant, "chat")
     await query.answer()
-    sent = await message.answer(text, reply_markup=markup)
-    await state.update_data({_SCREEN_PICKER: sent.message_id})
+    await R._edit_inline(message, text, markup)
+    await state.update_data({_SCREEN_SETTINGS: message.message_id})
 
 
 async def on_set_history(
@@ -431,7 +429,7 @@ async def on_voice_menu(
     assistant_storage: AssistantStorage,
     state: FSMContext,
 ) -> None:
-    """Открывает выбор TTS-модели и голоса отдельным сообщением."""
+    """Открывает выбор TTS-модели и голоса в сообщении настроек."""
     await R._open_model_menu(query, assistant, assistant_storage, state, kind="tts")
 
 

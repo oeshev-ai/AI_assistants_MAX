@@ -212,7 +212,7 @@ async def _open_shared_redis(redis_url: str) -> Redis | None:
 
 
 async def on_startup(dispatcher: Dispatcher, bot: Bot) -> None:
-    """Создаёт клиент LLM, темы и профили ассистентов. Все живут в workflow_data."""
+    """Создаёт клиент LLM, темы и профили персон. Все живут в workflow_data."""
     topic_storage: TopicHistoryStorage | None = None
     assistant_storage: AssistantStorage | None = None
     pending_media: PendingMediaStorage | None = None
@@ -290,7 +290,7 @@ async def _start_background(
     bind_image_delivery(image_store)
     from app.bot.persona_header import bind_persona_header
 
-    bind_persona_header(assistant_storage)
+    bind_persona_header(assistant_storage, topic_storage)
 
     async def _resume_image(provider: str, job_id: str) -> bytes:
         return await assistant.recover_paid_file(provider, job_id, kind="image")
@@ -491,11 +491,17 @@ async def on_shutdown(dispatcher: Dispatcher) -> None:
             await result
 
 
+def _message_has_buttons(reply_markup: object) -> bool:
+    """Клавиатура у сообщения. ``None`` и «не менять кнопки» — это не экран с кнопками."""
+    return reply_markup is not None and reply_markup is not _REPLY_MARKUP_UNSET
+
+
 class _ChromeBot(Bot):
     """Запоминает исходящий текст, чтобы убрать служебные реплики из чата.
 
     Ответ персоны и сообщение с меню уходят с выключенным учётом и остаются.
-    Имя активной персоны — первая строка текста и подписи к медиа.
+    Имя активной персоны и темы — первая строка текста и подписи к медиа.
+    Сообщение с кнопками (меню, персоны, темы, настройки) остаётся без этой строки.
     """
 
     async def send_message(
@@ -505,11 +511,13 @@ class _ChromeBot(Bot):
         reply_markup: object | None = None,
         **kwargs: object,
     ) -> Message:
-        from app.bot.persona_header import attach_persona_header
+        labeled = text
+        if not _message_has_buttons(reply_markup):
+            from app.bot.persona_header import attach_persona_header
 
-        labeled = await attach_persona_header(chat_id, text)
+            labeled = await attach_persona_header(chat_id, text) or text
         result = await super().send_message(
-            chat_id, labeled or text, reply_markup=reply_markup, **kwargs
+            chat_id, labeled, reply_markup=reply_markup, **kwargs
         )
         if not _KEEP_OUTGOING.get() and result.message_id:
             bucket = _CHROME_BUCKET.get()
@@ -525,11 +533,13 @@ class _ChromeBot(Bot):
         message_id: str | int,
         reply_markup: object = _REPLY_MARKUP_UNSET,
     ) -> Message:
-        from app.bot.persona_header import attach_persona_header
+        labeled = text
+        if not _message_has_buttons(reply_markup):
+            from app.bot.persona_header import attach_persona_header
 
-        labeled = await attach_persona_header(chat_id, text)
+            labeled = await attach_persona_header(chat_id, text) or text
         return await super().edit_message_text(
-            labeled or text,
+            labeled,
             chat_id=chat_id,
             message_id=message_id,
             reply_markup=reply_markup,
@@ -545,9 +555,11 @@ class _ChromeBot(Bot):
         caption: str | None,
         reply_markup: object | None,
     ) -> Message:
-        from app.bot.persona_header import attach_persona_header
+        labeled = caption
+        if not _message_has_buttons(reply_markup):
+            from app.bot.persona_header import attach_persona_header
 
-        labeled = await attach_persona_header(chat_id, caption)
+            labeled = await attach_persona_header(chat_id, caption)
         return await super()._send_bytes(
             chat_id,
             kind=kind,

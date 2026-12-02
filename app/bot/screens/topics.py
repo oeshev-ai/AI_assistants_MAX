@@ -78,7 +78,7 @@ def _topics_keyboard(
     rows.append(
         [
             InlineKeyboardButton(
-                text="Готово", callback_data="topic:done", style="success"
+                text="🟢Готово", callback_data="topic:done", style="success"
             )
         ]
     )

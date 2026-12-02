@@ -56,7 +56,7 @@ async def _active_profile(chat_id: int, storage: AssistantStorage) -> AssistantP
     """Возвращает активную персону. Пустой чат получает «Стандартный»."""
     profile = await storage.get_active_assistant(chat_id)
     if profile is None:
-        raise AssistantStorageError("Активный ассистент не найден.")
+        raise AssistantStorageError("Активная персона не найдена.")
     return profile
 
 
@@ -86,7 +86,7 @@ async def _prepare_messages(
     dialog = _dialog_for_model(stored)
     if len(dialog) != len(stored):
         # Промпт персоны подставляется только в запрос. Старый system в теме
-        # занимает слот trim и расходится с активным ассистентом — убираем.
+        # занимает слот trim и расходится с активной персоной — убираем.
         await storage.clear_topic(chat_id, assistant_id, topic_id)
         for item in dialog:
             await storage.append_message(

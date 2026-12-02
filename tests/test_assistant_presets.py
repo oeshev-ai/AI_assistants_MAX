@@ -66,10 +66,12 @@ def test_preset_card_marks_vision_on_the_text_model() -> None:
     helper = get_preset("helper")
     eco = get_preset("eco")
     assert helper is not None and eco is not None
-    helper_text, _markup = _preset_preview_parts(helper, assistant)  # type: ignore[arg-type]
+    helper_text, markup = _preset_preview_parts(helper, assistant)  # type: ignore[arg-type]
     eco_text, _markup = _preset_preview_parts(eco, assistant)  # type: ignore[arg-type]
     assert "Vision: +" in helper_text
     assert "Vision: +" in eco_text
+    buttons = [button.text for row in markup.inline_keyboard for button in row]
+    assert buttons == ["✅ Создать", "← К каталогу"]
 
 
 def test_helper_generates_on_flux_klein() -> None:

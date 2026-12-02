@@ -249,7 +249,7 @@ class AudioApiMixin(MediaCallMixin):
         """Синтезирует речь: SpeechKit или ``/audio/speech`` у ``TTS_PROVIDER``.
 
         Args:
-            text: текст ответа ассистента.
+            text: текст ответа персоны.
             model: TTS-модель (Polza/ProxyAPI).
             voice: голос.
             response_format: формат аудио. По умолчанию opus.

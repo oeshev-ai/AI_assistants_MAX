@@ -178,23 +178,27 @@ async def _return_to_settings(
     profile: AssistantProfile,
     assistant: AssistAIClient,
 ) -> None:
-    """Убирает выбор модели и обновляет экран настройки персоны."""
+    """Возвращает экран настройки персоны в том же сообщении."""
     text, markup = screens._settings_persona_view(profile, assistant)
-    try:
-        await message.delete()
-    except MaxBadRequest as exc:
-        logger.warning("Не удалось удалить выбор модели: %s", exc)
     data = await state.get_data()
+    picker_id = data.get(_SCREEN_PICKER)
+    settings_id = data.get(_SCREEN_SETTINGS)
     if _SCREEN_PICKER in data:
         data.pop(_SCREEN_PICKER, None)
         await state.set_data(data)
-    settings_id = data.get(_SCREEN_SETTINGS)
-    bot = message.bot
+    # Старый отдельный пикер: убрать его и поправить сохранённый экран настроек.
+    bot = getattr(message, "bot", None)
     if (
-        is_message_id(settings_id)
-        and bot is not None
+        is_message_id(picker_id)
+        and picker_id == message.message_id
+        and is_message_id(settings_id)
         and settings_id != message.message_id
+        and bot is not None
     ):
+        try:
+            await message.delete()
+        except MaxBadRequest as exc:
+            logger.warning("Не удалось удалить выбор модели: %s", exc)
         try:
             await bot.edit_message_text(
                 text,
@@ -208,8 +212,37 @@ async def _return_to_settings(
             if "message is not modified" in lowered:
                 return
             logger.warning("Не удалось вернуть настройки: %s", exc)
+    await _edit_inline(message, text, markup)
+    await state.update_data({_SCREEN_SETTINGS: message.message_id})
+
+
+async def _edit_settings_message(
+    message: Message,
+    state: FSMContext,
+    text: str,
+    markup: InlineKeyboardMarkup | None = None,
+) -> None:
+    """Правит сохранённый экран настроек. Без id или бота — новое сообщение."""
+    data = await state.get_data()
+    screen_id = data.get(_SCREEN_SETTINGS)
+    bot = getattr(message, "bot", None)
+    if is_message_id(screen_id) and bot is not None:
+        try:
+            await bot.edit_message_text(
+                text,
+                chat_id=message.chat.id,
+                message_id=screen_id,
+                reply_markup=markup,
+            )
+            return
+        except MaxBadRequest as exc:
+            lowered = str(exc).lower()
+            if "message is not modified" in lowered:
+                return
+            logger.warning("Не удалось обновить экран настроек: %s", exc)
     sent = await message.answer(text, reply_markup=markup)
-    await state.update_data({_SCREEN_SETTINGS: sent.message_id})
+    if is_message_id(getattr(sent, "message_id", None)):
+        await state.update_data({_SCREEN_SETTINGS: sent.message_id})
 
 
 async def _assistant_screen(
@@ -344,7 +377,7 @@ async def _profile_for_ui(
         return None
     profile = next((item for item in profiles if item.id == assistant_id), None)
     if profile is None:
-        await query.answer("Ассистент не найден", show_alert=True)
+        await query.answer("Персона не найдена", show_alert=True)
         return None
     return profile
 
@@ -370,7 +403,7 @@ async def _open_model_menu(
     *,
     kind: str,
 ) -> None:
-    """Открывает выбор модели отдельным сообщением. Настройки остаются выше."""
+    """Открывает выбор модели в том же сообщении настроек."""
     message = _query_message(query)
     if message is None:
         await query.answer()
@@ -380,8 +413,7 @@ async def _open_model_menu(
     except AssistantStorageError as exc:
         await query.answer(exc.message, show_alert=True)
         return
-    await state.update_data({_SCREEN_SETTINGS: message.message_id})
     text, markup = screens._model_picker_parts(profile, assistant, kind)
     await query.answer()
-    sent = await message.answer(text, reply_markup=markup)
-    await state.update_data({_SCREEN_PICKER: sent.message_id})
+    await _edit_inline(message, text, markup)
+    await state.update_data({_SCREEN_SETTINGS: message.message_id})

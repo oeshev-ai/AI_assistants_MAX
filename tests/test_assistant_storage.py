@@ -1,4 +1,4 @@
-"""Профили ассистентов: память процесса и Redis через fakeredis."""
+"""Профили персон: память процесса и Redis через fakeredis."""
 
 from __future__ import annotations
 

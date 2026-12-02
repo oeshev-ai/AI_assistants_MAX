@@ -351,7 +351,7 @@ def _model_keyboard(
     ]
     if done:
         rows.append(
-            [InlineKeyboardButton(text="Готово", callback_data=done, style="success")]
+            [InlineKeyboardButton(text="🟢Готово", callback_data=done, style="success")]
         )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -435,6 +435,15 @@ def _pager_row(page: int, total: int, prefix: str) -> list[InlineKeyboardButton]
     if page < total - 1:
         row.append(InlineKeyboardButton(text="▶", callback_data=f"{prefix}:{page + 1}"))
     return row or None
+
+
+def _cancel_keyboard(callback_data: str) -> InlineKeyboardMarkup:
+    """Одна кнопка «Отмена» под шагом ввода."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="Отмена", callback_data=callback_data)]
+        ]
+    )
 
 
 def _confirm_row(

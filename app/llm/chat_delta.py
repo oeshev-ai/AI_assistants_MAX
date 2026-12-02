@@ -19,7 +19,7 @@ def _assistant_stream_tool_message(
     content: str,
     tool_calls: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """Сообщение ассистента с tool_calls для следующего круга потока.
+    """Сообщение персоны с tool_calls для следующего круга потока.
 
     ``reasoning_content`` нужен DeepSeek: без него следующий запрос с tools
     отвечает 400. В чат и в финальный ответ рассуждение не попадает.

@@ -104,7 +104,7 @@ def _video_picker_parts(
     rows.append(
         [
             InlineKeyboardButton(
-                text="Готово",
+                text="🟢Готово",
                 callback_data=f"picker:done:{bound}",
                 style="success",
             )
@@ -162,7 +162,7 @@ def _history_picker_parts(
     rows.append(
         [
             InlineKeyboardButton(
-                text="Готово",
+                text="🟢Готово",
                 callback_data=f"picker:done:{profile.id}",
                 style="success",
             )
@@ -250,14 +250,14 @@ def _model_picker_parts(
         rows.append(
             [
                 InlineKeyboardButton(
-                    text="Готово",
+                    text="🟢Готово",
                     callback_data=f"picker:done:{profile.id}",
                     style="success",
                 )
             ]
         )
         text = (
-            f"Модель картинок ассистента «{profile.name}»:\n"
+            f"Модель картинок персоны «{profile.name}»:\n"
             f"{current}\n"
             f"Размер: {shown_size}\n"
             f"{background_line}"
@@ -338,7 +338,7 @@ def _model_picker_parts(
         rows.append(
             [
                 InlineKeyboardButton(
-                    text="Готово",
+                    text="🟢Готово",
                     callback_data=f"picker:done:{profile.id}",
                     style="success",
                 )
@@ -363,7 +363,7 @@ def _model_picker_parts(
         done=f"picker:done:{profile.id}",
     )
     text = (
-        f"Текстовая модель ассистента «{profile.name}»:\n{current}\n\n"
+        f"Текстовая модель персоны «{profile.name}»:\n{current}\n\n"
         f"Выберите модель:\n\n{M._hints_block(AVAILABLE_TEXT_MODELS, text_model)}"
     )
     return M._fit_screen(text), keyboard
@@ -394,7 +394,7 @@ def _settings_hub_view(profile: AssistantProfile) -> tuple[str, InlineKeyboardMa
         ],
         [
             InlineKeyboardButton(
-                text="Готово", callback_data="settings:close", style="success"
+                text="🟢Готово", callback_data="settings:close", style="success"
             )
         ],
     ]
@@ -504,7 +504,7 @@ def _settings_persona_view(
         rows.append(
             [
                 InlineKeyboardButton(
-                    text="Удалить персону",
+                    text="🔴Удалить персону",
                     callback_data=f"asst:del_ask:{profile.id}",
                     style="danger",
                 )
@@ -513,7 +513,7 @@ def _settings_persona_view(
     rows.append(
         [
             InlineKeyboardButton(
-                text="Готово", callback_data="settings:open", style="success"
+                text="🟢Готово", callback_data="settings:open", style="success"
             )
         ]
     )

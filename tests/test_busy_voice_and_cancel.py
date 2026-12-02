@@ -53,8 +53,13 @@ class _State:
     async def set_data(self, data: dict[str, Any]) -> None:
         self.data = dict(data)
 
-    async def update_data(self, **kwargs: Any) -> None:
-        self.data.update(kwargs)
+    async def update_data(
+        self, data: dict[str, Any] | None = None, **kwargs: Any
+    ) -> None:
+        if isinstance(data, dict):
+            self.data.update(data)
+        if kwargs:
+            self.data.update(kwargs)
 
 
 @pytest.mark.asyncio

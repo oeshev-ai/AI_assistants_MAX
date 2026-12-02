@@ -5,9 +5,6 @@ from __future__ import annotations
 import math
 from typing import Any
 
-CONTEXT_SAFETY_MARGIN_PCT = 15
-RESPONSE_RESERVE_TOKENS = 4096
-
 _IMAGE_TYPES = frozenset({"image_url", "input_image", "image"})
 
 

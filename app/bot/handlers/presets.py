@@ -20,12 +20,8 @@ from app.bot.constants import (
     TopicStorageError,
     get_preset,
     logger,
-    normalize_icon,
     persona_label,
     preset_profile,
-)
-from app.bot.states import (
-    NewAssistantSG,
 )
 from app.storage.assistant_presets import AssistantPreset
 from app.storage.assistant_storage import AssistantProfile
@@ -61,16 +57,10 @@ def _pinned_profile(
     )
 
 
-def _preset_pending_markup(preset_id: str) -> InlineKeyboardMarkup:
+def _preset_pending_markup() -> InlineKeyboardMarkup:
     """Превью без «Создать»: повторный тап не шлёт второй callback."""
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="✏️ Создать и настроить",
-                    callback_data=f"preset:edit:{preset_id}",
-                )
-            ],
             [
                 InlineKeyboardButton(
                     text="← К каталогу",
@@ -223,7 +213,7 @@ async def on_preset_apply(
         )
         return
     text, _markup = screens._preset_preview_parts(preset, assistant)
-    await R._edit_inline(message, text, _preset_pending_markup(preset.id))
+    await R._edit_inline(message, text, _preset_pending_markup())
     # update_data читает и пишет state отдельно. Лок чата не пускает второй
     # callback в claim, пока первый не сохранил персону и метку preset_apply:
     # _reset_flow стирает flow_id, и без метки ожидание снова создало бы персону.
@@ -262,52 +252,4 @@ async def on_preset_apply(
         chat_id=chat_id,
         preset=preset.id,
         assistant_id=profile.id,
-    )
-
-
-async def on_preset_edit(query: CallbackQuery, state: FSMContext) -> None:
-    """Создание из пресета с правкой промпта: правит то же сообщение каталога."""
-    message = R._query_message(query)
-    if message is None:
-        await query.answer()
-        return
-    preset_id = (query.data or "").removeprefix("preset:edit:")
-    preset = get_preset(preset_id)
-    if preset is None:
-        await query.answer("Пресет не найден", show_alert=True)
-        return
-    await R._drop_flow(state)
-    await state.set_state(NewAssistantSG.prompt)
-    data = await state.get_data()
-    data.pop(_SCREEN_PRESETS, None)
-    data[_SCREEN_SETTINGS] = message.message_id
-    data.update(
-        {
-            "flow_name": preset.name,
-            "flow_prompt": preset.system_prompt,
-            "flow_icon": normalize_icon(preset.icon),
-            "flow_text_model": preset.text_model,
-            "flow_image_model": preset.image_model,
-            "flow_preset_id": preset.id,
-        }
-    )
-    await state.set_data(data)
-    await query.answer()
-    keep = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="Оставить как есть",
-                    callback_data="asst:keep_prompt",
-                )
-            ]
-        ]
-    )
-    await R._edit_inline(
-        message,
-        f"Промпт пресета «{persona_label(preset.name, preset.icon)}»:\n\n"
-        f"{preset.system_prompt}\n\n"
-        "Пришлите свой промпт (≥10 символов) или оставьте пресетный.\n"
-        "/cancel — отмена",
-        keep,
     )

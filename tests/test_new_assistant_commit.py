@@ -35,8 +35,13 @@ class _State:
     async def get_data(self) -> dict[str, Any]:
         return dict(self.data)
 
-    async def update_data(self, **kwargs: Any) -> dict[str, Any]:
-        self.data.update(kwargs)
+    async def update_data(
+        self, data: dict[str, Any] | None = None, **kwargs: Any
+    ) -> dict[str, Any]:
+        if isinstance(data, dict):
+            self.data.update(data)
+        if kwargs:
+            self.data.update(kwargs)
         return dict(self.data)
 
 
@@ -59,7 +64,7 @@ async def test_commit_retries_same_id_when_activation_fails(
     async def flaky_set(saved_chat: int, profile_id: str) -> None:
         attempts["n"] += 1
         if attempts["n"] == 1:
-            raise AssistantStorageError("Профили ассистентов временно недоступны.")
+            raise AssistantStorageError("Профили персон временно недоступны.")
         await real_set(saved_chat, profile_id)
 
     monkeypatch.setattr(storage, "set_active_assistant", flaky_set)
@@ -73,6 +78,7 @@ async def test_commit_retries_same_id_when_activation_fails(
         chat=SimpleNamespace(id=chat_id),
         message_id=10,
         answer=AsyncMock(),
+        edit_text=AsyncMock(),
     )
     query = SimpleNamespace(message=message, answer=AsyncMock())
 
@@ -88,7 +94,7 @@ async def test_commit_retries_same_id_when_activation_fails(
     assert active is not None
     assert active.id == DEFAULT_ASSISTANT_ID
     query.answer.assert_awaited_with(
-        "Профили ассистентов временно недоступны.", show_alert=True
+        "Профили персон временно недоступны.", show_alert=True
     )
     reset_flow.assert_not_awaited()
 

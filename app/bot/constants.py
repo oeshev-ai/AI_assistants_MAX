@@ -136,7 +136,7 @@ STREAM_EDIT_INTERVAL = 1.2
 STREAM_TYPING_INTERVAL = 4.0
 PAGE_SIZE = 10
 WELCOME = (
-    "Привет! Я AI-ассистент: отвечаю на вопросы, рисую, расшифровываю аудио, "
+    "Привет! Я AI-персона: отвечаю на вопросы, рисую, расшифровываю аудио, "
     "озвучиваю, показываю погоду и курсы.\n\n"
     "Просто напишите или пришлите файл — я сам пойму, что нужно.\n"
     "Главное меню — /menu: персоны, темы и настройки.\n\n"
@@ -174,11 +174,9 @@ HELP_TEXT = (
 InputKind = Literal["text", "voice"]
 MAX_VOICE_DURATION_SECONDS = 600
 MAX_VOICE_SIZE_MB = 20
-MAX_MEDIA_SIZE_MB = 20  # голосовые и запасной порог, если облачный лимит не задан
 SHOW_RECOGNIZED_TEXT = True
 VOICE_RECOGNIZED_PREVIEW_LIMIT = 500
 TTS_MAX_CHARS = 3500
-TTS_VOICES: tuple[str, ...] = OPENAI_TTS_VOICES
 _MENU_ASSISTANTS = "Персоны"
 _MENU_TOPICS = "Темы"
 _MENU_SETTINGS = "Настройки"
@@ -238,7 +236,7 @@ MSG_TIMEOUT = "⚠️ Превышено время ожидания."
 MSG_INTERNAL = "❌ Произошла внутренняя ошибка."
 MSG_UPLOAD_PROCESS_FAILED = "Не удалось обработать загруженный файл."
 MSG_HISTORY = "⚠️ Временные проблемы с историей диалога. Попробуйте позже."
-MSG_PROFILE = "⚠️ Не удалось прочитать профиль ассистента. Попробуйте позже."
+MSG_PROFILE = "⚠️ Не удалось прочитать профиль персоны. Попробуйте позже."
 
 
 from app.bot.states import (

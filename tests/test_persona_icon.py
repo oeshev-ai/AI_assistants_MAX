@@ -56,6 +56,7 @@ async def test_icon_click_uses_persona_from_picker_open(
         chat=SimpleNamespace(id=chat_id),
         message_id=10,
         answer=AsyncMock(return_value=SimpleNamespace(message_id=11)),
+        edit_text=AsyncMock(),
     )
     query = SimpleNamespace(data="asst_icon_menu", message=message, answer=AsyncMock())
     monkeypatch.setattr(runtime, "_query_message", lambda item: item.message)
@@ -122,5 +123,5 @@ async def test_icon_click_without_stored_id_does_not_touch_active(
         item for item in await storage.list_assistants(chat_id) if item.id == alpha.id
     )
     assert saved.icon == DEFAULT_ICON
-    query.answer.assert_awaited_with("Ассистент не найден", show_alert=True)
+    query.answer.assert_awaited_with("Персона не найдена", show_alert=True)
     return_to_settings.assert_not_awaited()

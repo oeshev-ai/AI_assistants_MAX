@@ -15,8 +15,9 @@ from app.bot.handlers.assistants import (
     on_asst_del_ask,
     on_asst_del_yes,
     on_asst_edit_ask,
+    on_asst_edit_back,
     on_asst_icon_menu,
-    on_asst_keep_prompt,
+    on_asst_new_back,
     on_asst_new_commit,
     on_asst_new_icon,
     on_asst_new_icon_back,
@@ -24,6 +25,7 @@ from app.bot.handlers.assistants import (
     on_asst_new_image,
     on_asst_new_start,
     on_asst_new_text,
+    on_asst_new_to_name,
     on_asst_rename_ask,
     on_asst_use,
     on_menu_assistants_button,
@@ -52,7 +54,6 @@ from app.bot.handlers.media import (
 )
 from app.bot.handlers.presets import (
     on_preset_apply,
-    on_preset_edit,
     on_preset_view,
     on_presets_open,
     on_presets_page,
@@ -156,6 +157,11 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
         on_asst_del_yes, F.data.startswith("asst:del_yes:")
     )
     dispatcher.callback_query.register(on_asst_new_start, F.data == "asst:new")
+    dispatcher.callback_query.register(on_asst_new_back, F.data == "asst:new_back")
+    dispatcher.callback_query.register(
+        on_asst_new_to_name, F.data == "asst:new_to_name"
+    )
+    dispatcher.callback_query.register(on_asst_edit_back, F.data == "asst:edit_back")
     dispatcher.callback_query.register(
         on_asst_new_text, F.data.startswith("asst:new_text:")
     )
@@ -172,9 +178,6 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
     dispatcher.callback_query.register(
         on_asst_new_icon, F.data.startswith("asst:new_icon:")
     )
-    dispatcher.callback_query.register(
-        on_asst_keep_prompt, F.data == "asst:keep_prompt"
-    )
     dispatcher.callback_query.register(on_asst_icon_menu, F.data == "asst_icon_menu")
     dispatcher.callback_query.register(
         on_set_persona_icon, F.data.startswith("set_icon:")
@@ -188,9 +191,6 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
     )
     dispatcher.callback_query.register(
         on_preset_apply, F.data.startswith("preset:apply:")
-    )
-    dispatcher.callback_query.register(
-        on_preset_edit, F.data.startswith("preset:edit:")
     )
     dispatcher.callback_query.register(on_topic_list, F.data.startswith("topic:list"))
     dispatcher.callback_query.register(on_topic_use, F.data.startswith("topic:use:"))

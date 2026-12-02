@@ -79,6 +79,7 @@ from app.bot.models import (  # noqa: F401
 from app.bot.nav_screens import (  # noqa: F401
     _apply_model_choice,
     _assistant_screen,
+    _edit_settings_message,
     _finish_topic_delete,
     _menu_for,
     _open_assistants,

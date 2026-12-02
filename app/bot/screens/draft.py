@@ -35,7 +35,7 @@ def _draft_models_text(data: dict[str, Any], assistant: AssistAIClient) -> str:
         else image_model
     )
     return M._fit_screen(
-        "Выберите модели (необязательно) или нажмите «Готово».\n"
+        "Выберите модели (необязательно) или нажмите «🟢Готово».\n"
         f"Иконка: {icon}\n"
         f"Текст: {text_line}\n"
         f"{M._hints_block(AVAILABLE_TEXT_MODELS, text_current)}\n"
@@ -82,7 +82,7 @@ def _draft_models_keyboard(data: dict[str, Any]) -> InlineKeyboardMarkup:
     rows.append(
         [
             InlineKeyboardButton(
-                text="Готово",
+                text="🟢Готово",
                 callback_data="asst:new_commit",
                 style="success",
             )
@@ -112,6 +112,6 @@ def _icons_keyboard(
     if row:
         rows.append(row)
     rows.append(
-        [InlineKeyboardButton(text="Готово", callback_data=done, style="success")]
+        [InlineKeyboardButton(text="🟢Готово", callback_data=done, style="success")]
     )
     return InlineKeyboardMarkup(inline_keyboard=rows)

@@ -51,7 +51,7 @@ def _assistants_keyboard(
     rows.append(
         [
             InlineKeyboardButton(
-                text="Готово", callback_data="asst:done", style="success"
+                text="🟢Готово", callback_data="asst:done", style="success"
             )
         ]
     )

@@ -132,6 +132,23 @@ class BotCommand:
         self.description = description
 
 
+# Bot API MAX: intent = default | positive | negative. style у нас — success/danger.
+_STYLE_TO_INTENT: dict[str, str] = {
+    "success": "positive",
+    "danger": "negative",
+    "positive": "positive",
+    "negative": "negative",
+    "default": "default",
+}
+
+
+def _callback_intent(style: str | None) -> str | None:
+    """MAX ``intent`` из локального ``style``. Неизвестный стиль не шлём."""
+    if not style:
+        return None
+    return _STYLE_TO_INTENT.get(style.strip().lower())
+
+
 def keyboard_attachment(markup: object | None) -> dict[str, Any] | None:
     """Вложение ``inline_keyboard``. Пустая клавиатура — ``None``."""
     rows: list[list[dict[str, str]]] = []
@@ -144,7 +161,15 @@ def keyboard_attachment(markup: object | None) -> dict[str, Any] | None:
                 payload = (button.callback_data or "")[:1024]
                 if not text or not payload:
                     continue
-                buttons.append({"type": "callback", "text": text, "payload": payload})
+                entry: dict[str, str] = {
+                    "type": "callback",
+                    "text": text,
+                    "payload": payload,
+                }
+                intent = _callback_intent(getattr(button, "style", None))
+                if intent is not None:
+                    entry["intent"] = intent
+                buttons.append(entry)
             if buttons:
                 rows.append(buttons[:7])
     elif isinstance(markup, ReplyKeyboardMarkup):
