@@ -322,6 +322,10 @@ class Settings:
         return getenv("EXCHANGERATE_API_KEY", "") or ""
 
     @property
+    def tavily_api_key(self) -> str:
+        return getenv("TAVILY_API_KEY", "") or ""
+
+    @property
     def proxyapi_api_key(self) -> str:
         return _stripped("PROXYAPI_API_KEY")
 

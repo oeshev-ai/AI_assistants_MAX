@@ -2,8 +2,8 @@
 
 ``AssistAIClient`` ходит в ProxyAPI (совместимый с OpenAI формат):
 текстовые ответы с Function Calling и генерация изображений.
-Погода и конвертация валют подключены как инструменты, которые модель
-запрашивает сама, а выполняет этот модуль.
+Погода, конвертация валют и веб-поиск подключены как инструменты, которые
+модель запрашивает сама, а выполняет этот модуль.
 
 Реализация разнесена по доменам: ``config``, ``tooling``, ``builtin_tools``,
 ``transport``, ``chat_runtime``, ``image_ops``, ``media_api``.
@@ -37,6 +37,7 @@ from app.llm.media_api import (
 )
 from app.llm.openweather import OpenWeatherClient
 from app.llm.providers import ProviderRegistry
+from app.llm.search_tool import register_search_tool
 from app.llm.tooling import BaseTool, ToolRegistry
 
 __all__ = [
@@ -93,6 +94,10 @@ class AssistAIClient(
             self._tools,
             openweather_api_key=self.config.openweather_api_key,
             exchangerate_api_key=self.config.exchangerate_api_key,
+        )
+        register_search_tool(
+            self._tools,
+            tavily_api_key=self.config.tavily_api_key,
         )
         self.register_tool(GenerateImageTool(self))
         # Late import: media_tools зависит от AssistAIClient.

@@ -34,8 +34,8 @@ class AssistAIConfig(BaseModel):
 
     ``from_env`` читает ``PROXYAPI_API_KEY`` (обязателен, fallback),
     ``POLZA_API_KEY`` (обязателен, если любой ``*_PROVIDER=polza`` —
-    это дефолт), ``OPENWEATHER_API_KEY`` и ``EXCHANGERATE_API_KEY``.
-    Пустой ключ погоды или курса валют не мешает запустить клиент:
+    это дефолт),     ``OPENWEATHER_API_KEY``, ``EXCHANGERATE_API_KEY`` и ``TAVILY_API_KEY``.
+    Пустой ключ погоды, курса валют или веб-поиска не мешает запустить клиент:
     соответствующий инструмент просто не регистрируется.
 
     TTS: ``TTS_PROVIDER`` — поставщик озвучки, ``polza`` | ``speechkit`` |
@@ -52,6 +52,7 @@ class AssistAIConfig(BaseModel):
     proxyapi_key: str = Field(min_length=1, repr=False)
     openweather_api_key: str = Field(default="", repr=False)
     exchangerate_api_key: str = Field(default="", repr=False)
+    tavily_api_key: str = Field(default="", repr=False)
     base_url: str = "https://api.proxyapi.ru/v1"
     default_text_model: str = "deepseek/deepseek-v4.1-flash-1017"
     default_image_model: str = "openai/gpt-image-2.6-flare"
@@ -201,6 +202,7 @@ class AssistAIConfig(BaseModel):
             polza_poll_interval=settings.polza_poll_interval,
             openweather_api_key=settings.openweather_api_key,
             exchangerate_api_key=settings.exchangerate_api_key,
+            tavily_api_key=settings.tavily_api_key,
             default_text_model=settings.text_model,
             default_transcribe_model=settings.transcribe_model,
             default_tts_model=default_tts_model,
