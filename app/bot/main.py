@@ -261,6 +261,9 @@ async def on_startup(dispatcher: Dispatcher, bot: Bot) -> None:
             await shared_redis.aclose()
         raise
     dispatcher.workflow_data["memory_store"] = memory_store
+    from app.memory.extract_jobs import bind_fact_store
+
+    bind_fact_store(memory_store)
     dispatcher.workflow_data["topic_storage"] = topic_storage
     dispatcher.workflow_data["assistant_storage"] = assistant_storage
     dispatcher.workflow_data["assistant"] = assistant
@@ -489,8 +492,11 @@ async def on_shutdown(dispatcher: Dispatcher) -> None:
     pending = dispatcher.workflow_data.get("pending_media")
     if isinstance(pending, PendingMediaStorage):
         await pending.close()
+    from app.memory.extract_jobs import bind_fact_store, drain_memory_extract
     from app.memory.storage import MemoryFactStorage
 
+    await drain_memory_extract()
+    bind_fact_store(None)
     memory_store = dispatcher.workflow_data.get("memory_store")
     if isinstance(memory_store, MemoryFactStorage):
         await memory_store.close()

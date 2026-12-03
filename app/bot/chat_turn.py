@@ -360,6 +360,14 @@ async def _process_user_message_locked(
                 images=len(images),
                 outbound=len(outbound),
             )
+            from app.memory.extract_jobs import schedule_turn_extract
+
+            schedule_turn_extract(
+                assistant,
+                user_id,
+                history_copy[turn_start:],
+                answer,
+            )
             if answer and M._should_send_voice_reply(profile, input_kind):
                 await _send_voice_reply(message, assistant, profile, answer)
         except (AssistAIError, httpx.TimeoutException) as exc:

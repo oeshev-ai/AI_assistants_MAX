@@ -51,6 +51,18 @@ def note_memory_embed(result: str) -> None:
     MEMORY_EMBED.labels(result=result).inc()
 
 
+MEMORY_EXTRACT = Counter(
+    "memory_extract_total",
+    "Fact extraction outcomes",
+    ["result"],
+)
+
+
+def note_memory_extract(result: str) -> None:
+    """``memory_extract_total{result}``. Текст факта в метрику не входит."""
+    MEMORY_EXTRACT.labels(result=result).inc()
+
+
 LATENCY = Histogram(
     "api_latency_seconds",
     "API request latency in seconds",
