@@ -117,28 +117,41 @@ def _topic_display_name(name: str) -> str:
 
 def _reply_menu(assistant_name: str, topic_name: str) -> InlineKeyboardMarkup:
     """Главное меню: персоны, темы и настройки. Показывается по /menu."""
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text=_menu_button(_MENU_ASSISTANTS, assistant_name),
-                    callback_data="menu:assistants",
-                )
-            ],
-            [
-                InlineKeyboardButton(
-                    text=_menu_button(_MENU_TOPICS, topic_name),
-                    callback_data="menu:topics",
-                )
-            ],
-            [
-                InlineKeyboardButton(
-                    text=_MENU_SETTINGS,
-                    callback_data="menu:settings",
-                )
-            ],
+    rows: list[list[InlineKeyboardButton]] = [
+        [
+            InlineKeyboardButton(
+                text=_menu_button(_MENU_ASSISTANTS, assistant_name),
+                callback_data="menu:assistants",
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                text=_menu_button(_MENU_TOPICS, topic_name),
+                callback_data="menu:topics",
+            )
+        ],
+    ]
+    memory = _memory_menu_row()
+    if memory is not None:
+        rows.append(memory)
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text=_MENU_SETTINGS,
+                callback_data="menu:settings",
+            )
         ]
     )
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _memory_menu_row() -> list[InlineKeyboardButton] | None:
+    """Кнопка «Память» только при включённой памяти."""
+    from app.infra.settings import get_settings
+
+    if not get_settings().memory_enabled:
+        return None
+    return [InlineKeyboardButton(text="Память", callback_data="menu:memory")]
 
 
 def _size_choices(model_id: str) -> tuple[str, ...]:

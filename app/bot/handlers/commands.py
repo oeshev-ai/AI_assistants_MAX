@@ -18,12 +18,15 @@ from app.bot.constants import (
     TopicHistoryStorage,
     logger,
 )
+from app.bot.handlers.memory import open_memory
 from app.bot.states import (
     EditAssistantSG,
     NewAssistantSG,
     NewTopicSG,
+    RememberSG,
     RenameTopicSG,
 )
+from app.memory.storage import FactStore
 from app.storage.pending_media import PendingMediaStorage
 
 
@@ -77,6 +80,7 @@ async def cmd_cancel(
     assistant_storage: AssistantStorage,
     topic_storage: TopicHistoryStorage,
     pending_media: PendingMediaStorage,
+    memory_store: FactStore | None = None,
 ) -> None:
     """Сбрасывает текущий пошаговый ввод. Без шага отвечает, что отменять нечего."""
     user_id = message.from_user.id if message.from_user else message.chat.id
@@ -110,11 +114,16 @@ async def cmd_cancel(
         RenameTopicSG.name.state,
         NewTopicSG.name.state,
     }
+    return_to_memory = current == RememberSG.text.state
     await R._reset_flow(state)
     if return_to_settings:
         await R._open_settings(message, assistant_storage, state)
     elif return_to_topics:
         await R._open_topics(message, topic_storage, assistant_storage, state)
+    elif return_to_memory:
+        opened = await open_memory(message, state, memory_store)
+        if not opened:
+            await message.answer("Отменено.")
 
 
 async def cmd_unknown(message: Message) -> None:

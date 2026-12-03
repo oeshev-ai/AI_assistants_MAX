@@ -211,6 +211,7 @@ _SCREEN_TOPICS = "screen_topics"
 _SCREEN_SETTINGS = "screen_settings"
 _SCREEN_PICKER = "screen_picker"
 _SCREEN_PRESETS = "screen_presets"
+_SCREEN_MEMORY = "screen_memory"
 _MENU_ANCHOR = "menu_anchor"
 # Старые сообщения с кнопками «Персоны»/«Темы», пока их не удалось удалить.
 _MENU_STALE = "menu_stale"
@@ -225,6 +226,7 @@ _SCREEN_KEYS = (
     _SCREEN_SETTINGS,
     _SCREEN_PICKER,
     _SCREEN_PRESETS,
+    _SCREEN_MEMORY,
 )
 _VOICE_MODE_LABELS: dict[str, str] = {
     "off": "выкл",
@@ -243,6 +245,7 @@ from app.bot.states import (
     EditAssistantSG,
     NewAssistantSG,
     NewTopicSG,
+    RememberSG,
     RenameTopicSG,
 )
 

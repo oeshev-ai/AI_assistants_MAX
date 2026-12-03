@@ -12,6 +12,12 @@ from app.bot.screens.draft import (
     _draft_models_text,
     _icons_keyboard,
 )
+from app.bot.screens.memory import (
+    _memory_forget_markup,
+    _memory_keyboard,
+    _memory_markup,
+    _memory_text,
+)
 from app.bot.screens.presets import (
     _preset_preview_parts,
     _presets_keyboard,
@@ -31,6 +37,10 @@ __all__ = [
     "_draft_models_keyboard",
     "_draft_models_text",
     "_icons_keyboard",
+    "_memory_forget_markup",
+    "_memory_keyboard",
+    "_memory_markup",
+    "_memory_text",
     "_model_picker_parts",
     "_preset_preview_parts",
     "_presets_keyboard",

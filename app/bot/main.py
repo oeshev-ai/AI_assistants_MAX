@@ -421,12 +421,15 @@ async def _start_background(
         large_upload=is_upload_feature_ready(),
     )
     try:
+        from app.bot.handlers.memory import memory_commands
+
         await bot.set_my_commands(
             [
                 BotCommand(command="start", description="Начать"),
                 BotCommand(command="help", description="Что умеет бот"),
                 BotCommand(command="menu", description="Главное меню"),
                 BotCommand(command="cancel", description="Отменить ввод"),
+                *memory_commands(),
             ]
         )
     except Exception:
