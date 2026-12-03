@@ -82,6 +82,17 @@ def observe_memory_retrieval(seconds: float, injected: int) -> None:
     MEMORY_INJECTED_FACTS.observe(max(0, injected))
 
 
+MEMORY_FACTS_ACTIVE = Gauge(
+    "memory_facts_active",
+    "Active facts in Postgres, all users",
+)
+
+
+def set_memory_facts_active(count: int) -> None:
+    """Сколько активных фактов лежит в базе. Текст фактов в метрику не входит."""
+    MEMORY_FACTS_ACTIVE.set(max(0, count))
+
+
 LATENCY = Histogram(
     "api_latency_seconds",
     "API request latency in seconds",

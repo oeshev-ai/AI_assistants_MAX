@@ -120,13 +120,14 @@ SpeechKit (`TTS_PROVIDER=speechkit`) ходит в Yandex TTS v3 и в эту с
 
 ## Что обязательно в production
 
-Compose сам выставляет `ENVIRONMENT=production`, `REDIS_URL` на сервис `redis`, `REDIS_QUEUE_URL` на `redis-queue` (пароль в percent-encoding), `TRUST_PROXY=1`, health и metrics на `0.0.0.0` внутри контейнера. Наружу порты публикуются только на `127.0.0.1`. Healthcheck бота ходит в `GET /live`. Память контейнеров: Redis состояния 768 МБ, Redis очереди 1280 МБ, бот 1536 МБ, воркер 1024 МБ. Сумма потолков 4608 МБ, у каждого `memswap_limit` равен `mem_limit`, свопа нет. Хосту нужно не меньше 6 ГБ RAM: потолки могут заполниться одновременно, плюс ОС и nginx.
+Compose сам выставляет `ENVIRONMENT=production`, `REDIS_URL` на сервис `redis`, `REDIS_QUEUE_URL` на `redis-queue` (пароль в percent-encoding), `TRUST_PROXY=1`, health и metrics на `0.0.0.0` внутри контейнера. Наружу порты публикуются только на `127.0.0.1`. Healthcheck бота ходит в `GET /live`. Память контейнеров: Redis состояния 768 МБ, Redis очереди 1280 МБ, бот 1536 МБ, воркер 1024 МБ, Postgres памяти 512 МБ. Сумма потолков 5120 МБ, у каждого `memswap_limit` равен `mem_limit`, свопа нет. Хосту нужно не меньше 6 ГБ RAM: потолки могут заполниться одновременно, плюс ОС и nginx. Postgres входит в сумму, только когда поднят профиль `memory`.
 
 Бот завершается с `SystemExit`, если в production:
 
 - пустой `MAX_ALLOWED_USER_IDS`;
 - оба дневных бюджета равны 0;
 - нет `REDIS_URL` или Redis не отвечает (FSM, общий клиент бюджетов и лимитов, темы, персоны);
+- `MEMORY_ENABLED=1`, а `MEMORY_DB_URL` пустой или без пароля, либо Postgres не открылся;
 - `ARQ_ENABLED=1`, а пул очереди не поднялся — в процесс бота задачи не переносятся.
 
 `ENVIRONMENT=production` сам по себе не включает webhook. Для prod по рекомендации MAX:
@@ -186,6 +187,34 @@ docker compose --profile arq up -d --build
 
 ```bash
 docker compose --profile backup run --rm redis-backup
+```
+
+## Память
+
+Долговременные факты о пользователе: короткие предпочтения, роль, проекты, ограничения. Они общие для всех персон этого пользователя и не пишутся в историю темы. Файлы и куски диалога сюда не кладутся. В промпт попадает только блок подходящих фактов; при сбое базы или эмбеддинга ответ всё равно уходит, просто без блока.
+
+Выключить: `MEMORY_ENABLED=0`. Тогда бот не открывает Postgres, команды `/memory` и `/remember` не попадают в меню, кнопки «Память» нет. Профиль `memory` в этом режиме не нужен.
+
+Включить на Compose: в `.env` задать `MEMORY_ENABLED=1` и `POSTGRES_PASSWORD`, затем
+
+```bash
+docker compose --profile memory up -d --build
+```
+
+`MEMORY_DB_URL` собирает entrypoint из хоста `postgres` и пароля (символы пароля кодируются). Пустой пароль при `ENVIRONMENT=production` и включённой памяти останавливает процесс. Порт Postgres наружу не публикуется.
+
+Снимок (профиль `backup`, каталог `./backups/postgres`, файлы `memory-*.dump`, 7 дней):
+
+```bash
+docker compose --profile memory --profile backup run --rm pg-backup
+```
+
+Восстановление в ту же базу `memory` (контейнер postgres должен быть запущен):
+
+```bash
+docker compose --profile memory exec -T postgres \
+  pg_restore -U postgres -d memory --clean --if-exists \
+  < ./backups/postgres/memory-STAMP.dump
 ```
 
 Без Docker:

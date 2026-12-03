@@ -140,6 +140,13 @@ def _parse_uuid(value: str) -> uuid.UUID:
         raise MemoryFactMissing from exc
 
 
+def _publish_active(count: int) -> None:
+    """Gauge без текстов фактов. Сбой метрики запись не откатывает."""
+    from app.infra.metrics import set_memory_facts_active
+
+    set_memory_facts_active(count)
+
+
 def _rowcount(status: str) -> int:
     tail = status.rsplit(" ", 1)[-1]
     return int(tail) if tail.isdigit() else 0
@@ -167,7 +174,9 @@ class FakeMemoryStorage:
             self._evict(new.user_id, facts_limit - 1)
             return self._insert(new, superseded_by=None)
 
-        return self._mutate(body)
+        stored = self._mutate(body)
+        _publish_active(self._active_total())
+        return stored
 
     async def replace(
         self, old_id: str, new: NewFact, *, facts_limit: int
@@ -193,7 +202,9 @@ class FakeMemoryStorage:
             self._evict(new.user_id, facts_limit - 1, keep_id=created.id)
             return created
 
-        return self._mutate(body)
+        stored = self._mutate(body)
+        _publish_active(self._active_total())
+        return stored
 
     async def list_active(self, user_id: int) -> list[StoredFact]:
         rows = [
@@ -232,6 +243,7 @@ class FakeMemoryStorage:
         if row is None or row.user_id != user_id:
             return False
         del self._rows[fact_id]
+        _publish_active(self._active_total())
         return True
 
     async def delete_all(self, user_id: int) -> int:
@@ -240,6 +252,7 @@ class FakeMemoryStorage:
         ]
         for fact_id in doomed:
             del self._rows[fact_id]
+        _publish_active(self._active_total())
         return len(doomed)
 
     async def close(self) -> None:
@@ -277,6 +290,9 @@ class FakeMemoryStorage:
         active.sort(key=lambda row: (row.last_used_at, row.created_at, row.id))
         for row in active[:overflow]:
             self._rows[row.id] = replace(row, status="superseded", superseded_by=None)
+
+    def _active_total(self) -> int:
+        return sum(1 for row in self._rows.values() if row.status == "active")
 
     def _mutate(self, body):  # type: ignore[no-untyped-def]
         snapshot = copy.deepcopy(self._rows)
@@ -345,6 +361,7 @@ class MemoryFactStorage:
         async with self._pool.acquire() as conn, conn.transaction():
             await _evict_sql(conn, new.user_id, facts_limit - 1)
             await conn.execute(_INSERT, *_insert_args(stored))
+        await self.publish_active()
         return stored
 
     async def replace(
@@ -363,6 +380,7 @@ class MemoryFactStorage:
                 raise MemoryFactMissing
             await _evict_sql(conn, new.user_id, facts_limit - 1, keep_id=stored.id)
             await conn.execute(_INSERT, *_insert_args(stored))
+        await self.publish_active()
         return stored
 
     async def list_active(self, user_id: int) -> list[StoredFact]:
@@ -425,7 +443,10 @@ class MemoryFactStorage:
                 user_id,
                 fact_uuid,
             )
-        return _rowcount(status) == 1
+        removed = _rowcount(status) == 1
+        if removed:
+            await self.publish_active()
+        return removed
 
     async def delete_all(self, user_id: int) -> int:
         async with self._pool.acquire() as conn:
@@ -433,7 +454,21 @@ class MemoryFactStorage:
                 "DELETE FROM memory_facts WHERE user_id = $1",
                 user_id,
             )
-        return _rowcount(status)
+        removed = _rowcount(status)
+        await self.publish_active()
+        return removed
+
+    async def publish_active(self) -> None:
+        """Общее число активных фактов. Ошибка gauge не мешает уже записанному факту."""
+        try:
+            async with self._pool.acquire() as conn:
+                count = await conn.fetchval(
+                    "SELECT count(*)::int FROM memory_facts WHERE status = 'active'"
+                )
+        except Exception as exc:
+            logger.warning("memory_facts_gauge_failed", error=type(exc).__name__)
+            return
+        _publish_active(int(count or 0))
 
     async def close(self) -> None:
         await self._pool.close()
@@ -543,7 +578,9 @@ async def open_fact_store() -> MemoryFactStorage | None:
         async with pool.acquire() as conn:
             applied = await apply_migrations(conn)
         logger.info("memory_db_ready", migrations=len(applied))
-        return MemoryFactStorage(pool, dim=settings.memory_embedding_dim)
+        store = MemoryFactStorage(pool, dim=settings.memory_embedding_dim)
+        await store.publish_active()
+        return store
     except SystemExit:
         raise
     except Exception as exc:

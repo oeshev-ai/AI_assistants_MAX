@@ -22,3 +22,16 @@ groups:
             More than 35% of hourly LLM spend comes from source=table|flat
             while source=cost_rub is expected for Polza factual billing.
             Check RUB_PER_USD, POLZA_COST_MULTIPLIER, and recent provider pricing updates.
+
+  - name: ai-assistants-max-memory
+    rules:
+      - alert: MemoryEmbedErrors
+        expr: increase(memory_embed_total{result="error"}[15m]) > 5
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memory embedding errors"
+          description: |
+            More than 5 embedding errors in 15 minutes.
+            New facts are skipped; the chat continues without the memory block.
