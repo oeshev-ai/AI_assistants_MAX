@@ -16,6 +16,7 @@ from app.bot.constants import (
     TopicStorageError,
     logger,
 )
+from app.bot.selection_notice import send_active_selection
 from app.bot.states import (
     NewTopicSG,
     RenameTopicSG,
@@ -241,7 +242,7 @@ async def on_topic_use(
     assistant_storage: AssistantStorage,
     state: FSMContext,
 ) -> None:
-    """Делает тему активной и убирает экран."""
+    """Делает тему активной, пишет это в чат и убирает экран."""
     message = R._query_message(query)
     if message is None:
         await query.answer()
@@ -266,6 +267,7 @@ async def on_topic_use(
     logger.info("Переключение темы chat_id=%s topic_id=%s", chat_id, topic_id)
     await query.answer()
     await R._close_screen(message, state, _SCREEN_TOPICS)
+    await send_active_selection(message, assistant_storage, topic_storage, assistant_id)
 
 
 async def on_topic_rename(

@@ -10,6 +10,7 @@ from app.bot import runtime as R
 from app.bot.constants import (
     _CHROME_BUCKET,
     _KEEP_OUTGOING,
+    _SKIP_PERSONA_HEADER,
     AioHttpIntegration,
     Any,
     AssistAIClient,
@@ -524,8 +525,9 @@ def _message_has_buttons(reply_markup: object) -> bool:
 class _ChromeBot(Bot):
     """Запоминает исходящий текст, чтобы убрать служебные реплики из чата.
 
-    Ответ персоны и сообщение с меню уходят с выключенным учётом и остаются.
-    Имя активной персоны и темы — первая строка текста и подписи к медиа.
+    Ответ персоны, меню и строка «Персона / Тема» уходят с выключенным
+    учётом и остаются. Имя активной персоны и темы — первая строка текста и
+    подписи к медиа. Строка выбора эту подпись не получает.
     Сообщение с кнопками (меню, персоны, темы, настройки) остаётся без этой строки.
     """
 
@@ -537,7 +539,7 @@ class _ChromeBot(Bot):
         **kwargs: object,
     ) -> Message:
         labeled = text
-        if not _message_has_buttons(reply_markup):
+        if not _message_has_buttons(reply_markup) and not _SKIP_PERSONA_HEADER.get():
             from app.bot.persona_header import attach_persona_header
 
             labeled = await attach_persona_header(chat_id, text) or text

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Protocol
 
@@ -47,9 +46,19 @@ def migration_statements(sql: str) -> list[str]:
 
 
 def _version(row: object) -> int:
-    if isinstance(row, Mapping):
-        return int(row["version"])
-    raise TypeError("schema_migrations row")
+    """Номер из ``row['version']``.
+
+    ``asyncpg.Record`` так читается, но не является ``collections.abc.Mapping``,
+    поэтому проверка ``isinstance(..., Mapping)`` на живой базе всегда падала.
+    """
+    getitem = getattr(row, "__getitem__", None)
+    if getitem is None:
+        raise TypeError("schema_migrations row")
+    try:
+        value = getitem("version")
+    except (KeyError, IndexError, TypeError) as exc:
+        raise TypeError("schema_migrations row") from exc
+    return int(value)
 
 
 def load_migrations(directory: Path | None = None) -> list[tuple[int, str]]:

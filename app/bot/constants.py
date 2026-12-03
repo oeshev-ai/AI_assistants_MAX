@@ -220,6 +220,10 @@ _CHROME_BUCKET: ContextVar[list[MessageId] | None] = ContextVar(
     "chrome_bucket", default=None
 )
 _KEEP_OUTGOING: ContextVar[bool] = ContextVar("keep_outgoing", default=False)
+# Строка выбора персоны и темы уже содержит имена — заголовок поверх не нужен.
+_SKIP_PERSONA_HEADER: ContextVar[bool] = ContextVar(
+    "skip_persona_header", default=False
+)
 _SCREEN_KEYS = (
     _SCREEN_ASSISTANTS,
     _SCREEN_TOPICS,

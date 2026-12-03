@@ -28,6 +28,7 @@ from app.bot.constants import (
     normalize_icon,
     persona_label,
 )
+from app.bot.selection_notice import send_active_selection
 from app.bot.states import (
     EditAssistantSG,
     NewAssistantSG,
@@ -74,9 +75,10 @@ async def on_menu_assistants_button(
 async def on_asst_use(
     query: CallbackQuery,
     assistant_storage: AssistantStorage,
+    topic_storage: TopicHistoryStorage,
     state: FSMContext,
 ) -> None:
-    """Делает выбранную персону активной и убирает экран."""
+    """Делает выбранную персону активной, пишет это в чат и убирает экран."""
     message = R._query_message(query)
     if message is None:
         await query.answer()
@@ -90,6 +92,7 @@ async def on_asst_use(
         return
     await query.answer()
     await R._close_screen(message, state, _SCREEN_ASSISTANTS)
+    await send_active_selection(message, assistant_storage, topic_storage, profile_id)
     logger.info("Активная персона chat_id=%s id=%s", chat_id, profile_id)
 
 

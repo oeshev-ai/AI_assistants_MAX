@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.memory.migrate import apply_migrations, migration_statements
+from app.memory.migrate import _version, apply_migrations, migration_statements
 
 
 class _Tx:
@@ -56,6 +56,19 @@ class _Conn:
 
 def _write(directory: Path, name: str, sql: str) -> None:
     directory.joinpath(name).write_text(sql, encoding="utf-8")
+
+
+def test_version_reads_record_that_is_not_a_mapping() -> None:
+    class _Record:
+        def __getitem__(self, key: str) -> int:
+            if key != "version":
+                raise KeyError(key)
+            return 1
+
+    assert _version(_Record()) == 1
+    assert _version({"version": 2}) == 2
+    with pytest.raises(TypeError, match="schema_migrations row"):
+        _version(object())
 
 
 async def test_apply_is_ordered_and_idempotent(tmp_path: Path) -> None:
