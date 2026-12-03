@@ -99,6 +99,11 @@ services:
       REDIS_HOST: redis
       REDIS_QUEUE_HOST: redis-queue
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      # URL памяти собирает entrypoint. Профиль memory поднимает postgres;
+      # без него бот не ждёт БД (depends_on.required: false).
+      POSTGRES_HOST: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      MEMORY_ENABLED: ${MEMORY_ENABLED:-0}
       ENVIRONMENT: production
       # Нужен тот же флаг, что у worker: иначе бот крутит медиа inline,
       # а очередь с --profile arq простаивает (или наоборот).
@@ -133,6 +138,9 @@ services:
         condition: service_healthy
       redis-queue:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
+        required: false
 
   # Необязательно: docker compose --profile arq up -d (и ARQ_ENABLED=1 в .env)
   worker:
@@ -144,6 +152,9 @@ services:
       REDIS_HOST: redis
       REDIS_QUEUE_HOST: redis-queue
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      POSTGRES_HOST: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      MEMORY_ENABLED: ${MEMORY_ENABLED:-0}
       # Берём из .env; дефолт 1 только если профиль arq поднят без явного флага.
       ARQ_ENABLED: ${ARQ_ENABLED:-1}
       ENVIRONMENT: production
@@ -166,6 +177,26 @@ services:
       redis-queue:
         condition: service_healthy
 
+  # docker compose --profile memory up -d и MEMORY_ENABLED=1.
+  # Порт наружу не публикуется. Тот же сервис нужен бэкапу.
+  postgres:
+    image: pgvector/pgvector:pg16
+    profiles: ["memory", "backup"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: memory
+    mem_limit: 512m
+    memswap_limit: 512m
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d memory"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   redis-backup:
     image: redis:7-alpine
     profiles: ["backup"]
@@ -183,6 +214,26 @@ services:
       redis:
         condition: service_healthy
 
+  pg-backup:
+    image: pgvector/pgvector:pg16
+    profiles: ["backup"]
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      PGDATABASE: memory
+      BACKUP_DIR: /backups
+      KEEP_DAYS: "7"
+    volumes:
+      - ./backups/postgres:/backups
+      - ./scripts/backup_postgres.sh:/backup_postgres.sh:ro
+    entrypoint: ["/bin/sh", "/backup_postgres.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   redis_data:
   redis_queue_data:
+  pg_data:

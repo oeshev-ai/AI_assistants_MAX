@@ -74,3 +74,21 @@ jobs:
             -e REDIS_HOST=redis \
             ai-assistans:ci \
             python -c "import os; url=os.environ['REDIS_URL']; assert url=='redis://redis:6379/0', url"
+          docker run --rm \
+            -e POSTGRES_HOST=postgres \
+            -e POSTGRES_PASSWORD='p@ss word' \
+            ai-assistans:ci \
+            python -c "import os; url=os.environ['MEMORY_DB_URL']; assert url=='postgresql://postgres:p%40ss%20word@postgres:5432/memory', url"
+          docker run --rm \
+            -e POSTGRES_HOST=postgres \
+            ai-assistans:ci \
+            python -c "import os; url=os.environ['MEMORY_DB_URL']; assert url=='postgresql://postgres@postgres:5432/memory', url"
+          if docker run --rm \
+            -e ENVIRONMENT=production \
+            -e MEMORY_ENABLED=1 \
+            -e POSTGRES_HOST=postgres \
+            ai-assistans:ci \
+            python -c "raise SystemExit('memory db should be rejected')"; then
+            echo "empty postgres password was accepted" >&2
+            exit 1
+          fi
