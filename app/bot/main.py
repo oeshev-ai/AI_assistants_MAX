@@ -216,6 +216,7 @@ async def on_startup(dispatcher: Dispatcher, bot: Bot) -> None:
     topic_storage: TopicHistoryStorage | None = None
     assistant_storage: AssistantStorage | None = None
     pending_media: PendingMediaStorage | None = None
+    memory_store = None
     settings = get_settings()
     redis_url = settings.redis_url
     shared_redis = await _open_shared_redis(redis_url)
@@ -233,12 +234,19 @@ async def on_startup(dispatcher: Dispatcher, bot: Bot) -> None:
     await job_queue.init_job_queue(settings.queue_redis_url)
     dispatcher.workflow_data["shared_redis"] = shared_redis
     try:
+        from app.memory.storage import open_fact_store
+
+        memory_store = await open_fact_store()
         topic_storage = await create_topic_storage(TopicConfig.from_env())
         assistant_storage = await create_assistant_storage(RedisConfig.from_env())
         assistant = AssistAIClient(AssistAIConfig.from_env())
         pending_media = await create_pending_media_storage(redis_url)
-    except (ValidationError, ValueError) as exc:
-        logger.exception("bot_config_invalid", error=str(exc))
+    except (ValidationError, ValueError, SystemExit) as exc:
+        # SystemExit уже залогирован без URL. traceback asyncpg содержит пароль.
+        if not isinstance(exc, SystemExit):
+            logger.exception("bot_config_invalid", error=str(exc))
+        if memory_store is not None:
+            await memory_store.close()
         if pending_media is not None:
             await pending_media.close()
         if assistant_storage is not None:
@@ -252,6 +260,7 @@ async def on_startup(dispatcher: Dispatcher, bot: Bot) -> None:
         if shared_redis is not None:
             await shared_redis.aclose()
         raise
+    dispatcher.workflow_data["memory_store"] = memory_store
     dispatcher.workflow_data["topic_storage"] = topic_storage
     dispatcher.workflow_data["assistant_storage"] = assistant_storage
     dispatcher.workflow_data["assistant"] = assistant
@@ -480,6 +489,11 @@ async def on_shutdown(dispatcher: Dispatcher) -> None:
     pending = dispatcher.workflow_data.get("pending_media")
     if isinstance(pending, PendingMediaStorage):
         await pending.close()
+    from app.memory.storage import MemoryFactStorage
+
+    memory_store = dispatcher.workflow_data.get("memory_store")
+    if isinstance(memory_store, MemoryFactStorage):
+        await memory_store.close()
     shared_redis = dispatcher.workflow_data.get("shared_redis")
     if isinstance(shared_redis, Redis):
         await shared_redis.aclose()
