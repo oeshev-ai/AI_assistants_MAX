@@ -39,6 +39,18 @@ def note_provider_fallback(source: str, target: str, reason: str) -> None:
     PROVIDER_FALLBACK.labels(**{"from": source, "to": target, "reason": reason}).inc()
 
 
+MEMORY_EMBED = Counter(
+    "memory_embed_total",
+    "Embedding requests for long-term memory",
+    ["result"],
+)
+
+
+def note_memory_embed(result: str) -> None:
+    """``memory_embed_total{result=ok|error}``. Текст запроса в метрику не входит."""
+    MEMORY_EMBED.labels(result=result).inc()
+
+
 LATENCY = Histogram(
     "api_latency_seconds",
     "API request latency in seconds",

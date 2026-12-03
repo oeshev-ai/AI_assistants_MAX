@@ -1,0 +1,226 @@
+"""Эмбеддинги Polza для памяти. Другая модель и ProxyAPI не подставляются.
+
+Векторы разных моделей несравнимы, поэтому повтор — только тот же id модели
+и те же правила паузы на 429, что у картинок. ``dimensions`` не отправляем:
+у ``baai/bge-m3`` размер фиксирован миграцией.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+from typing import Any
+
+import structlog
+
+from app.infra.cost_tracker import (
+    BudgetExceededError,
+    chat_cost_usd,
+    cost_tracker,
+    isolated_budget_reservation,
+)
+from app.infra.metrics import note_memory_embed
+from app.infra.settings import get_settings
+from app.llm.assist_ai import AssistAIClient
+from app.llm.errors import AssistAIError, is_rate_limited
+from app.llm.providers import ProviderConfig
+from app.llm.transport import (
+    _MAX_RETRY_AFTER_SECONDS,
+    _RATE_LIMIT_RETRIES,
+    _sleep,
+)
+
+logger = structlog.get_logger("memory.embeddings")
+
+_BATCH = 32
+# ``POLZA_BASE_URL`` уже заканчивается на ``/api``, как у ``/v1/media``.
+_PATH = "v1/embeddings"
+
+
+class MemoryEmbeddings:
+    """Один клиент Polza. Вызов не тратит резерв родительского хода."""
+
+    def __init__(self, assistant: AssistAIClient) -> None:
+        self._assistant = assistant
+
+    async def embed(
+        self,
+        texts: Sequence[str],
+        *,
+        user_id: int | None = None,
+    ) -> tuple[tuple[float, ...], ...]:
+        if not texts:
+            return ()
+        settings = get_settings()
+        model = settings.memory_embedding_model
+        dim = settings.memory_embedding_dim
+        provider = _polza(self._assistant)
+        vectors: list[tuple[float, ...]] = []
+        for offset in range(0, len(texts), _BATCH):
+            chunk = texts[offset : offset + _BATCH]
+            vectors.extend(
+                await self._embed_chunk(
+                    provider,
+                    chunk,
+                    model=model,
+                    dim=dim,
+                    user_id=user_id,
+                )
+            )
+        return tuple(vectors)
+
+    async def _embed_chunk(
+        self,
+        provider: ProviderConfig,
+        texts: Sequence[str],
+        *,
+        model: str,
+        dim: int,
+        user_id: int | None,
+    ) -> tuple[tuple[float, ...], ...]:
+        payload = _payload(provider, texts, model=model)
+        rub_per_usd = self._assistant.config.rub_per_usd
+        estimated, _, _ = chat_cost_usd(
+            usage=None,
+            provider=provider,
+            rub_per_usd=rub_per_usd,
+            input_chars=sum(len(text) for text in texts),
+        )
+        try:
+            async with isolated_budget_reservation():
+                await cost_tracker.check_budget(user_id, estimated=estimated)
+                data = await _post_with_retry(self._assistant, provider, payload)
+                usage = (
+                    data.get("usage") if isinstance(data.get("usage"), dict) else None
+                )
+                prompt_tokens, completion_tokens = _token_counts(usage)
+                amount, source, cost_rub = chat_cost_usd(
+                    usage=usage,
+                    provider=provider,
+                    rub_per_usd=rub_per_usd,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    input_chars=sum(len(text) for text in texts),
+                )
+                await cost_tracker.record(
+                    kind="embedding",
+                    amount_usd=amount,
+                    user_id=user_id,
+                    provider=provider.id,
+                    model=model,
+                    source=source,
+                    cost_rub=cost_rub,
+                )
+                vectors = _vectors(data, expected=len(texts), dim=dim)
+        except (AssistAIError, BudgetExceededError, ValueError):
+            note_memory_embed("error")
+            raise
+        note_memory_embed("ok")
+        logger.info("memory_embed_ok", count=len(texts), model=model)
+        return vectors
+
+
+def _polza(assistant: AssistAIClient) -> ProviderConfig:
+    try:
+        return assistant._registry.get("polza")
+    except KeyError as exc:
+        raise AssistAIError("Polza не настроена для эмбеддингов.") from exc
+
+
+def _payload(
+    provider: ProviderConfig,
+    texts: Sequence[str],
+    *,
+    model: str,
+) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "model": model,
+        "input": list(texts),
+        "encoding_format": "float",
+    }
+    only = get_settings().memory_embedding_upstream_only
+    if only:
+        body["provider"] = {
+            "only": list(only),
+            "allow_fallbacks": bool(provider.allow_upstream_fallbacks),
+        }
+    return body
+
+
+def _token_counts(usage: dict[str, Any] | None) -> tuple[int | None, int | None]:
+    if not usage:
+        return None, None
+    prompt = usage.get("prompt_tokens")
+    if isinstance(prompt, int) and not isinstance(prompt, bool):
+        completion = usage.get("completion_tokens")
+        if isinstance(completion, int) and not isinstance(completion, bool):
+            return prompt, completion
+        return prompt, 0
+    total = usage.get("total_tokens")
+    if isinstance(total, int) and not isinstance(total, bool):
+        return total, 0
+    return None, None
+
+
+def _vectors(
+    data: dict[str, Any], expected: int, *, dim: int
+) -> tuple[tuple[float, ...], ...]:
+    rows = data.get("data")
+    if not isinstance(rows, list):
+        raise ValueError("guard_embedding_index")
+    by_index: dict[int, tuple[float, ...]] = {}
+    for item in rows:
+        if not isinstance(item, dict) or isinstance(item.get("index"), bool):
+            raise ValueError("guard_embedding_index")
+        index = item.get("index")
+        if not isinstance(index, int):
+            raise ValueError("guard_embedding_index")
+        by_index[index] = _finite_vector(item.get("embedding"), dim)
+    if set(by_index) != set(range(expected)):
+        raise ValueError("guard_embedding_index")
+    return tuple(by_index[index] for index in range(expected))
+
+
+def _finite_vector(raw: object, dim: int) -> tuple[float, ...]:
+    if not isinstance(raw, list) or len(raw) != dim:
+        raise ValueError("guard_embedding_dim")
+    numbers: list[float] = []
+    for item in raw:
+        if isinstance(item, bool) or not isinstance(item, (int, float)):
+            raise ValueError("guard_embedding_value")
+        number = float(item)
+        if not math.isfinite(number):
+            raise ValueError("guard_embedding_value")
+        numbers.append(number)
+    return tuple(numbers)
+
+
+async def _post_with_retry(
+    assistant: AssistAIClient,
+    provider: ProviderConfig,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Тот же модельный id. ProxyAPI и другая модель не вызываются."""
+    retries = 0
+    while True:
+        try:
+            data = await assistant._post_json(_PATH, payload, provider=provider)
+        except AssistAIError as exc:
+            if not is_rate_limited(exc) or retries >= _RATE_LIMIT_RETRIES:
+                raise
+            delay = (
+                exc.retry_after if exc.retry_after is not None else float(2**retries)
+            )
+            delay = min(max(delay, 0.0), _MAX_RETRY_AFTER_SECONDS)
+            retries += 1
+            logger.warning(
+                "memory_embed_rate_limited",
+                provider=provider.id,
+                retry=retries,
+                delay=delay,
+            )
+            await _sleep(delay)
+            continue
+        if not isinstance(data, dict):
+            raise AssistAIError("Polza вернул неожиданный формат эмбеддингов.")
+        return data
