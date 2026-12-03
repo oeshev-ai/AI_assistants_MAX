@@ -7,6 +7,7 @@ from app.bot.constants import (
     MSG_HISTORY,
     MSG_PROFILE,
     Any,
+    AssistAIClient,
     AssistAIError,
     AssistantProfile,
     AssistantStorage,
@@ -67,6 +68,8 @@ async def _prepare_messages(
     topic_id: str,
     storage: TopicHistoryStorage,
     profile: AssistantProfile,
+    *,
+    assistant: AssistAIClient | None = None,
 ) -> list[dict[str, Any]]:
     """Добавляет реплику пользователя и собирает запрос для активной персоны.
 
@@ -95,11 +98,12 @@ async def _prepare_messages(
         stored = await storage.get_history(chat_id, assistant_id, topic_id)
         dialog = _dialog_for_model(stored)
     dialog = _history_for_request(dialog, profile)
+    system = await _system_for_turn(profile.system_prompt, assistant, user_text)
     return await _fit_turn_input(
         [
             {
                 "role": "system",
-                "content": compose_system_prompt(profile.system_prompt),
+                "content": system,
             },
             *dialog,
         ],
@@ -115,6 +119,8 @@ async def _prepare_messages_with_image(
     topic_id: str,
     storage: TopicHistoryStorage,
     profile: AssistantProfile,
+    *,
+    assistant: AssistAIClient | None = None,
 ) -> list[dict[str, Any]]:
     """Пишет текстовый заменитель в тему, а в модель отдаёт multimodal user."""
     limit = M._history_limit(profile)
@@ -137,17 +143,37 @@ async def _prepare_messages_with_image(
         dialog = _dialog_for_model(stored)
     dialog = _history_for_request(dialog, profile)
     prior = dialog[:-1] if dialog else []
+    system = await _system_for_turn(
+        profile.system_prompt, assistant, history_placeholder
+    )
     return await _fit_turn_input(
         [
             {
                 "role": "system",
-                "content": compose_system_prompt(profile.system_prompt),
+                "content": system,
             },
             *prior,
             {"role": "user", "content": multimodal_content},
         ],
         model=profile.text_model,
     )
+
+
+async def _system_for_turn(
+    persona_prompt: str,
+    assistant: AssistAIClient | None,
+    query: str,
+) -> str:
+    """Промпт персоны и, если память включена, блок фактов. В Redis его нет."""
+    system = compose_system_prompt(persona_prompt)
+    if assistant is None:
+        return system
+    from app.memory.retrieve import load_memory_block
+
+    block = await load_memory_block(assistant, query)
+    if not block:
+        return system
+    return f"{system}\n\n{block}"
 
 
 def _strip_generation_ids(content: str) -> str:

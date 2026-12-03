@@ -493,8 +493,10 @@ async def on_shutdown(dispatcher: Dispatcher) -> None:
     if isinstance(pending, PendingMediaStorage):
         await pending.close()
     from app.memory.extract_jobs import bind_fact_store, drain_memory_extract
+    from app.memory.retrieve import drain_memory_touches
     from app.memory.storage import MemoryFactStorage
 
+    await drain_memory_touches()
     await drain_memory_extract()
     bind_fact_store(None)
     memory_store = dispatcher.workflow_data.get("memory_store")

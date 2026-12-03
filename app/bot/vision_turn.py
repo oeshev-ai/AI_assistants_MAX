@@ -160,6 +160,7 @@ async def _process_vision_message_locked(
                 topic_id,
                 topic_storage,
                 profile,
+                assistant=assistant,
             )
         except AssistantStorageError:
             await _reply_profile_error(message)

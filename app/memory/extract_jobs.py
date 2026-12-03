@@ -32,6 +32,10 @@ def bind_fact_store(store: FactStore | None) -> None:
     _store = store
 
 
+def current_fact_store() -> FactStore | None:
+    return _store
+
+
 def schedule_turn_extract(
     assistant: AssistAIClient,
     user_id: int,

@@ -63,6 +63,25 @@ def note_memory_extract(result: str) -> None:
     MEMORY_EXTRACT.labels(result=result).inc()
 
 
+MEMORY_RETRIEVAL_SECONDS = Histogram(
+    "memory_retrieval_seconds",
+    "Time to build the memory block for one turn",
+    buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 5.0),
+)
+
+MEMORY_INJECTED_FACTS = Histogram(
+    "memory_injected_facts",
+    "How many facts were placed into the system prompt",
+    buckets=(1, 2, 4, 8, 16),
+)
+
+
+def observe_memory_retrieval(seconds: float, injected: int) -> None:
+    """Длительность подбора и число фактов в промпте. Тексты не пишутся."""
+    MEMORY_RETRIEVAL_SECONDS.observe(max(0.0, seconds))
+    MEMORY_INJECTED_FACTS.observe(max(0, injected))
+
+
 LATENCY = Histogram(
     "api_latency_seconds",
     "API request latency in seconds",

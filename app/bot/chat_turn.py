@@ -223,7 +223,13 @@ async def _process_user_message_locked(
                 topic_id=topic_id,
             )
             history_copy = await _prepare_messages(
-                chat_id, profile.id, user_text, topic_id, topic_storage, profile
+                chat_id,
+                profile.id,
+                user_text,
+                topic_id,
+                topic_storage,
+                profile,
+                assistant=assistant,
             )
         except AssistantStorageError:
             await _reply_profile_error(message)
