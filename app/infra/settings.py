@@ -118,6 +118,14 @@ def _int_at_least(name: str, default: int, minimum: int) -> int:
     return value
 
 
+def _int_between(name: str, default: int, low: int, high: int) -> int:
+    """Целое в отрезке ``[low, high]``. Пусто — дефолт."""
+    value = _positive_int(name, default)
+    if value < low or value > high:
+        raise ValueError(f"{name}={value} должен быть от {low} до {high}")
+    return value
+
+
 def _float_in(name: str, default: float, low: float, high: float) -> float:
     """Число в отрезке ``[low, high]``. Пусто — дефолт."""
     value = _positive_float(name, default)
@@ -685,6 +693,74 @@ class Settings:
     @property
     def llm_user_daily_budget_usd(self) -> float:
         return _optional_float("LLM_USER_DAILY_BUDGET_USD", 0.0)
+
+    @property
+    def memory_enabled(self) -> bool:
+        return _strict_flag("MEMORY_ENABLED", False)
+
+    @property
+    def memory_db_url(self) -> str:
+        """Пустой URL вне production допустим. Включённая память в production — нет.
+
+        Пустой пароль в том же режиме тоже роняет старт: без секрета Postgres
+        в Compose нельзя отличить от забытого ``POSTGRES_PASSWORD``.
+        """
+        url = _stripped("MEMORY_DB_URL")
+        if self.memory_enabled and self.is_production:
+            from app.infra.db_url import memory_db_url_has_password
+
+            if not url or not memory_db_url_has_password(url):
+                logger.error("memory_db_required_in_production")
+                raise SystemExit(1)
+        return url
+
+    @property
+    def memory_embedding_model(self) -> str:
+        return _model("MEMORY_EMBEDDING_MODEL", "baai/bge-m3")
+
+    @property
+    def memory_embedding_dim(self) -> int:
+        return _int_between("MEMORY_EMBEDDING_DIM", 1024, 1, 4096)
+
+    @property
+    def memory_embedding_upstream_only(self) -> tuple[str, ...]:
+        """Пусто — без пина. Иначе список провайдеров, как у ``POLZA_UPSTREAM_ONLY``."""
+        raw = _stripped("MEMORY_EMBEDDING_UPSTREAM_ONLY")
+        if not raw:
+            return ()
+        return tuple(part.strip() for part in raw.split(",") if part.strip())
+
+    @property
+    def memory_extractor_model(self) -> str:
+        return _model("MEMORY_EXTRACTOR_MODEL", "deepseek/deepseek-v4.1-flash-1017")
+
+    @property
+    def memory_auto_extract(self) -> bool:
+        return _strict_flag("MEMORY_AUTO_EXTRACT", True)
+
+    @property
+    def memory_extract_confidence(self) -> float:
+        return _bounded_float("MEMORY_EXTRACT_CONFIDENCE", 0.7)
+
+    @property
+    def memory_dedup_cosine(self) -> float:
+        return _bounded_float("MEMORY_DEDUP_COSINE", 0.97)
+
+    @property
+    def memory_extract_hourly_limit(self) -> int:
+        return _int_at_least("MEMORY_EXTRACT_HOURLY_LIMIT", 30, 1)
+
+    @property
+    def memory_facts_limit(self) -> int:
+        return _int_at_least("MEMORY_FACTS_LIMIT", 200, 10)
+
+    @property
+    def memory_top_k(self) -> int:
+        return _int_between("MEMORY_TOP_K", 8, 1, 50)
+
+    @property
+    def memory_prompt_tokens(self) -> int:
+        return _int_at_least("MEMORY_PROMPT_TOKENS", 600, 100)
 
 
 _SETTINGS = Settings()
