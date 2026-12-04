@@ -34,6 +34,10 @@ def test_locks_pin_every_package_and_share_prod_versions() -> None:
     assert prod
     assert "openai" not in prod
     assert "openai" not in full
+    # colorama — win32-зависимость pytest. В lock она прямая, иначе Linux
+    # pip-compile её выкидывает и хешированный install на Windows ломается.
+    assert "colorama" in full
+    assert "colorama" not in prod
     for name in ("httpx", "python-dotenv", "tenacity"):
         assert prod[name]
         assert full[name] == prod[name]
