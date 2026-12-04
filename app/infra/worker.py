@@ -116,10 +116,10 @@ async def startup(ctx: dict[str, Any]) -> None:
 
     _warn_polza_user_hash_secret()
     ctx["assistant"] = AssistAIClient(AssistAIConfig.from_env())
-    from app.memory.file_storage import open_ingest_store
+    from app.memory.file_storage import open_worker_memory
     from app.storage.s3_storage import get_storage
 
-    ctx["memory_files"] = await open_ingest_store()
+    ctx["memory_files"], ctx["memory_facts"] = await open_worker_memory()
     ctx["s3"] = get_storage()
     cost_tracker.require_llm_budgets_configured()
     redis_url = get_settings().redis_url
@@ -311,6 +311,7 @@ async def transcribe_audio_task(
 def _worker_settings_class() -> type:
     from arq import cron, func
 
+    from app.memory.file_facts import extract_file_facts_task
     from app.memory.ingest import ingest_file_task
 
     _prepare_worker_process()
@@ -338,6 +339,7 @@ def _worker_settings_class() -> type:
             synthesize_speech_task,
             transcribe_audio_task,
             ingest_file_task,
+            extract_file_facts_task,
         ]
         on_startup = startup
         on_shutdown = shutdown

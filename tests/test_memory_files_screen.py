@@ -86,7 +86,7 @@ async def test_files_screen_lists_and_deletes(
     assert "notes.md" in text
     assert "Файлов: 1/50" in text
     assert "secret.md" not in text
-    assert markup.inline_keyboard[0][0].callback_data == f"mem:fdel:0:{row.id}"
+    assert markup.inline_keyboard[0][0].callback_data == f"mem:askfdel:0:{row.id}"
     edits: list[str] = []
 
     async def edit(_message: object, body: str, _markup: object) -> None:

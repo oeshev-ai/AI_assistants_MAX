@@ -11,6 +11,7 @@ from app.bot.constants import (
     _CHROME_BUCKET,
     _MENU_ANCHOR,
     _MENU_STALE,
+    _SCREEN_MEMORY,
     _SCREEN_SETTINGS,
 )
 from app.bot.models import _reply_menu
@@ -20,8 +21,15 @@ from app.bot.runtime import (
     _drop_menu_anchor,
     _upsert_screen,
 )
+from app.bot.states import MemoryFileSG, RememberSG
 from app.max.fsm import FSMContext, MemoryStorage
-from app.max.types import Chat, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from app.max.types import (
+    Chat,
+    File,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
 
 
 class _State:
@@ -213,3 +221,58 @@ async def test_upsert_screen_answers_when_no_message_to_edit() -> None:
     assert bot.edits == []
     assert bot.sent == 1
     assert state.data[_SCREEN_SETTINGS] == "menu.1"
+
+
+@pytest.mark.asyncio
+async def test_upsert_screen_replaces_the_pressed_screen() -> None:
+    bot = _Bot()
+    state = _State({_SCREEN_SETTINGS: "settings.1"})
+    message = _message(bot)
+    message.message_id = "settings.1"
+    await _upsert_screen(
+        message,  # type: ignore[arg-type]
+        state,  # type: ignore[arg-type]
+        _SCREEN_MEMORY,
+        "Память",
+        _screen_markup(),
+    )
+    assert bot.edits == [("settings.1", "Память")]
+    assert bot.sent == 0
+    assert state.data[_SCREEN_MEMORY] == "settings.1"
+    assert state.data[_SCREEN_SETTINGS] == "settings.1"
+
+
+@pytest.mark.asyncio
+async def test_add_file_lets_a_photo_through(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def noop(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr("app.bot.ui_chrome._drop_menu_anchor", noop)
+    monkeypatch.setattr("app.bot.ui_chrome._sweep_chrome", noop)
+    state = _fsm()
+    await state.set_state(MemoryFileSG.upload)
+    seen: list[str] = []
+
+    async def ok(_event: object, _data: dict[str, Any]) -> None:
+        seen.append("ok")
+
+    photo = Message(
+        message_id="user.2",
+        chat=Chat(id=7),
+        photo=[File("https://example/photo.jpg", mime_type="image/jpeg")],
+    )
+    await _CleanChat()(ok, photo, {"state": state})
+    assert seen == ["ok"]
+
+    await state.set_state(RememberSG.text)
+    sent: list[str] = []
+
+    async def answer(text: str, **_kwargs: object) -> None:
+        sent.append(text)
+
+    photo.answer = answer  # type: ignore[method-assign]
+    await _CleanChat()(ok, photo, {"state": state})
+    assert seen == ["ok"]
+    assert sent[0].startswith("Сначала завершите текущий шаг")

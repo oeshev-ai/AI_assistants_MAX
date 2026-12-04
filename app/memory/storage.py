@@ -21,7 +21,8 @@ logger = structlog.get_logger("memory")
 
 _FACT_MIN = 1
 _FACT_MAX = 300
-_SOURCE_KINDS = frozenset({"explicit", "dialogue"})
+_SOURCE_KINDS = frozenset({"explicit", "dialogue", "file"})
+_DECAY_KINDS = frozenset({"dialogue", "file"})
 
 
 class MemoryFactMissing(LookupError):
@@ -274,11 +275,12 @@ class FakeMemoryStorage:
         return active, superseded
 
     async def delete_superseded_before(self, before: datetime) -> int:
+        """Старые замещённые факты диалога и файлов. Явные остаются."""
         drop = [
             fact_id
             for fact_id, row in self._rows.items()
             if row.status == "superseded"
-            and row.source_kind == "dialogue"
+            and row.source_kind in _DECAY_KINDS
             and row.created_at < before
         ]
         for fact_id in drop:
@@ -292,7 +294,7 @@ class FakeMemoryStorage:
             fact_id
             for fact_id, row in self._rows.items()
             if row.status == "active"
-            and row.source_kind == "dialogue"
+            and row.source_kind in _DECAY_KINDS
             and row.last_used_at < before
         ]
         for fact_id in drop:
@@ -525,11 +527,13 @@ class MemoryFactStorage:
         return active, superseded
 
     async def delete_superseded_before(self, before: datetime) -> int:
+        """Старые замещённые факты диалога и файлов. Явные остаются."""
         async with self._pool.acquire() as conn:
             status = await conn.execute(
                 """
                 DELETE FROM memory_facts
-                WHERE status = 'superseded' AND source_kind = 'dialogue'
+                WHERE status = 'superseded'
+                  AND source_kind IN ('dialogue', 'file')
                   AND created_at < $1
                 """,
                 before,
@@ -544,7 +548,8 @@ class MemoryFactStorage:
             status = await conn.execute(
                 """
                 DELETE FROM memory_facts
-                WHERE status = 'active' AND source_kind = 'dialogue'
+                WHERE status = 'active'
+                  AND source_kind IN ('dialogue', 'file')
                   AND last_used_at < $1
                 """,
                 before,

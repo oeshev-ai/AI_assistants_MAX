@@ -306,12 +306,20 @@ async def extract_turn(
         await _write_op(store, user_id, op, vector)
 
 
-async def _write_op(
+async def write_fact_op(
     store: FactStore,
     user_id: int,
     op: FactOp,
     vector: tuple[float, ...],
-) -> None:
+    *,
+    source_kind: str = "dialogue",
+    source_ref: str | None = None,
+    note: Any = note_memory_extract,
+) -> str:
+    """Одна операция. ``replaced`` у файловых фактов пишется как ``added`` в метрике.
+
+    У счётчика файлов нет отдельной метки replace: записанный факт — это added.
+    """
     settings = get_settings()
     if await _is_duplicate(
         store,
@@ -319,13 +327,14 @@ async def _write_op(
         vector,
         ignore_id=op.replaces_id,
     ):
-        note_memory_extract("skipped")
-        return
+        note("skipped")
+        return "skipped"
     new = _new_fact(
         user_id,
         op.fact,
         vector,
-        source_kind="dialogue",
+        source_kind=source_kind,
+        source_ref=source_ref,
         confidence=op.confidence,
     )
     try:
@@ -333,13 +342,23 @@ async def _write_op(
             await store.replace(
                 op.replaces_id, new, facts_limit=settings.memory_facts_limit
             )
-            note_memory_extract("replaced")
-            return
+            note("replaced" if source_kind == "dialogue" else "added")
+            return "replaced"
         await store.add(new, facts_limit=settings.memory_facts_limit)
     except MemoryFactMissing:
-        note_memory_extract("invalid")
-        return
-    note_memory_extract("added")
+        note("invalid")
+        return "invalid"
+    note("added")
+    return "added"
+
+
+async def _write_op(
+    store: FactStore,
+    user_id: int,
+    op: FactOp,
+    vector: tuple[float, ...],
+) -> None:
+    await write_fact_op(store, user_id, op, vector)
 
 
 async def _is_duplicate(
@@ -361,6 +380,7 @@ def _new_fact(
     *,
     source_kind: str,
     confidence: float,
+    source_ref: str | None = None,
 ) -> NewFact:
     return NewFact(
         user_id=user_id,
@@ -368,6 +388,7 @@ def _new_fact(
         embedding=tuple(vector),
         embedding_model=get_settings().memory_embedding_model,
         source_kind=source_kind,
+        source_ref=source_ref,
         confidence=confidence,
     )
 

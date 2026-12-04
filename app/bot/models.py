@@ -131,9 +131,6 @@ def _reply_menu(assistant_name: str, topic_name: str) -> InlineKeyboardMarkup:
             )
         ],
     ]
-    memory = _memory_menu_row()
-    if memory is not None:
-        rows.append(memory)
     rows.append(
         [
             InlineKeyboardButton(
@@ -143,15 +140,6 @@ def _reply_menu(assistant_name: str, topic_name: str) -> InlineKeyboardMarkup:
         ]
     )
     return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-def _memory_menu_row() -> list[InlineKeyboardButton] | None:
-    """Кнопка «Память» только при включённой памяти."""
-    from app.infra.settings import get_settings
-
-    if not get_settings().memory_enabled:
-        return None
-    return [InlineKeyboardButton(text="Память", callback_data="menu:memory")]
 
 
 def _size_choices(model_id: str) -> tuple[str, ...]:

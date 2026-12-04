@@ -176,6 +176,32 @@ MEMORY_CLEANUP = Counter(
 )
 
 
+MEMORY_FILE_FACTS = Counter(
+    "memory_file_facts_total",
+    "Facts taken from a saved file. limited stops the run, invalid drops one window.",
+    ["result"],
+)
+
+MEMORY_FILE_FACTS_JOBS = Counter(
+    "memory_file_facts_jobs_total",
+    "File fact extraction jobs. skipped is a quiet no-op.",
+    ["status"],
+)
+
+
+def note_memory_file_facts(result: str) -> None:
+    """``added``, ``skipped``, ``limited`` или ``invalid``. Текст факта не пишется."""
+    if result not in {"added", "skipped", "limited", "invalid"}:
+        result = "invalid"
+    MEMORY_FILE_FACTS.labels(result=result).inc()
+
+
+def note_memory_file_facts_job(status: str) -> None:
+    if status not in {"done", "failed", "skipped"}:
+        status = "failed"
+    MEMORY_FILE_FACTS_JOBS.labels(status=status).inc()
+
+
 def note_memory_vision(result: str) -> None:
     if result not in {"ready", "failed", "rejected"}:
         result = "failed"

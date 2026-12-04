@@ -192,6 +192,7 @@ class RateLimiter:
         self._media_hits: dict[int, deque[float]] = defaultdict(deque)
         self._memory_extract_hits: dict[int, deque[float]] = defaultdict(deque)
         self._memory_ingest_hits: dict[int, deque[float]] = defaultdict(deque)
+        self._memory_file_facts_hits: dict[int, deque[float]] = defaultdict(deque)
         self._upload_hits: dict[str, dict[str, deque[float]]] = defaultdict(
             lambda: defaultdict(deque)
         )
@@ -277,6 +278,17 @@ class RateLimiter:
             user_id,
             operation="memory_extract",
             limit=get_settings().memory_extract_hourly_limit,
+            window=3600.0,
+        )
+
+    async def check_memory_file_facts_limit(self, user_id: int) -> bool:
+        """Скользящий час на кнопку «Выделить факты». True — слот занят."""
+        from app.infra.settings import get_settings
+
+        return await self._allow(
+            user_id,
+            operation="memory_file_facts",
+            limit=get_settings().memory_file_facts_hourly_limit,
             window=3600.0,
         )
 
@@ -619,6 +631,8 @@ class RateLimiter:
             return self._memory_extract_hits[user_id]
         if operation == "memory_ingest":
             return self._memory_ingest_hits[user_id]
+        if operation == "memory_file_facts":
+            return self._memory_file_facts_hits[user_id]
         raise ValueError(f"unknown rate limit operation {operation}")
 
     def _drop_hits(self, user_id: int, operation: str) -> None:
@@ -630,6 +644,8 @@ class RateLimiter:
             store = self._memory_extract_hits
         elif operation == "memory_ingest":
             store = self._memory_ingest_hits
+        elif operation == "memory_file_facts":
+            store = self._memory_file_facts_hits
         else:
             raise ValueError(f"unknown rate limit operation {operation}")
         store.pop(user_id, None)
@@ -652,6 +668,10 @@ class RateLimiter:
             self._prune(hits, now, 3600.0)
             if not hits:
                 self._memory_ingest_hits.pop(user_id, None)
+        for user_id, hits in list(self._memory_file_facts_hits.items()):
+            self._prune(hits, now, 3600.0)
+            if not hits:
+                self._memory_file_facts_hits.pop(user_id, None)
         windows = {
             "upload_read": UPLOAD_READ_WINDOW_SECONDS,
             "upload_write": UPLOAD_WRITE_WINDOW_SECONDS,

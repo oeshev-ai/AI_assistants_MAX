@@ -6,11 +6,12 @@ from pathlib import Path
 
 import pytest
 
+from app.llm.errors import AssistAIError
 from app.memory.file_storage import FakeFileStorage, NewMemoryFile, bind_file_store
 from app.memory.ingest import run_ingest
 from app.memory.save_flow import accept_save
 from app.memory.save_offer import put_offer, reset_offers
-from app.memory.vision import caption_prompt, validate_caption
+from app.memory.vision import caption_prompt, describe_image, validate_caption
 
 
 class _Bucket:
@@ -104,6 +105,137 @@ def _clean() -> None:
     yield
     reset_offers()
     bind_file_store(None)
+
+
+@pytest.mark.asyncio
+async def test_gemini_vision_does_not_disable_reasoning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_VISION_MODEL", "google/gemini-3.8-flash")
+
+    async def check_budget(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    async def record(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr("app.memory.vision.cost_tracker.check_budget", check_budget)
+    monkeypatch.setattr("app.memory.vision.cost_tracker.record", record)
+    calls: list[dict[str, object]] = []
+
+    class _Client(_Vision):
+        async def post_json(
+            self, path: str, payload: dict[str, object], *, provider: object
+        ) -> dict[str, object]:
+            del path, provider
+            calls.append(dict(payload))
+            return {
+                "choices": [{"message": {"content": self.text}}],
+                "usage": {
+                    "cost_rub": 0.02,
+                    "prompt_tokens": 20,
+                    "completion_tokens": 12,
+                },
+            }
+
+    caption = await describe_image(
+        _Client("На фото чашка."), b"jpeg", "image/jpeg", user_id=1
+    )
+    assert caption == "На фото чашка."
+    assert len(calls) == 1
+    assert "reasoning" not in calls[0]
+
+
+@pytest.mark.asyncio
+async def test_gemini_empty_content_uses_reasoning_caption(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_VISION_MODEL", "google/gemini-3.8-flash")
+
+    async def check_budget(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    async def record(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr("app.memory.vision.cost_tracker.check_budget", check_budget)
+    monkeypatch.setattr("app.memory.vision.cost_tracker.record", record)
+
+    class _Client(_Vision):
+        async def post_json(
+            self, path: str, payload: dict[str, object], *, provider: object
+        ) -> dict[str, object]:
+            del path, payload, provider
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": "",
+                            "reasoning_content": "На фото чашка на столе.",
+                        }
+                    }
+                ],
+                "usage": {
+                    "cost_rub": 0.02,
+                    "prompt_tokens": 20,
+                    "completion_tokens": 12,
+                },
+            }
+
+    caption = await describe_image(_Client(""), b"jpeg", "image/jpeg", user_id=1)
+    assert caption == "На фото чашка на столе."
+
+
+@pytest.mark.asyncio
+async def test_vision_retries_without_reasoning_when_model_rejects_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_VISION_MODEL", "deepseek/deepseek-v4.1-flash-1017")
+
+    async def check_budget(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    async def record(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr("app.memory.vision.cost_tracker.check_budget", check_budget)
+    monkeypatch.setattr("app.memory.vision.cost_tracker.record", record)
+    calls: list[dict[str, object]] = []
+
+    class _Client(_Vision):
+        async def post_json(
+            self, path: str, payload: dict[str, object], *, provider: object
+        ) -> dict[str, object]:
+            del path, provider
+            calls.append(dict(payload))
+            if "reasoning" in payload:
+                raise AssistAIError(
+                    "нельзя отключить размышление: уберите thinking/reasoning",
+                    status_code=400,
+                )
+            return {
+                "choices": [{"message": {"content": self.text}}],
+                "usage": {
+                    "cost_rub": 0.02,
+                    "prompt_tokens": 20,
+                    "completion_tokens": 12,
+                },
+            }
+
+    caption = await describe_image(
+        _Client("На фото чашка."), b"jpeg", "image/jpeg", user_id=1
+    )
+    assert caption == "На фото чашка."
+    assert "reasoning" in calls[0]
+    assert "reasoning" not in calls[1]
+
+
+def test_caption_keeps_a_long_description_within_the_limit() -> None:
+    text = "На фото " + ("подробность " * 40)
+    kept = validate_caption(text, max_chars=40)
+    assert kept is not None
+    assert len(kept) <= 40
+    assert kept.startswith("На фото")
 
 
 def test_caption_rejects_an_imperative_and_keeps_a_quoted_inscription() -> None:
@@ -243,6 +375,11 @@ async def test_duplicate_vision_bytes_are_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("MEMORY_ENABLED", "1")
+
+    async def _job(**_kwargs: object) -> str:
+        return "job-1"
+
+    monkeypatch.setattr("app.infra.job_queue.enqueue_memory_ingest", _job)
     data = b"same-photo"
     store = FakeFileStorage(dim=3)
     bucket = _Bucket(data)

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import tempfile
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Protocol
 
@@ -31,12 +32,23 @@ from app.memory.file_storage import (
 )
 from app.memory.ingest import run_ingest
 from app.memory.notices import watch_ingest
-from app.memory.parse import is_pdf_document, is_text_document
+from app.memory.parse import (
+    docx_signature_matches,
+    is_docx_document,
+    is_image_document,
+    is_pdf_document,
+    is_text_document,
+)
 from app.memory.save_offer import SaveOffer, peek_offer, take_offer
 
 logger = structlog.get_logger("memory.save")
 
 _SAVING = "Сохраняю…"
+# До конца загрузки в хранилище кнопка больше ничего не пишет.
+SAVING_PROGRESS = (
+    "Сохраняю файл в память. Большой файл может загружаться несколько минут — "
+    "напишу, когда он будет готов."
+)
 _DUPLICATE = "Уже сохранён"
 _DENIED = "Сохранить этот файл не получилось."
 
@@ -79,15 +91,10 @@ def _kind_ok(offer: SaveOffer) -> bool:
         return is_pdf_document(offer.mime, offer.filename)
     if offer.kind == "text":
         return is_text_document(offer.mime, offer.filename)
+    if offer.kind == "docx":
+        return is_docx_document(offer.mime, offer.filename)
     if offer.kind == "vision":
-        mime = offer.mime.casefold().split(";", 1)[0].strip()
-        return mime.startswith("image/") or Path(offer.filename).suffix.casefold() in {
-            ".jpg",
-            ".jpeg",
-            ".png",
-            ".webp",
-            ".gif",
-        }
+        return is_image_document(offer.mime, offer.filename)
     return False
 
 
@@ -99,6 +106,7 @@ async def accept_save(
     store: FileStore | None = None,
     assistant: object | None = None,
     now: float | None = None,
+    on_accepted: Callable[[], Awaitable[None]] | None = None,
 ) -> str:
     """Текст для чата. Чужой токен ничего не меняет."""
     settings = get_settings()
@@ -119,6 +127,9 @@ async def accept_save(
     if not _kind_ok(offer):
         note_memory_ingest("rejected")
         return failure_text("type")
+    if offer.kind == "docx" and not await _docx_bytes_ok(offer, storage):
+        note_memory_ingest("rejected")
+        return failure_text("type")
     if offer.kind == "scan":
         refusal = _scan_refusal(offer.data)
         if refusal is not None:
@@ -137,6 +148,11 @@ async def accept_save(
     taken = take_offer(token, now=now)
     if taken is None:
         return "Кнопка устарела. Пришлите файл ещё раз."
+    if on_accepted is not None:
+        try:
+            await on_accepted()
+        except Exception as exc:
+            logger.warning("memory_save_progress_failed", error=type(exc).__name__)
     try:
         return await _store_offer(
             taken,
@@ -168,9 +184,14 @@ async def _store_offer(
         note_memory_ingest("rejected")
         return f"Файл больше {settings.memory_file_max_mb} МБ."
     existing = await files.find_sha(user_id, digest)
-    if existing is not None:
+    if existing is not None and existing.status != "failed":
         note_memory_ingest("rejected")
         return _DUPLICATE
+    if existing is not None:
+        # Ошибочная карточка не готова и не должна закрывать повтор того же файла.
+        removed = await files.delete(user_id, existing.id)
+        if removed is not None:
+            await _drop(storage, removed.s3_key)
     if not await rate_limiter.check_memory_ingest_limit(user_id):
         note_memory_ingest("rejected")
         return failure_text("hourly")
@@ -265,6 +286,19 @@ async def _put_original(
         await storage.upload_file(
             object_key=key, file_path=str(path), content_type=mime
         )
+
+
+async def _docx_bytes_ok(offer: SaveOffer, storage: _Uploader) -> bool:
+    """Сигнатура до очереди. Несовпадение расширения и байтов — отказ."""
+    if offer.data is not None:
+        return docx_signature_matches(offer.data)
+    if not offer.s3_key:
+        return False
+    limit = get_settings().memory_file_max_mb * 1024 * 1024
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "source"
+        await storage.download_file(offer.s3_key, path, max_bytes=limit)
+        return docx_signature_matches(path.read_bytes())
 
 
 def _scan_refusal(data: bytes | None) -> str | None:

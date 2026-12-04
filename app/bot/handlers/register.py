@@ -5,6 +5,7 @@ from __future__ import annotations
 from app.bot import runtime as R
 from app.bot.constants import (
     EditAssistantSG,
+    MemoryFileSG,
     NewAssistantSG,
     NewTopicSG,
     RememberSG,
@@ -57,22 +58,34 @@ from app.bot.handlers.memory import (
     cmd_memory,
     cmd_remember,
     on_memory_delete,
+    on_memory_delete_ask,
     on_memory_done,
     on_memory_forget_ask,
     on_memory_forget_yes,
+    on_memory_home,
     on_memory_list,
     on_memory_page,
     on_memory_remember,
+    on_memory_remember_cancel,
+    on_memory_settings,
     on_menu_memory,
     sg_remember_text,
 )
 from app.bot.handlers.memory_files import (
+    on_memory_add_file,
+    on_memory_facts_ask,
+    on_memory_facts_cancel,
     on_memory_facts_tab,
+    on_memory_file_cancel,
     on_memory_file_delete,
+    on_memory_file_delete_ask,
+    on_memory_file_facts,
     on_memory_files_page,
     on_memory_files_tab,
     on_memory_save,
     on_memory_stats_tab,
+    sg_memory_facts_number,
+    sg_memory_file_wait,
 )
 from app.bot.handlers.presets import (
     on_preset_apply,
@@ -144,13 +157,34 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
     )
     dispatcher.callback_query.register(on_menu_memory, F.data == "menu:memory")
     dispatcher.callback_query.register(on_memory_page, F.data.startswith("mem:page:"))
+    dispatcher.callback_query.register(
+        on_memory_delete_ask, F.data.startswith("mem:askdel:")
+    )
     dispatcher.callback_query.register(on_memory_delete, F.data.startswith("mem:del:"))
     dispatcher.callback_query.register(
         on_memory_files_page, F.data.startswith("mem:fpage:")
     )
     dispatcher.callback_query.register(
+        on_memory_file_delete_ask, F.data.startswith("mem:askfdel:")
+    )
+    dispatcher.callback_query.register(
         on_memory_file_delete, F.data.startswith("mem:fdel:")
     )
+    dispatcher.callback_query.register(
+        on_memory_facts_cancel, F.data == "mem:facts:cancel"
+    )
+    dispatcher.callback_query.register(
+        on_memory_facts_ask, F.data.startswith("mem:facts:ask:")
+    )
+    dispatcher.callback_query.register(
+        on_memory_file_facts, F.data.startswith("mem:facts:")
+    )
+    dispatcher.callback_query.register(on_memory_add_file, F.data == "mem:file:add")
+    dispatcher.callback_query.register(
+        on_memory_file_cancel, F.data == "mem:file:cancel"
+    )
+    dispatcher.callback_query.register(on_memory_home, F.data == "mem:home")
+    dispatcher.callback_query.register(on_memory_settings, F.data == "mem:settings")
     dispatcher.callback_query.register(on_memory_files_tab, F.data == "mem:tab:files")
     dispatcher.callback_query.register(on_memory_facts_tab, F.data == "mem:tab:facts")
     dispatcher.callback_query.register(on_memory_stats_tab, F.data == "mem:tab:stats")
@@ -159,6 +193,9 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
     dispatcher.callback_query.register(on_memory_forget_yes, F.data == "mem:forget:yes")
     dispatcher.callback_query.register(on_memory_list, F.data == "mem:list")
     dispatcher.callback_query.register(on_memory_remember, F.data == "mem:remember")
+    dispatcher.callback_query.register(
+        on_memory_remember_cancel, F.data == "mem:remember:cancel"
+    )
     dispatcher.callback_query.register(on_memory_done, F.data == "mem:done")
     dispatcher.callback_query.register(
         on_assistants_page, F.data.startswith("asst_page:")
@@ -192,6 +229,10 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
     dispatcher.message.register(sg_new_topic_name, NewTopicSG.name, F.text)
     dispatcher.message.register(sg_rename_topic_name, RenameTopicSG.name, F.text)
     dispatcher.message.register(sg_remember_text, RememberSG.text, F.text)
+    dispatcher.message.register(sg_memory_file_wait, MemoryFileSG.upload, F.text)
+    dispatcher.message.register(
+        sg_memory_facts_number, MemoryFileSG.facts_number, F.text
+    )
     dispatcher.callback_query.register(on_asst_use, F.data.startswith("asst:use:"))
     dispatcher.callback_query.register(
         on_asst_del_ask, F.data.startswith("asst:del_ask:")

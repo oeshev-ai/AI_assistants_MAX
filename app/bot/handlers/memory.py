@@ -8,11 +8,13 @@ import app.bot.screens as screens
 from app.bot import runtime as R
 from app.bot.constants import (
     _SCREEN_MEMORY,
+    AssistantStorage,
     CallbackQuery,
     FSMContext,
     Message,
     logger,
 )
+from app.bot.models import _cancel_keyboard
 from app.bot.states import RememberSG
 from app.infra.settings import get_settings
 from app.llm.assist_ai import AssistAIClient
@@ -22,7 +24,8 @@ from app.memory.extractor import remember_explicit
 from app.memory.storage import FactStore
 
 _OFF = "Память выключена."
-_ASK = "Что запомнить? Одной фразой, до 300 символов.\n/cancel — отмена"
+_ASK = "Что запомнить? Одной фразой, до 300 символов."
+_REMEMBER_CANCEL = "mem:remember:cancel"
 _INVALID = "Не получилось запомнить. Нужна короткая фраза о вас, до 300 символов."
 _DB = "Не удалось открыть память. Попробуйте позже."
 _DB_CHANGE = "Не удалось изменить память. Попробуйте позже."
@@ -68,19 +71,11 @@ async def open_memory(
     page: int = 0,
     user_id: int | None = None,
 ) -> bool:
-    """Список фактов этого пользователя. Выключено — экран не открываем."""
+    """Меню памяти. Выключено — экран не открываем."""
+    del page, user_id
     if not _ready(memory_store) or memory_store is None:
         return False
-    # У callback автор сообщения — бот, владелец фактов — тот, кто нажал.
-    if user_id is None:
-        user_id = _actor(message)
-    try:
-        facts = await memory_store.list_active(user_id)
-    except Exception as exc:
-        logger.warning("memory_screen_failed", error=type(exc).__name__)
-        await message.answer("Не удалось открыть память. Попробуйте позже.")
-        return True
-    text, markup = screens._memory_markup(facts, page)
+    text, markup = screens._memory_home_markup()
     await R._upsert_screen(message, state, _SCREEN_MEMORY, text, markup)
     return True
 
@@ -107,7 +102,7 @@ async def cmd_memory(
     state: FSMContext,
     memory_store: FactStore | None = None,
 ) -> None:
-    """Открывает список. При выключенной памяти кнопки в меню нет, команда молчит коротко."""
+    """Открывает меню памяти. При выключенной памяти команда отвечает коротко."""
     if not await open_memory(message, state, memory_store):
         await message.answer(_OFF)
 
@@ -146,7 +141,7 @@ async def cmd_remember(
     if not body:
         await R._drop_flow(state)
         await state.set_state(RememberSG.text)
-        await message.answer(_ASK)
+        await message.answer(_ASK, reply_markup=_cancel_keyboard(_REMEMBER_CANCEL))
         return
     await _save(message, assistant, memory_store, body)
     await R._reset_flow(state)
@@ -165,7 +160,7 @@ async def sg_remember_text(
         return
     body = (message.text or "").strip()
     if not body:
-        await message.answer(_ASK)
+        await message.answer(_ASK, reply_markup=_cancel_keyboard(_REMEMBER_CANCEL))
         return
     await _save(message, assistant, memory_store, body)
     await R._reset_flow(state)
@@ -223,6 +218,29 @@ def _delete_target(data: str) -> tuple[int, str] | None:
     except ValueError:
         return None
     return int(page_raw), fact_id
+
+
+async def on_memory_delete_ask(
+    query: CallbackQuery,
+    memory_store: FactStore | None = None,
+) -> None:
+    """Спрашивает подтверждение. Сам факт ещё не удаляет."""
+    message = R._query_message(query)
+    if message is None or not _ready(memory_store):
+        await query.answer()
+        return
+    target = _delete_target((query.data or "").replace("mem:askdel:", "mem:del:", 1))
+    if target is None:
+        await query.answer("Факт не найден.", show_alert=True)
+        return
+    page, fact_id = target
+    await query.answer()
+    text, markup = screens._delete_confirm_markup(
+        "Удалить этот факт?",
+        f"mem:del:{page}:{fact_id}",
+        f"mem:page:{page}",
+    )
+    await R._edit_inline(message, text, markup)
 
 
 async def on_memory_delete(
@@ -308,8 +326,56 @@ async def on_memory_remember(
         return
     await R._drop_flow(state)
     await state.set_state(RememberSG.text)
+    await state.update_data({_SCREEN_MEMORY: message.message_id})
     await query.answer()
-    await message.answer(_ASK)
+    await R._edit_inline(message, _ASK, _cancel_keyboard(_REMEMBER_CANCEL))
+
+
+async def on_memory_remember_cancel(
+    query: CallbackQuery,
+    state: FSMContext,
+    memory_store: FactStore | None = None,
+) -> None:
+    """Отмена ввода фразы возвращает список фактов."""
+    message = R._query_message(query)
+    if message is None:
+        await query.answer()
+        return
+    await query.answer()
+    await R._drop_flow(state)
+    if not _ready(memory_store) or memory_store is None:
+        await message.answer(_OFF)
+        return
+    await _show(message, memory_store, query.from_user.id, 0)
+
+
+async def on_memory_home(
+    query: CallbackQuery,
+    state: FSMContext,
+    memory_store: FactStore | None = None,
+) -> None:
+    """Назад с фактов, файлов и сводки возвращает меню памяти."""
+    message = R._query_message(query)
+    if message is None:
+        await query.answer()
+        return
+    await query.answer()
+    if not await open_memory(message, state, memory_store, user_id=query.from_user.id):
+        await message.answer(_OFF)
+
+
+async def on_memory_settings(
+    query: CallbackQuery,
+    state: FSMContext,
+    assistant_storage: AssistantStorage,
+) -> None:
+    """Назад из меню памяти открывает настройки."""
+    message = R._query_message(query)
+    if message is None:
+        await query.answer()
+        return
+    await query.answer()
+    await R._open_settings(message, assistant_storage, state)
 
 
 async def on_memory_done(query: CallbackQuery, state: FSMContext) -> None:

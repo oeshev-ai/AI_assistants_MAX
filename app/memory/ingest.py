@@ -29,7 +29,13 @@ from app.memory.file_storage import (
     NewChunk,
     current_file_store,
 )
-from app.memory.parse import NoTextLayer, ParseFailed, pdf_pages, read_text_file
+from app.memory.parse import (
+    NoTextLayer,
+    ParseFailed,
+    docx_text,
+    pdf_pages,
+    read_text_file,
+)
 
 logger = structlog.get_logger("memory.ingest")
 
@@ -314,6 +320,11 @@ def _vision_images(
 def _pages(path: Path, kind: str) -> list[tuple[int | None, str]]:
     if kind == "pdf":
         return [(page, text) for page, text in pdf_pages(path)]
+    if kind == "docx":
+        text = docx_text(path).strip()
+        if not text:
+            raise EmptyDocument
+        return [(None, text)]
     if kind not in {"text", "transcript"}:
         raise ParseFailed
     text = read_text_file(path).strip()

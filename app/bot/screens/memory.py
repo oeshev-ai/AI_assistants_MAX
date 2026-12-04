@@ -1,4 +1,4 @@
-"""Экран фактов. Пять на страницу: весь список в одно сообщение не влезает."""
+"""Экраны памяти: меню, факты, файлы и сводка."""
 
 from __future__ import annotations
 
@@ -9,15 +9,10 @@ from app.bot.models import _confirm_row
 from app.max.types import InlineKeyboardButton, InlineKeyboardMarkup
 from app.memory.storage import StoredFact
 
-# Не PAGE_SIZE тем: у памяти свой потолок, иначе пять длинных фактов режутся.
-MEMORY_PAGE_SIZE = 5
+# Девять кнопок удаления — три ряда по три.
+MEMORY_PAGE_SIZE = 9
 
-_EMPTY = (
-    "Память пуста.\n\n"
-    "Запомнить фразу: /remember текст\n"
-    "или кнопка «Запомнить».\n"
-    "Список и удаление: /memory."
-)
+_EMPTY = "Память пуста.\n\nЗапомнить фразу: /remember текст\nили кнопка «Запомни»."
 _FORGET_TEXT = (
     "Удалить все сохранённые факты?\n"
     "Вместе с ними удалятся и сохранённые файлы.\n"
@@ -25,8 +20,7 @@ _FORGET_TEXT = (
 )
 _FILES_EMPTY = (
     "Сохранённых файлов нет.\n\n"
-    "Кнопка «Сохранить в память» появляется под ответом "
-    "на PDF, текст и расшифровку."
+    "Кнопка «Добавить файл» принимает PDF, DOCX, текст и изображения."
 )
 
 
@@ -49,50 +43,85 @@ def _fit_lines(lines: list[str]) -> str:
     return "\n".join(kept)
 
 
+def _number_rows(
+    buttons: list[InlineKeyboardButton],
+) -> list[list[InlineKeyboardButton]]:
+    """Кнопки корзины: не больше трёх в ряд."""
+    rows: list[list[InlineKeyboardButton]] = []
+    row: list[InlineKeyboardButton] = []
+    for button in buttons:
+        row.append(button)
+        if len(row) == 3:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    return rows
+
+
+def _pager_row(
+    current: int, total: int, prefix: str
+) -> list[InlineKeyboardButton] | None:
+    if total <= 1:
+        return None
+    pager: list[InlineKeyboardButton] = []
+    if current > 0:
+        pager.append(
+            InlineKeyboardButton(text="◀️", callback_data=f"{prefix}:{current - 1}")
+        )
+    if current < total - 1:
+        pager.append(
+            InlineKeyboardButton(text="▶️", callback_data=f"{prefix}:{current + 1}")
+        )
+    return pager or None
+
+
+def _back_row() -> list[InlineKeyboardButton]:
+    return [InlineKeyboardButton(text="Назад", callback_data="mem:home")]
+
+
+def _memory_home_markup() -> tuple[str, InlineKeyboardMarkup]:
+    rows = [
+        [InlineKeyboardButton(text="Факты", callback_data="mem:tab:facts")],
+        [InlineKeyboardButton(text="Файлы", callback_data="mem:tab:files")],
+        [InlineKeyboardButton(text="Сводка", callback_data="mem:tab:stats")],
+        [InlineKeyboardButton(text="Назад", callback_data="mem:settings")],
+    ]
+    return "Память", InlineKeyboardMarkup(inline_keyboard=rows)
+
+
 def _memory_text(facts: list[StoredFact], page: int) -> str:
     if not facts:
         return _EMPTY
     current, total, start = _page_bounds(len(facts), page)
     shown = facts[start : start + MEMORY_PAGE_SIZE]
-    lines = [f"Память. Страница {current + 1} из {total}", ""]
+    lines = ["Факты"]
+    if total > 1:
+        lines.append(f"Страница {current + 1} из {total}")
+    lines.append("")
     for offset, fact in enumerate(shown, start=1):
-        lines.append(f"{offset}. {fact.fact}")
+        source = " 📄 из файла" if fact.source_kind == "file" else ""
+        lines.append(f"{offset}. {fact.fact}{source}")
     return _fit_lines(lines)
 
 
 def _memory_keyboard(facts: list[StoredFact], page: int) -> InlineKeyboardMarkup:
     current, total, start = _page_bounds(len(facts), page)
     shown = facts[start : start + MEMORY_PAGE_SIZE]
-    rows: list[list[InlineKeyboardButton]] = []
-    for fact in shown:
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text="🗑 Удалить",
-                    callback_data=f"mem:del:{current}:{fact.id}",
-                )
-            ]
+    buttons = [
+        InlineKeyboardButton(
+            text=f"🗑 {offset}",
+            callback_data=f"mem:askdel:{current}:{fact.id}",
         )
-    if total > 1:
-        pager: list[InlineKeyboardButton] = []
-        if current > 0:
-            pager.append(
-                InlineKeyboardButton(text="◀️", callback_data=f"mem:page:{current - 1}")
-            )
-        if current < total - 1:
-            pager.append(
-                InlineKeyboardButton(text="▶️", callback_data=f"mem:page:{current + 1}")
-            )
-        if pager:
-            rows.append(pager)
-    rows.append([InlineKeyboardButton(text="Запомнить", callback_data="mem:remember")])
-    if facts:
-        rows.append(
-            [InlineKeyboardButton(text="Забудь всё", callback_data="mem:forget")]
-        )
-    rows.append([InlineKeyboardButton(text="Готово", callback_data="mem:done")])
-    rows.append([InlineKeyboardButton(text="Файлы", callback_data="mem:tab:files")])
-    rows.append([InlineKeyboardButton(text="Сводка", callback_data="mem:tab:stats")])
+        for offset, fact in enumerate(shown, start=1)
+    ]
+    rows = _number_rows(buttons)
+    pager = _pager_row(current, total, "mem:page")
+    if pager is not None:
+        rows.append(pager)
+    rows.append([InlineKeyboardButton(text="Забудь всё", callback_data="mem:forget")])
+    rows.append([InlineKeyboardButton(text="Запомни", callback_data="mem:remember")])
+    rows.append(_back_row())
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -100,6 +129,12 @@ def _memory_markup(
     facts: list[StoredFact], page: int
 ) -> tuple[str, InlineKeyboardMarkup]:
     return _memory_text(facts, page), _memory_keyboard(facts, page)
+
+
+def _delete_confirm_markup(
+    text: str, yes_data: str, cancel_data: str
+) -> tuple[str, InlineKeyboardMarkup]:
+    return text, _confirm_row("✅ Да, удалить", yes_data, cancel_data)
 
 
 def _memory_forget_markup() -> tuple[str, InlineKeyboardMarkup]:
@@ -132,11 +167,10 @@ def _files_text(files: Sequence[object], page: int, *, limit: int) -> str:
         return f"Файлов: 0/{limit}\n\n{_FILES_EMPTY}"
     current, total, start = _page_bounds(count, page)
     shown = files[start : start + MEMORY_PAGE_SIZE]
-    lines = [
-        f"Файлы. Страница {current + 1} из {total}",
-        f"Файлов: {count}/{limit}",
-        "",
-    ]
+    lines = ["Файлы"]
+    if total > 1:
+        lines.append(f"Страница {current + 1} из {total}")
+    lines.extend([f"Файлов: {count}/{limit}", ""])
     for offset, row in enumerate(shown, start=1):
         created = getattr(row, "created_at", None)
         when = created.strftime("%d.%m.%Y") if created is not None else ""
@@ -153,36 +187,39 @@ def _files_text(files: Sequence[object], page: int, *, limit: int) -> str:
 def _files_keyboard(files: Sequence[object], page: int) -> InlineKeyboardMarkup:
     current, total, start = _page_bounds(len(files), page)
     shown = files[start : start + MEMORY_PAGE_SIZE]
-    rows: list[list[InlineKeyboardButton]] = []
-    for row in shown:
+    buttons = [
+        InlineKeyboardButton(
+            text=f"🗑 {offset}",
+            callback_data=f"mem:askfdel:{current}:{getattr(row, 'id', '')}",
+        )
+        for offset, row in enumerate(shown, start=1)
+    ]
+    rows = _number_rows(buttons)
+    pager = _pager_row(current, total, "mem:fpage")
+    if pager is not None:
+        rows.append(pager)
+    rows.append(
+        [InlineKeyboardButton(text="Добавить файл", callback_data="mem:file:add")]
+    )
+    if _facts_action_enabled():
         rows.append(
             [
                 InlineKeyboardButton(
-                    text="🗑 Удалить",
-                    callback_data=f"mem:fdel:{current}:{getattr(row, 'id', '')}",
+                    text="Выделить факты",
+                    callback_data=f"mem:facts:ask:{current}",
                 )
             ]
         )
-    if total > 1:
-        pager: list[InlineKeyboardButton] = []
-        if current > 0:
-            pager.append(
-                InlineKeyboardButton(text="◀️", callback_data=f"mem:fpage:{current - 1}")
-            )
-        if current < total - 1:
-            pager.append(
-                InlineKeyboardButton(text="▶️", callback_data=f"mem:fpage:{current + 1}")
-            )
-        if pager:
-            rows.append(pager)
-    rows.append([InlineKeyboardButton(text="Факты", callback_data="mem:tab:facts")])
-    rows.append([InlineKeyboardButton(text="Сводка", callback_data="mem:tab:stats")])
-    if files:
-        rows.append(
-            [InlineKeyboardButton(text="Забудь всё", callback_data="mem:forget")]
-        )
-    rows.append([InlineKeyboardButton(text="Готово", callback_data="mem:done")])
+    rows.append(_back_row())
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _facts_action_enabled() -> bool:
+    """Одна кнопка «Выделить факты», когда выделение файлов включено."""
+    from app.infra.settings import get_settings
+
+    settings = get_settings()
+    return settings.memory_enabled and settings.memory_file_facts_enabled
 
 
 def _files_markup(
@@ -255,9 +292,5 @@ def _stats_markup(
         chunks=chunks,
         cleaned=cleaned,
     )
-    rows = [
-        [InlineKeyboardButton(text="Факты", callback_data="mem:tab:facts")],
-        [InlineKeyboardButton(text="Файлы", callback_data="mem:tab:files")],
-        [InlineKeyboardButton(text="Готово", callback_data="mem:done")],
-    ]
+    rows = [_back_row()]
     return text, InlineKeyboardMarkup(inline_keyboard=rows)

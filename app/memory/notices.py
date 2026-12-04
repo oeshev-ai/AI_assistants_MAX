@@ -25,14 +25,20 @@ class _Pending:
 
 
 _pending: list[_Pending] = []
+_facts_pending: list[_Pending] = []
 
 
 def reset_notices() -> None:
     _pending.clear()
+    _facts_pending.clear()
 
 
 def watch_ingest(chat_id: int, user_id: int, file_id: str) -> None:
     _pending.append(_Pending(chat_id=chat_id, user_id=user_id, file_id=file_id))
+
+
+def watch_file_facts(chat_id: int, user_id: int, file_id: str) -> None:
+    _facts_pending.append(_Pending(chat_id=chat_id, user_id=user_id, file_id=file_id))
 
 
 async def deliver_ingest_notices(bot: object) -> None:
@@ -66,6 +72,43 @@ async def deliver_ingest_notices(bot: object) -> None:
             status=row.status,
         )
     _pending[:] = still
+    await _deliver_fact_notices(bot, store)
+
+
+async def _deliver_fact_notices(bot: object, store: object) -> None:
+    from app.memory.file_facts import facts_notice
+
+    still: list[_Pending] = []
+    for item in list(_facts_pending):
+        try:
+            row = await store.get(item.user_id, item.file_id)  # type: ignore[attr-defined]
+        except Exception as exc:
+            logger.warning("memory_notice_read_failed", error=type(exc).__name__)
+            still.append(item)
+            continue
+        if row is None:
+            continue
+        state = str(getattr(row, "facts_status", "none"))
+        if state in {"none", "queued", "processing"}:
+            still.append(item)
+            continue
+        text = facts_notice(
+            str(row.filename),
+            status="done" if state == "done" else "failed",
+            added=int(getattr(row, "facts_count", 0)),
+        )
+        try:
+            await bot.send_message(item.chat_id, text)  # type: ignore[attr-defined]
+        except Exception as exc:
+            logger.warning("memory_notice_send_failed", error=type(exc).__name__)
+            still.append(item)
+            continue
+        logger.info(
+            "memory_file_facts_notice_sent",
+            file_id=item.file_id,
+            status=state,
+        )
+    _facts_pending[:] = still
 
 
 async def ingest_notice_loop(

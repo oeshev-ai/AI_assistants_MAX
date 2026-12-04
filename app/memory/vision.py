@@ -17,6 +17,7 @@ from app.infra.cost_tracker import (
     isolated_budget_reservation,
 )
 from app.infra.settings import get_settings
+from app.llm.errors import AssistAIError
 from app.llm.vision import build_image_content
 from app.memory.extractor import _IMPERATIVE_PREFIXES
 
@@ -43,26 +44,25 @@ def caption_prompt(caption_tokens: int) -> str:
 
 
 def validate_caption(text: str, *, max_chars: int) -> str | None:
-    """Одна строка описания или ``None``, если писать её нельзя."""
+    """Одна строка описания или ``None``, если писать её нельзя.
+
+    Слишком длинный ответ обрезается: отказ из-за длины терял уже оплаченное описание.
+    """
     cleaned = " ".join(text.split())
-    if not cleaned or len(cleaned) > max_chars:
+    if not cleaned:
         return None
     if any(unicodedata.category(char) == "Cc" for char in cleaned):
         return None
+    if len(cleaned) > max_chars:
+        trimmed = cleaned[:max_chars]
+        cleaned = trimmed.rsplit(" ", 1)[0] or trimmed
     folded = cleaned.casefold()
     if any(folded.startswith(prefix) for prefix in _IMPERATIVE_PREFIXES):
         return None
     return cleaned
 
 
-def _choice_text(data: dict[str, Any]) -> str:
-    choices = data.get("choices")
-    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
-        raise VisionFailed("vision")
-    message = choices[0].get("message")
-    if not isinstance(message, dict):
-        raise VisionFailed("vision")
-    content = message.get("content")
+def _content_text(content: object) -> str:
     if isinstance(content, str):
         return content
     if isinstance(content, list):
@@ -74,7 +74,38 @@ def _choice_text(data: dict[str, Any]) -> str:
             if isinstance(text, str):
                 parts.append(text)
         return "\n".join(parts)
-    raise VisionFailed("vision")
+    return ""
+
+
+def _choice_text(data: dict[str, Any]) -> str:
+    """Видимый ответ. Пустой content у думающей модели — хвост reasoning."""
+    choices = data.get("choices")
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        raise VisionFailed("vision")
+    message = choices[0].get("message")
+    if not isinstance(message, dict):
+        raise VisionFailed("vision")
+    visible = _content_text(message.get("content")).strip()
+    if visible:
+        return visible
+    for key in ("reasoning_content", "reasoning"):
+        extra = message.get(key)
+        if isinstance(extra, str) and extra.strip():
+            return extra
+    return ""
+
+
+def _allows_reasoning_off(model: str) -> bool:
+    """Gemini на Polza не даёт выключить thinking: поле в запрос не кладём."""
+    return "gemini" not in model.casefold()
+
+
+def _reasoning_off_rejected(exc: BaseException) -> bool:
+    """400 Polza: у модели нельзя выключить thinking/reasoning."""
+    if not isinstance(exc, AssistAIError) or exc.status_code != 400:
+        return False
+    text = exc.message.casefold()
+    return "reasoning" in text or "thinking" in text or "размышл" in text
 
 
 async def describe_image(
@@ -124,17 +155,30 @@ async def describe_image(
     try:
         async with isolated_budget_reservation():
             await cost_tracker.check_budget(user_id, estimated=estimated)
+            body: dict[str, object] = {
+                "model": model,
+                "messages": messages,
+                "temperature": 0,
+            }
+            if _allows_reasoning_off(model):
+                body["reasoning"] = {"effort": "none"}
             try:
-                payload = await post_json(
-                    _CHAT_PATH,
-                    {
-                        "model": model,
-                        "messages": messages,
-                        "temperature": 0,
-                        "reasoning": {"effort": "none"},
-                    },
-                    provider=provider,
-                )
+                try:
+                    payload = await post_json(
+                        _CHAT_PATH,
+                        body,
+                        provider=provider,
+                    )
+                except AssistAIError as exc:
+                    if not _reasoning_off_rejected(exc):
+                        raise
+                    logger.info("memory_vision_reasoning_kept", model=model)
+                    body.pop("reasoning", None)
+                    payload = await post_json(
+                        _CHAT_PATH,
+                        body,
+                        provider=provider,
+                    )
             except BudgetExceededError:
                 raise
             except Exception as exc:
@@ -177,5 +221,10 @@ async def describe_image(
     limit = int(settings.memory_vision_caption_tokens * settings.chars_per_token)
     caption = validate_caption(raw, max_chars=limit)
     if caption is None:
+        logger.info(
+            "memory_vision_caption_rejected",
+            chars=len(raw),
+            limit=limit,
+        )
         raise VisionFailed("vision_empty")
     return caption

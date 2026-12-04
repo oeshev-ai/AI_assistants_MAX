@@ -873,6 +873,26 @@ class Settings:
             raise ValueError(f"MEMORY_CLEANUP_CRON_HOUR={value} должен быть от 0 до 23")
         return value
 
+    @property
+    def memory_file_facts_enabled(self) -> bool:
+        return _strict_flag("MEMORY_FILE_FACTS_ENABLED", True)
+
+    @property
+    def memory_file_facts_max_chunks(self) -> int:
+        return _int_between("MEMORY_FILE_FACTS_MAX_CHUNKS", 60, 1, 400)
+
+    @property
+    def memory_file_facts_window_chars(self) -> int:
+        return _int_between("MEMORY_FILE_FACTS_WINDOW_CHARS", 6000, 100, 50000)
+
+    @property
+    def memory_file_facts_limit(self) -> int:
+        return _int_between("MEMORY_FILE_FACTS_LIMIT", 20, 1, 100)
+
+    @property
+    def memory_file_facts_hourly_limit(self) -> int:
+        return _int_at_least("MEMORY_FILE_FACTS_HOURLY_LIMIT", 5, 1)
+
 
 _SETTINGS = Settings()
 _snapshot: dict[str, object] | None = None

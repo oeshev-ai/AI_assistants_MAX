@@ -10,6 +10,7 @@ import pytest
 
 from app.bot.handlers import commands
 from app.bot.handlers.memory import (
+    _ASK,
     _DB,
     _DB_CHANGE,
     _DB_SAVE,
@@ -20,10 +21,18 @@ from app.bot.handlers.memory import (
     on_memory_forget_ask,
     on_memory_forget_yes,
     on_memory_page,
+    on_memory_remember,
     sg_remember_text,
 )
+from app.bot.handlers.memory_files import (
+    _ADD_PROMPT,
+    _ASK_NUMBER,
+    on_memory_add_file,
+    on_memory_facts_ask,
+)
 from app.bot.models import _reply_menu
-from app.bot.screens.memory import _memory_markup
+from app.bot.screens.memory import _memory_home_markup, _memory_markup
+from app.bot.screens.settings import _settings_hub_view
 from app.bot.states import RememberSG
 from app.max.fsm import FSMContext, MemoryStorage
 from app.max.types import Chat, Message, User
@@ -87,15 +96,69 @@ def test_memory_button_when_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MEMORY_ENABLED", "1")
     menu = _reply_menu("Стандартный", "Общая")
     payloads = [row[0].callback_data for row in menu.inline_keyboard]
-    labels = [row[0].text for row in menu.inline_keyboard]
-    assert payloads == [
-        "menu:assistants",
-        "menu:topics",
-        "menu:memory",
-        "menu:settings",
+    assert payloads == ["menu:assistants", "menu:topics", "menu:settings"]
+    profile = SimpleNamespace(name="Стандартный", icon="")
+    _text, hub = _settings_hub_view(profile)  # type: ignore[arg-type]
+    hub_rows = [(row[0].text, row[0].callback_data) for row in hub.inline_keyboard]
+    assert hub_rows[2] == ("📚 Каталог персон", "preset:list")
+    assert hub_rows[3] == ("Память", "menu:memory")
+    assert hub_rows[4][0] == "🟢Готово"
+    home_text, home = _memory_home_markup()
+    assert home_text == "Память"
+    assert [row[0].text for row in home.inline_keyboard] == [
+        "Факты",
+        "Файлы",
+        "Сводка",
+        "Назад",
     ]
-    assert labels[2] == "Память"
+    assert home.inline_keyboard[3][0].callback_data == "mem:settings"
     assert [item.command for item in memory_commands()] == ["memory", "remember"]
+
+
+@pytest.mark.asyncio
+async def test_remember_and_add_file_use_cancel_button(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_FILE_FACTS_ENABLED", "1")
+    edits: list[tuple[str, object]] = []
+
+    async def edit(_message: object, text: str, markup: object) -> None:
+        edits.append((text, markup))
+
+    monkeypatch.setattr("app.bot.handlers.memory.R._edit_inline", edit)
+    monkeypatch.setattr("app.bot.handlers.memory_files.R._edit_inline", edit)
+    state = FSMContext(MemoryStorage(), 70, 1)
+    message = _message(1)
+    await on_memory_remember(
+        _Query("mem:remember", 1, message),  # type: ignore[arg-type]
+        state,
+        memory_store=SimpleNamespace(),  # type: ignore[arg-type]
+    )
+    await on_memory_add_file(
+        _Query("mem:file:add", 1, message),  # type: ignore[arg-type]
+        state,
+        memory_store=SimpleNamespace(),  # type: ignore[arg-type]
+    )
+    await on_memory_facts_ask(
+        _Query("mem:facts:ask:0", 1, message),  # type: ignore[arg-type]
+        state,
+        memory_store=SimpleNamespace(),  # type: ignore[arg-type]
+    )
+    assert "/cancel" not in _ASK
+    assert "/cancel" not in _ADD_PROMPT
+    assert "/cancel" not in _ASK_NUMBER
+    assert [text for text, _markup in edits] == [_ASK, _ADD_PROMPT, _ASK_NUMBER]
+    buttons = [
+        markup.inline_keyboard[0][0]  # type: ignore[attr-defined]
+        for _text, markup in edits
+    ]
+    assert [button.text for button in buttons] == ["Отмена", "Отмена", "Отмена"]
+    assert [button.callback_data for button in buttons] == [
+        "mem:remember:cancel",
+        "mem:file:cancel",
+        "mem:facts:cancel",
+    ]
 
 
 @pytest.mark.asyncio
@@ -123,7 +186,7 @@ async def test_memory_off_does_not_read_store() -> None:
 async def test_list_is_paged_by_five(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MEMORY_ENABLED", "1")
     store, moment = _clock()
-    for index in range(6):
+    for index in range(10):
         await _add(store, moment, 1, f"факт {index}")
     edits: list[str] = []
 
@@ -134,10 +197,13 @@ async def test_list_is_paged_by_five(monkeypatch: pytest.MonkeyPatch) -> None:
     message = _message(1)
     facts = await store.list_active(1)
     first, markup = _memory_markup(facts, 0)
-    assert "факт 5" in first
+    assert "факт 9" in first
     assert "факт 0" not in first
-    assert sum(row[0].text == "🗑 Удалить" for row in markup.inline_keyboard) == 5
-    assert markup.inline_keyboard[5][0].callback_data == "mem:page:1"
+    trash = [button.text for row in markup.inline_keyboard for button in row]
+    assert trash[:9] == [f"🗑 {number}" for number in range(1, 10)]
+    assert markup.inline_keyboard[3][0].callback_data == "mem:page:1"
+    labels = [row[0].text for row in markup.inline_keyboard]
+    assert labels[-3:] == ["Забудь всё", "Запомни", "Назад"]
     query = _Query("mem:page:1", 1, message)
     await on_memory_page(query, memory_store=store)  # type: ignore[arg-type]
     assert "факт 0" in edits[0]

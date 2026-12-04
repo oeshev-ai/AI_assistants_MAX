@@ -40,7 +40,8 @@ def test_stats_text_has_counts_without_fact_text() -> None:
     assert "ошибка 1" in text
     assert "Фрагменты: 9" in text
     assert "секретный факт" not in text
-    assert markup.inline_keyboard[0][0].callback_data == "mem:tab:facts"
+    assert markup.inline_keyboard[0][0].text == "Назад"
+    assert markup.inline_keyboard[0][0].callback_data == "mem:home"
 
 
 @pytest.mark.asyncio

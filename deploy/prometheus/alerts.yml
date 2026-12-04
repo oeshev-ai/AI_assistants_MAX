@@ -47,6 +47,17 @@ groups:
             More than 5 file ingest failures in 15 minutes.
             Failed files stay marked failed; chat search skips them.
 
+      - alert: MemoryFileFactsFailures
+        expr: increase(memory_file_facts_jobs_total{status="failed"}[15m]) > 5
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memory file fact extraction failures"
+          description: |
+            More than 5 file fact extraction failures in 15 minutes.
+            The file stays saved; chat continues without the new facts.
+
       - alert: MemoryVisionFailures
         expr: increase(memory_vision_total{result="failed"}[15m]) > 5
         for: 15m

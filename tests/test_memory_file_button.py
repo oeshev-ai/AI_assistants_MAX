@@ -7,7 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from app.max.types import Chat, Message, User
+from app.bot.handlers.memory_files import accept_memory_photos
+from app.bot.states import MemoryFileSG
+from app.max.fsm import FSMContext, MemoryStorage
+from app.max.types import Chat, File, Message, User
 from app.memory.file_storage import FakeFileStorage, NewMemoryFile, bind_file_store
 from app.memory.save_flow import accept_save
 from app.memory.save_offer import put_offer, reset_offers
@@ -16,6 +19,7 @@ from app.memory.save_offer import put_offer, reset_offers
 class _Bucket:
     def __init__(self) -> None:
         self.objects: dict[str, bytes] = {}
+        self.deleted: list[str] = []
 
     async def upload_bytes(
         self, *, object_key: str, data: bytes, content_type: str
@@ -40,6 +44,7 @@ class _Bucket:
         destination.write_bytes(self.objects[object_key])
 
     async def delete_object(self, object_key: str) -> None:
+        self.deleted.append(object_key)
         self.objects.pop(object_key, None)
 
 
@@ -129,6 +134,52 @@ async def test_duplicate_file_is_refused(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 @pytest.mark.asyncio
+async def test_failed_file_can_be_saved_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    data = b"same-photo"
+    digest = hashlib.sha256(data).hexdigest()
+    store = FakeFileStorage(dim=3)
+    failed = await store.insert_queued(
+        NewMemoryFile(
+            user_id=1,
+            filename="photo.jpg",
+            mime="image/jpeg",
+            size_bytes=len(data),
+            sha256=digest,
+            s3_key="memory/1/old/photo.jpg",
+            kind="vision",
+        )
+    )
+    await store.mark_failed(1, failed.id, "vision_empty")
+
+    async def _job(**_kwargs: object) -> str:
+        return "job-1"
+
+    monkeypatch.setattr("app.infra.job_queue.enqueue_memory_ingest", _job)
+    bucket = _Bucket()
+    offer = put_offer(
+        user_id=1,
+        chat_id=70,
+        filename="photo.jpg",
+        mime="image/jpeg",
+        kind="vision",
+        size_bytes=len(data),
+        data=data,
+    )
+    text = await accept_save(
+        offer.token, 1, storage=bucket, store=store, assistant=None
+    )
+    assert text != "Уже сохранён"
+    assert await store.get(1, failed.id) is None
+    assert "memory/1/old/photo.jpg" in bucket.deleted
+    rows = await store.list_files(1)
+    assert len(rows) == 1
+    assert rows[0].status == "queued"
+
+
+@pytest.mark.asyncio
 async def test_save_callback_uses_owner(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -164,3 +215,107 @@ async def test_save_callback_uses_owner(
         _Query(), memory_files=FakeFileStorage(dim=3), s3_storage=_Bucket()
     )  # type: ignore[arg-type]
     assert sent == ["Сохранить этот файл не получилось."]
+
+
+@pytest.mark.asyncio
+async def test_save_callback_tells_user_before_upload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    from app.bot.handlers.memory_files import on_memory_save
+    from app.memory.save_flow import SAVING_PROGRESS
+
+    offer = put_offer(
+        user_id=5,
+        chat_id=70,
+        filename="notes.md",
+        mime="text/markdown",
+        kind="text",
+        size_bytes=4,
+        data=b"text",
+    )
+    order: list[str] = []
+
+    class _SlowBucket(_Bucket):
+        async def upload_bytes(
+            self, *, object_key: str, data: bytes, content_type: str
+        ) -> None:
+            order.append("upload")
+            await super().upload_bytes(
+                object_key=object_key, data=data, content_type=content_type
+            )
+
+    async def queued(**_kwargs: object) -> str:
+        order.append("enqueue")
+        return "job-1"
+
+    monkeypatch.setattr("app.infra.job_queue.enqueue_memory_ingest", queued)
+
+    class _Query:
+        data = f"mem:save:{offer.token}"
+        message = _message(5)
+        from_user = User(id=5)
+
+        async def answer(
+            self, text: str | None = None, show_alert: bool = False
+        ) -> None:
+            del text, show_alert
+
+    async def answer(text: str, **_kwargs: object) -> None:
+        order.append(text)
+
+    _Query.message.answer = answer  # type: ignore[method-assign]
+    await on_memory_save(
+        _Query(), memory_files=FakeFileStorage(dim=3), s3_storage=_SlowBucket()
+    )  # type: ignore[arg-type]
+    assert order[0] == SAVING_PROGRESS
+    assert order.index("upload") > 0
+    assert order[-1] == "enqueue"
+
+
+@pytest.mark.asyncio
+async def test_saved_photo_stops_waiting_for_a_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = FSMContext(MemoryStorage(), 70, 1)
+    await state.set_state(MemoryFileSG.upload)
+
+    async def download(*_args: object, **_kwargs: object) -> bytes:
+        return b"jpeg"
+
+    async def saved(*_args: object, **_kwargs: object) -> str:
+        return "Сохранено: 1 фрагментов"
+
+    opened: list[int] = []
+
+    async def files_screen(*_args: object, **_kwargs: object) -> None:
+        opened.append(1)
+
+    monkeypatch.setattr("app.bot.constants.download_telegram_file", download)
+    monkeypatch.setattr("app.bot.handlers.memory_files.accept_save", saved)
+    monkeypatch.setattr("app.bot.handlers.memory_files.open_files", files_screen)
+    sent: list[str] = []
+
+    async def answer(text: str, **_kwargs: object) -> None:
+        sent.append(text)
+
+    message = Message(
+        message_id="u1",
+        chat=Chat(id=70),
+        from_user=User(id=1),
+        photo=[
+            File("https://example/p.jpg", file_name="p.jpg", mime_type="image/jpeg")
+        ],
+    )
+    message.bot = object()  # type: ignore[assignment]
+    message.answer = answer  # type: ignore[method-assign]
+    await accept_memory_photos(
+        message,
+        state,
+        None,
+        object(),
+        FakeFileStorage(dim=3),
+    )
+    assert await state.get_state() is None
+    assert opened == [1]
+    assert sent == ["Сохранено: 1 фрагментов"]

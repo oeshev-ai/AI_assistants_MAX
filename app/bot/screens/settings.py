@@ -392,12 +392,25 @@ def _settings_hub_view(profile: AssistantProfile) -> tuple[str, InlineKeyboardMa
                 callback_data="preset:list",
             )
         ],
+    ]
+    from app.infra.settings import get_settings
+
+    if get_settings().memory_enabled:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text="Память",
+                    callback_data="menu:memory",
+                )
+            ]
+        )
+    rows.append(
         [
             InlineKeyboardButton(
                 text="🟢Готово", callback_data="settings:close", style="success"
             )
-        ],
-    ]
+        ]
+    )
     return text, InlineKeyboardMarkup(inline_keyboard=rows)
 
 

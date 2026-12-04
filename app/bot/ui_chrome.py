@@ -51,6 +51,7 @@ from app.bot.models import (  # noqa: F401
     _tts_voices_for,
     _vision_model_of,
 )
+from app.bot.states import MemoryFileSG
 from app.max.types import MessageId, is_message_id
 
 
@@ -272,7 +273,13 @@ class _CleanChat(BaseMiddleware):
         try:
             if isinstance(event, Message) and isinstance(state, FSMContext):
                 current = await state.get_state()
-                if current is not None and (event.photo or event.document):
+                # «Добавить файл» как раз ждёт фото или документ.
+                waiting_file = current == MemoryFileSG.upload.state
+                if (
+                    current is not None
+                    and not waiting_file
+                    and (event.photo or event.document)
+                ):
                     keep = _KEEP_OUTGOING.set(True)
                     try:
                         await event.answer(
@@ -398,9 +405,16 @@ async def _upsert_screen(
     bot = message.bot
     screen_id = data.get(key)
     menu_id = data.get(_MENU_ANCHOR)
+    pressed = getattr(message, "message_id", None)
+    # Кнопка на уже открытом экране заменяет этот пузырь, даже если ключ другой.
+    owns_screen = is_message_id(pressed) and any(
+        data.get(item) == pressed for item in _SCREEN_KEYS
+    )
     target: MessageId | None = None
     reused_menu = False
-    if is_message_id(screen_id):
+    if owns_screen:
+        target = pressed
+    elif is_message_id(screen_id):
         target = screen_id
     elif is_message_id(menu_id):
         target = menu_id
@@ -419,11 +433,15 @@ async def _upsert_screen(
             if "message is not modified" in lowered:
                 if reused_menu:
                     await _promote_menu_to_screen(message, state, key, data, target)
+                elif owns_screen and data.get(key) != target:
+                    await state.update_data({key: target})
                 return
             logger.warning("Не удалось обновить экран: %s", exc)
         else:
             if reused_menu:
                 await _promote_menu_to_screen(message, state, key, data, target)
+            elif owns_screen and data.get(key) != target:
+                await state.update_data({key: target})
             return
 
     await _drop_menu_anchor(message, state)

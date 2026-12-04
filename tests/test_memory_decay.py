@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.memory.cleanup import run_cleanup
+from app.memory.cleanup import memory_cleanup_task, run_cleanup
 from app.memory.file_storage import FakeFileStorage, NewMemoryFile
 from app.memory.storage import FakeMemoryStorage, NewFact
 
@@ -129,4 +129,60 @@ async def test_decay_disabled_deletes_nothing(monkeypatch: pytest.MonkeyPatch) -
         now=moment + timedelta(days=400),
     )
     assert counts == {}
+    assert len(await facts.list_active(1)) == 1
+
+
+@pytest.mark.asyncio
+async def test_superseded_explicit_is_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_DECAY_ENABLED", "1")
+    moment = datetime(2024, 1, 1, tzinfo=UTC)
+    facts = FakeMemoryStorage(dim=3, clock=lambda: moment)
+    files = FakeFileStorage(dim=3, clock=lambda: moment)
+    old = await facts.add(
+        _fact(1, "Пользователь жил в Омске", "explicit"), facts_limit=20
+    )
+    await facts.replace(
+        old.id,
+        _fact(1, "Пользователь живёт в Томске", "explicit"),
+        facts_limit=20,
+    )
+    dialogue = await facts.add(
+        _fact(1, "Пользователь смотрит кино", "dialogue"), facts_limit=20
+    )
+    await facts.replace(
+        dialogue.id,
+        _fact(1, "Пользователь смотрит театр", "dialogue"),
+        facts_limit=20,
+    )
+    counts = await run_cleanup(
+        facts,
+        files,
+        None,
+        now=moment + timedelta(days=200),
+    )
+    assert counts["superseded"] == 1
+    _active, superseded = await facts.summary(1)
+    assert superseded == 1
+    texts = {item.fact for item in await facts.list_active(1)}
+    assert texts == {"Пользователь живёт в Томске"}
+
+
+@pytest.mark.asyncio
+async def test_cleanup_task_reads_stores_from_ctx(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_DECAY_ENABLED", "1")
+    assert await memory_cleanup_task({}) == {}
+    moment = datetime(2024, 1, 1, tzinfo=UTC)
+    facts = FakeMemoryStorage(dim=3, clock=lambda: moment)
+    files = FakeFileStorage(dim=3, clock=lambda: moment)
+    await facts.add(_fact(1, "Пользователь пьёт чай", "explicit"), facts_limit=20)
+    result = await memory_cleanup_task(
+        {"memory_facts": facts, "memory_files": files, "s3": None}
+    )
+    assert result["fact_decay"] == 0
     assert len(await facts.list_active(1)) == 1

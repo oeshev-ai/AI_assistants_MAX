@@ -700,3 +700,26 @@ async def enqueue_memory_ingest(
         "arq_job_enqueued", task="ingest_file_task", job_id=job.job_id, file_id=file_id
     )
     return str(job.job_id)
+
+
+async def enqueue_memory_file_facts(*, file_id: str, user_id: int) -> str | None:
+    """Ставит выделение фактов. ``None`` — очереди нет, вызывающий делает работу сам.
+
+    В аргументах только id. Текст файла в Redis не кладётся.
+    """
+    if not is_queue_enabled() or _pool is None:
+        return None
+    try:
+        job = await _pool.enqueue_job("extract_file_facts_task", file_id, user_id)
+    except Exception as exc:
+        logger.warning("arq_file_facts_enqueue_failed", error=type(exc).__name__)
+        raise _arq_enqueue_failed("extract_file_facts_task") from exc
+    if job is None:
+        raise _arq_enqueue_failed("extract_file_facts_task")
+    logger.info(
+        "arq_job_enqueued",
+        task="extract_file_facts_task",
+        job_id=job.job_id,
+        file_id=file_id,
+    )
+    return str(job.job_id)

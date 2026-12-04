@@ -36,3 +36,10 @@ class RememberSG(StatesGroup):
     """Ожидание текста, который нужно запомнить без экстрактора."""
 
     text = State()
+
+
+class MemoryFileSG(StatesGroup):
+    """Ожидание файла для памяти или номера файла для выделения фактов."""
+
+    upload = State()
+    facts_number = State()

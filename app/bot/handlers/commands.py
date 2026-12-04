@@ -19,13 +19,16 @@ from app.bot.constants import (
     logger,
 )
 from app.bot.handlers.memory import open_memory
+from app.bot.handlers.memory_files import open_files
 from app.bot.states import (
     EditAssistantSG,
+    MemoryFileSG,
     NewAssistantSG,
     NewTopicSG,
     RememberSG,
     RenameTopicSG,
 )
+from app.memory.file_storage import FileStore
 from app.memory.storage import FactStore
 from app.storage.pending_media import PendingMediaStorage
 
@@ -81,6 +84,7 @@ async def cmd_cancel(
     topic_storage: TopicHistoryStorage,
     pending_media: PendingMediaStorage,
     memory_store: FactStore | None = None,
+    memory_files: FileStore | None = None,
 ) -> None:
     """Сбрасывает текущий пошаговый ввод. Без шага отвечает, что отменять нечего."""
     user_id = message.from_user.id if message.from_user else message.chat.id
@@ -115,6 +119,10 @@ async def cmd_cancel(
         NewTopicSG.name.state,
     }
     return_to_memory = current == RememberSG.text.state
+    return_to_files = current in {
+        MemoryFileSG.upload.state,
+        MemoryFileSG.facts_number.state,
+    }
     await R._reset_flow(state)
     if return_to_settings:
         await R._open_settings(message, assistant_storage, state)
@@ -123,6 +131,12 @@ async def cmd_cancel(
     elif return_to_memory:
         opened = await open_memory(message, state, memory_store)
         if not opened:
+            await message.answer("Отменено.")
+    elif return_to_files:
+        user_id = message.from_user.id if message.from_user else message.chat.id
+        if memory_files is not None and memory_store is not None:
+            await open_files(message, state, memory_files, user_id=user_id)
+        else:
             await message.answer("Отменено.")
 
 

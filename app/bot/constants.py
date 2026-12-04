@@ -247,6 +247,7 @@ MSG_PROFILE = "⚠️ Не удалось прочитать профиль пе
 
 from app.bot.states import (
     EditAssistantSG,
+    MemoryFileSG,
     NewAssistantSG,
     NewTopicSG,
     RememberSG,

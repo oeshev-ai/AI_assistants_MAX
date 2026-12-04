@@ -1,4 +1,6 @@
-"""Ежедневная очистка. Явные факты и готовые файлы не удаляются.
+"""Ежедневная очистка. Явные факты, в том числе замещённые, и готовые файлы не удаляются.
+
+Факты из файла затухают по тем же срокам, что факты из диалога.
 
 Без воркера cron не запускается: бот задачу не ставит. ``MEMORY_DECAY_ENABLED=0``
 выключает все удаления. В лог попадают только счётчики.
@@ -137,13 +139,16 @@ async def _drop_orphans(
     listed = await blobs.list_prefix("memory/")
     if listed is None:
         return 0
-    known = await files.list_s3_keys()
     cutoff = now - _ORPHAN_AGE
+    aged = [
+        key
+        for key, modified in listed
+        if key.startswith("memory/") and _aware(modified) < cutoff
+    ]
+    known = await files.s3_keys_among(aged)
     removed = 0
-    for key, modified in listed:
-        if not key.startswith("memory/") or key in known:
-            continue
-        if _aware(modified) >= cutoff:
+    for key in aged:
+        if key in known:
             continue
         try:
             await blobs.delete_object(key)
@@ -162,13 +167,6 @@ async def memory_cleanup_task(ctx: dict[str, Any]) -> dict[str, int]:
         return {}
     files = ctx.get("memory_files")
     facts = ctx.get("memory_facts")
-    if facts is None and files is not None:
-        pool = getattr(files, "_pool", None)
-        dim = getattr(files, "_dim", None)
-        if pool is not None and isinstance(dim, int):
-            from app.memory.storage import MemoryFactStorage
-
-            facts = MemoryFactStorage(pool, dim=dim)
     if facts is None or files is None:
         logger.info("memory_cleanup_skipped", reason="unconfigured")
         return {}

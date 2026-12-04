@@ -14,17 +14,21 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from dataclasses import replace as replace_file
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import asyncpg
 import structlog
 
 from app.memory.storage import vector_literal
 
+if TYPE_CHECKING:
+    from app.memory.storage import MemoryFactStorage
+
 logger = structlog.get_logger("memory.files")
 
-_KINDS = frozenset({"pdf", "text", "transcript", "vision", "scan"})
+_KINDS = frozenset({"pdf", "text", "transcript", "vision", "scan", "docx"})
 _STATUSES = frozenset({"queued", "processing", "ready", "failed"})
+_FACT_STATUSES = frozenset({"none", "queued", "processing", "done", "failed"})
 _WORD = re.compile(r"\w+", re.UNICODE)
 
 
@@ -63,6 +67,8 @@ class StoredFile:
     chunks_count: int
     created_at: datetime
     ready_at: datetime | None
+    facts_status: str = "none"
+    facts_count: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,7 +128,17 @@ class FileStore(Protocol):
 
     async def delete_failed_before(self, before: datetime) -> list[str]: ...
 
-    async def list_s3_keys(self) -> set[str]: ...
+    async def s3_keys_among(self, keys: Sequence[str]) -> set[str]: ...
+
+    async def list_chunk_texts(self, user_id: int, file_id: str) -> list[str]: ...
+
+    async def claim_facts(self, user_id: int, file_id: str) -> bool: ...
+
+    async def mark_facts_processing(self, user_id: int, file_id: str) -> bool: ...
+
+    async def finish_facts(
+        self, user_id: int, file_id: str, *, status: str, count: int
+    ) -> None: ...
 
     async def close(self) -> None: ...
 
@@ -262,6 +278,46 @@ class FakeFileStorage:
         _publish(self)
         return len(chunks)
 
+    async def list_chunk_texts(self, user_id: int, file_id: str) -> list[str]:
+        row = self._files.get(file_id)
+        if row is None or row.user_id != user_id:
+            return []
+        rows = [item for item in self._chunks if item.file_id == file_id]
+        rows.sort(key=lambda item: item.ord)
+        return [item.content for item in rows]
+
+    async def claim_facts(self, user_id: int, file_id: str) -> bool:
+        """Готовый файл и статус none/done/failed. Ноль строк — уже идёт разбор."""
+        row = self._files.get(file_id)
+        if (
+            row is None
+            or row.user_id != user_id
+            or row.status != "ready"
+            or row.facts_status not in {"none", "done", "failed"}
+        ):
+            return False
+        self._files[file_id] = _replace(row, facts_status="queued")
+        return True
+
+    async def mark_facts_processing(self, user_id: int, file_id: str) -> bool:
+        row = self._files.get(file_id)
+        if row is None or row.user_id != user_id or row.facts_status != "queued":
+            return False
+        self._files[file_id] = _replace(row, facts_status="processing")
+        return True
+
+    async def finish_facts(
+        self, user_id: int, file_id: str, *, status: str, count: int
+    ) -> None:
+        if status not in {"done", "failed"}:
+            raise ValueError("guard_facts_status")
+        row = self._files.get(file_id)
+        if row is None or row.user_id != user_id:
+            return
+        self._files[file_id] = _replace(
+            row, facts_status=status, facts_count=max(0, count)
+        )
+
     async def get(self, user_id: int, file_id: str) -> StoredFile | None:
         row = self._files.get(file_id)
         if row is None or row.user_id != user_id:
@@ -346,8 +402,9 @@ class FakeFileStorage:
             _publish(self)
         return keys
 
-    async def list_s3_keys(self) -> set[str]:
-        return {row.s3_key for row in self._files.values()}
+    async def s3_keys_among(self, keys: Sequence[str]) -> set[str]:
+        known = {row.s3_key for row in self._files.values()}
+        return {key for key in keys if key in known}
 
     async def close(self) -> None:
         return None
@@ -373,6 +430,8 @@ def _replace(row: StoredFile, **changes: Any) -> StoredFile:
     updated = replace_file(row, **changes)
     if updated.status not in _STATUSES:
         raise ValueError("guard_file_status")
+    if updated.facts_status not in _FACT_STATUSES:
+        raise ValueError("guard_facts_status")
     return updated
 
 
@@ -390,7 +449,7 @@ def _set_gauges(files: int, chunks: int) -> None:
 
 _FILE_COLUMNS = """
 id::text AS id, user_id, filename, mime, size_bytes, sha256, s3_key, kind,
-status, error_code, chunks_count, created_at, ready_at
+status, error_code, chunks_count, created_at, ready_at, facts_status, facts_count
 """
 
 
@@ -412,6 +471,15 @@ class PostgresFileStorage:
         self._pool = pool
         self._dim = dim
         self._owns_pool = owns_pool
+
+    @property
+    def pool(self) -> asyncpg.Pool:
+        """Общий пул воркера. Закрывает его только хранилище файлов."""
+        return self._pool
+
+    @property
+    def embedding_dim(self) -> int:
+        return self._dim
 
     async def count_for(self, user_id: int) -> int:
         async with self._pool.acquire() as conn:
@@ -546,6 +614,79 @@ class PostgresFileStorage:
         await self.publish_counts()
         return len(chunks)
 
+    async def list_chunk_texts(self, user_id: int, file_id: str) -> list[str]:
+        try:
+            file_uuid = uuid.UUID(file_id)
+        except ValueError:
+            return []
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT content FROM memory_chunks
+                WHERE file_id = $1::uuid AND user_id = $2
+                ORDER BY ord
+                """,
+                file_uuid,
+                user_id,
+            )
+        return [str(row["content"]) for row in rows]
+
+    async def claim_facts(self, user_id: int, file_id: str) -> bool:
+        """Один переход в queued. Повтор, пока статус queued/processing, не берётся."""
+        try:
+            file_uuid = uuid.UUID(file_id)
+        except ValueError:
+            return False
+        async with self._pool.acquire() as conn:
+            status = await conn.execute(
+                """
+                UPDATE memory_files SET facts_status = 'queued'
+                WHERE id = $1::uuid AND user_id = $2 AND status = 'ready'
+                  AND facts_status IN ('none', 'done', 'failed')
+                """,
+                file_uuid,
+                user_id,
+            )
+        return _rowcount(status) == 1
+
+    async def mark_facts_processing(self, user_id: int, file_id: str) -> bool:
+        try:
+            file_uuid = uuid.UUID(file_id)
+        except ValueError:
+            return False
+        async with self._pool.acquire() as conn:
+            status = await conn.execute(
+                """
+                UPDATE memory_files SET facts_status = 'processing'
+                WHERE id = $1::uuid AND user_id = $2 AND facts_status = 'queued'
+                """,
+                file_uuid,
+                user_id,
+            )
+        return _rowcount(status) == 1
+
+    async def finish_facts(
+        self, user_id: int, file_id: str, *, status: str, count: int
+    ) -> None:
+        if status not in {"done", "failed"}:
+            raise ValueError("guard_facts_status")
+        try:
+            file_uuid = uuid.UUID(file_id)
+        except ValueError:
+            return
+        async with self._pool.acquire() as conn:
+            await conn.execute(
+                """
+                UPDATE memory_files
+                SET facts_status = $3, facts_count = $4
+                WHERE id = $1::uuid AND user_id = $2
+                """,
+                file_uuid,
+                user_id,
+                status,
+                max(0, count),
+            )
+
     async def get(self, user_id: int, file_id: str) -> StoredFile | None:
         try:
             file_uuid = uuid.UUID(file_id)
@@ -674,10 +815,20 @@ class PostgresFileStorage:
         await self.publish_counts()
         return [str(row["s3_key"]) for row in rows]
 
-    async def list_s3_keys(self) -> set[str]:
+    async def s3_keys_among(self, keys: Sequence[str]) -> set[str]:
+        """Какие из переданных ключей есть в базе. Полный список файлов не читается."""
+        if not keys:
+            return set()
+        found: set[str] = set()
         async with self._pool.acquire() as conn:
-            rows = await conn.fetch("SELECT s3_key FROM memory_files")
-        return {str(row["s3_key"]) for row in rows}
+            for offset in range(0, len(keys), 500):
+                chunk = list(keys[offset : offset + 500])
+                rows = await conn.fetch(
+                    "SELECT s3_key FROM memory_files WHERE s3_key = ANY($1::text[])",
+                    chunk,
+                )
+                found.update(str(row["s3_key"]) for row in rows)
+        return found
 
     async def publish_counts(self) -> None:
         try:
@@ -718,6 +869,8 @@ def _file_from_row(row: Any) -> StoredFile:
         chunks_count=int(row["chunks_count"]),
         created_at=row["created_at"],
         ready_at=ready,
+        facts_status=str(row["facts_status"]),
+        facts_count=int(row["facts_count"]),
     )
 
 
@@ -757,6 +910,21 @@ def file_store_for(fact_store: object) -> PostgresFileStorage | None:
     if not isinstance(fact_store, MemoryFactStorage):
         return None
     return PostgresFileStorage(pool, dim=dim)
+
+
+async def open_worker_memory() -> tuple[
+    PostgresFileStorage | None, MemoryFactStorage | None
+]:
+    """Файлы и факты на одном пуле воркера. Миграции не запускаются.
+
+    Пул закрывает хранилище файлов. Хранилище фактов тот же пул не закрывает.
+    """
+    files = await open_ingest_store()
+    if files is None:
+        return None, None
+    from app.memory.storage import MemoryFactStorage
+
+    return files, MemoryFactStorage(files.pool, dim=files.embedding_dim)
 
 
 async def open_ingest_store() -> PostgresFileStorage | None:

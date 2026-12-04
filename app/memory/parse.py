@@ -52,6 +52,16 @@ class ParseFailed(Exception):
     """Файл не открылся. Подробности в лог не кладём: там бывает содержимое."""
 
 
+_IMAGE_SUFFIXES = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
+
+
+def is_image_document(mime: str, filename: str) -> bool:
+    lowered = mime.casefold().split(";", 1)[0].strip()
+    if lowered.startswith("image/"):
+        return True
+    return Path(filename).suffix.casefold() in _IMAGE_SUFFIXES
+
+
 def is_text_document(mime: str, filename: str) -> bool:
     lowered = mime.casefold().split(";", 1)[0].strip()
     if lowered.startswith("text/"):
@@ -67,6 +77,66 @@ def is_pdf_document(mime: str, filename: str) -> bool:
     if lowered == "application/pdf":
         return True
     return Path(filename).suffix.casefold() == ".pdf"
+
+
+_DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+_ZIP_LOCAL = b"PK\x03\x04"
+
+
+def is_docx_document(mime: str, filename: str) -> bool:
+    lowered = mime.casefold().split(";", 1)[0].strip()
+    if lowered == _DOCX_MIME:
+        return True
+    return Path(filename).suffix.casefold() == ".docx"
+
+
+def docx_signature_matches(data: bytes) -> bool:
+    """DOCX — это ZIP с ``word/document.xml``.
+
+    Расширение или MIME без этой сигнатуры в очередь не попадают:
+    чужой файл под именем .docx разбираться не должен.
+    """
+    if not data.startswith(_ZIP_LOCAL):
+        return False
+    import zipfile
+    from io import BytesIO
+
+    try:
+        with zipfile.ZipFile(BytesIO(data)) as archive:
+            names = {name.replace("\\", "/") for name in archive.namelist()}
+    except zipfile.BadZipFile:
+        return False
+    return "word/document.xml" in names
+
+
+def docx_text(path: Path) -> str:
+    """Абзацы и строки таблиц в порядке документа. Страниц у DOCX нет."""
+    try:
+        from docx import Document
+        from docx.oxml.table import CT_Tbl
+        from docx.oxml.text.paragraph import CT_P
+        from docx.table import Table
+        from docx.text.paragraph import Paragraph
+    except ImportError as exc:
+        raise ParseFailed from exc
+    try:
+        document = Document(str(path))
+        parts: list[str] = []
+        for child in document.element.body.iterchildren():
+            if isinstance(child, CT_P):
+                text = Paragraph(child, document).text.strip()
+                if text:
+                    parts.append(text)
+            elif isinstance(child, CT_Tbl):
+                table = Table(child, document)
+                for row in table.rows:
+                    cells = [cell.text.strip() for cell in row.cells]
+                    line = " | ".join(cell for cell in cells if cell)
+                    if line:
+                        parts.append(line)
+    except Exception as exc:
+        raise ParseFailed from exc
+    return "\n\n".join(parts)
 
 
 def decode_text(data: bytes) -> str:
