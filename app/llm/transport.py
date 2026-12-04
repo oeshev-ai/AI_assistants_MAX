@@ -417,6 +417,28 @@ class ProviderTransportMixin:
         if failed:
             raise AssistAIError("; ".join(details))
 
+    def get_provider(self, provider_id: str) -> ProviderConfig:
+        """Зарегистрированный провайдер. Неизвестный id — ``KeyError``."""
+        return self._registry.get(provider_id)
+
+    async def post_json(
+        self,
+        path: str,
+        payload: dict[str, Any],
+        *,
+        timeout: httpx.Timeout | None = None,
+        provider: ProviderConfig | None = None,
+        operation: str = "text",
+    ) -> dict[str, Any]:
+        """POST JSON. Память ходит сюда, не в ``_post_json``."""
+        return await self._post_json(
+            path,
+            payload,
+            timeout=timeout,
+            provider=provider,
+            operation=operation,
+        )
+
     async def _post_json(
         self,
         path: str,

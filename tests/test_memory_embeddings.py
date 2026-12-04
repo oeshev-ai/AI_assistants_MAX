@@ -9,6 +9,7 @@ import pytest
 import respx
 from prometheus_client import REGISTRY
 
+from app.infra.circuit_breaker import CircuitState, get_breaker
 from app.infra.cost_tracker import CostTracker
 from app.llm.assist_ai import AssistAIClient, AssistAIError
 from app.memory.embeddings import MemoryEmbeddings
@@ -108,6 +109,31 @@ async def test_token_estimate_uses_polza_multiplier(
         )
         await MemoryEmbeddings(client).embed(["текст"])
     assert _sample("usage") == pytest.approx(before + expected * 0.39)
+
+
+@pytest.mark.parametrize("status", [400, 401, 404])
+async def test_client_4xx_does_not_open_polza_breaker(
+    multi_client_factory: Callable[..., AssistAIClient],
+    _dim4: None,
+    status: int,
+) -> None:
+    """Неверный model id — быстрый 4xx. Порог breaker эмбеддинги не закрывает."""
+    client = _client(multi_client_factory)
+    breaker = get_breaker("polza")
+    attempts = breaker.failure_threshold + 1
+    with respx.mock(assert_all_called=False) as router:
+        route = router.post(_POLZA).mock(
+            return_value=httpx.Response(
+                status, json={"error": {"message": "unknown model"}}
+            )
+        )
+        for _ in range(attempts):
+            with pytest.raises(AssistAIError) as caught:
+                await MemoryEmbeddings(client).embed(["текст"])
+            assert caught.value.status_code == status
+            assert caught.value.error_code != "CIRCUIT_OPEN"
+    assert route.call_count == attempts
+    assert breaker.state == CircuitState.CLOSED
 
 
 async def test_wrong_dimension_is_guard_and_not_written(

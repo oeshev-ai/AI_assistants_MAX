@@ -93,6 +93,19 @@ async def test_failed_migration_does_not_stick(tmp_path: Path) -> None:
     assert conn.versions == {1}
 
 
+def test_dollar_quoting_is_rejected() -> None:
+    sql = (
+        "CREATE FUNCTION touch() RETURNS trigger AS $$\n"
+        "BEGIN\n"
+        "  NEW.updated_at = now();\n"
+        "  RETURN NEW;\n"
+        "END;\n"
+        "$$ LANGUAGE plpgsql;\n"
+    )
+    with pytest.raises(ValueError, match="dollar-quoting"):
+        migration_statements(sql)
+
+
 def test_init_migration_fixes_dimension_and_user_index() -> None:
     sql = (
         Path(__file__).resolve().parents[1]

@@ -32,6 +32,8 @@ from app.llm.transport import (
 
 logger = structlog.get_logger("memory.embeddings")
 
+# Потолок input у Polza. Длиннее одного запроса провайдер не принимает:
+# ``embed`` режет сам, ``_embed_chunk`` — нет.
 _BATCH = 32
 # ``POLZA_BASE_URL`` уже заканчивается на ``/api``, как у ``/v1/media``.
 _PATH = "v1/embeddings"
@@ -49,6 +51,13 @@ class MemoryEmbeddings:
         *,
         user_id: int | None = None,
     ) -> tuple[tuple[float, ...], ...]:
+        """Векторы в порядке текстов.
+
+        Список длиннее ``_BATCH`` уходит несколькими запросами. Сейчас
+        снаружи один текст (поиск, явная запись) или короткие факты
+        экстрактора. Новый пакет передавайте сюда, не в ``_embed_chunk``:
+        тот шлёт ``input`` как есть и на батче больше 32 получит ошибку.
+        """
         if not texts:
             return ()
         settings = get_settings()
@@ -122,7 +131,7 @@ class MemoryEmbeddings:
 
 def _polza(assistant: AssistAIClient) -> ProviderConfig:
     try:
-        return assistant._registry.get("polza")
+        return assistant.get_provider("polza")
     except KeyError as exc:
         raise AssistAIError("Polza не настроена для эмбеддингов.") from exc
 
@@ -204,7 +213,7 @@ async def _post_with_retry(
     retries = 0
     while True:
         try:
-            data = await assistant._post_json(_PATH, payload, provider=provider)
+            data = await assistant.post_json(_PATH, payload, provider=provider)
         except AssistAIError as exc:
             if not is_rate_limited(exc) or retries >= _RATE_LIMIT_RETRIES:
                 raise

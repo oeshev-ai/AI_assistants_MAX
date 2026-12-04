@@ -26,6 +26,15 @@ def _ops(
     return tuple(op.fact for op in parsed.ops)
 
 
+def test_embed_dialogue_keeps_the_recent_tail() -> None:
+    from app.memory.extractor import _EMBED_DIALOGUE_CHARS, _dialogue_for_embed
+
+    assert _dialogue_for_embed([("user", "привет")]) == "user: привет"
+    text = _dialogue_for_embed([("user", "а" * 7000), ("assistant", "хвост")])
+    assert len(text) == _EMBED_DIALOGUE_CHARS
+    assert text.endswith("assistant: хвост")
+
+
 def test_valid_add_and_two_ops() -> None:
     one = (
         '{"ops":[{"op":"add","fact":"Пользователь ведёт блог",'
@@ -153,3 +162,189 @@ async def test_hourly_extract_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MEMORY_EXTRACT_HOURLY_LIMIT", "1")
     assert await rate_limiter.check_memory_extract_limit(424242) is True
     assert await rate_limiter.check_memory_extract_limit(424242) is False
+
+
+async def test_turn_user_fact_reaches_extractor_and_is_stored(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ход с фактом о себе сохраняет его. Срез без реплики пользователя — нет."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from app.bot import chat_turn
+    from app.llm.chat_delta import ChatDelta
+    from app.storage.assistant_storage import AssistantProfile
+
+    user_id = 880011
+    user_line = "Я живу в Перми"
+    fact = "Пользователь живёт в Перми"
+    prompts: list[str] = []
+    history = [
+        {"role": "system", "content": "Ты тестовый помощник."},
+        {"role": "user", "content": user_line},
+    ]
+
+    async def _post_json(
+        path: str,
+        body: dict[str, object],
+        provider: object = None,
+    ) -> dict[str, object]:
+        del provider
+        if path == "v1/embeddings":
+            texts = body["input"]
+            assert isinstance(texts, list)
+            return {
+                "data": [
+                    {"index": index, "embedding": [1.0, 0.0, 0.0]}
+                    for index in range(len(texts))
+                ]
+            }
+        messages = body["messages"]
+        assert isinstance(messages, list)
+        user = next(
+            item["content"]
+            for item in messages
+            if isinstance(item, dict) and item.get("role") == "user"
+        )
+        assert isinstance(user, str)
+        prompts.append(user)
+        return {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "ops": [
+                                    {
+                                        "op": "add",
+                                        "fact": fact,
+                                        "replaces_id": None,
+                                        "confidence": 0.91,
+                                    }
+                                ]
+                            }
+                        )
+                    }
+                }
+            ],
+            "usage": {"prompt_tokens": 12, "completion_tokens": 18},
+        }
+
+    async def stream_chat(
+        messages: list[dict[str, object]],
+        model: str | None = None,
+    ):
+        del model
+        messages.append(
+            {
+                "role": "assistant",
+                "tool_calls": [
+                    {
+                        "id": "call-1",
+                        "type": "function",
+                        "function": {"name": "search", "arguments": "{}"},
+                    }
+                ],
+            }
+        )
+        messages.append({"role": "tool", "tool_call_id": "call-1", "content": "пусто"})
+        messages.append({"role": "assistant", "content": "Принято."})
+        yield ChatDelta("content", "Принято.")
+
+    class _Registry:
+        def get(self, name: str) -> SimpleNamespace:
+            assert name == "polza"
+            return SimpleNamespace(id="polza", cost_multiplier=1.0)
+
+    assistant = SimpleNamespace(
+        config=SimpleNamespace(
+            default_text_model="openai/gpt-4o",
+            default_image_model="openai/gpt-image-1",
+            rub_per_usd=100.0,
+        ),
+        stream_chat=stream_chat,
+        post_json=_post_json,
+        get_provider=_Registry().get,
+        _post_json=_post_json,
+        _registry=_Registry(),
+    )
+
+    async def _budget(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    async def _release(*_args: object, **_kwargs: object) -> float:
+        return 0.0
+
+    async def _profile_of(*_args: object, **_kwargs: object) -> AssistantProfile:
+        return AssistantProfile(
+            name="Стандартный",
+            system_prompt="Ты тестовый помощник.",
+            voice_mode="off",
+        )
+
+    async def _topic(*_args: object, **_kwargs: object) -> str:
+        return "topic"
+
+    async def _history(*_args: object, **_kwargs: object) -> list[dict[str, str]]:
+        return history
+
+    async def _noop(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    class _Chat:
+        id = 70
+
+    class _User:
+        id = user_id
+
+    class _Status:
+        message_id = 1
+
+        async def edit_text(self, text: str) -> None:
+            del text
+
+    class _Message:
+        def __init__(self) -> None:
+            self.chat = _Chat()
+            self.from_user = _User()
+            self.bot = None
+
+        async def answer(self, text: str) -> _Status:
+            del text
+            return _Status()
+
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_AUTO_EXTRACT", "1")
+    monkeypatch.setenv("MEMORY_EMBEDDING_DIM", "3")
+    monkeypatch.setattr(chat_turn.cost_tracker, "check_budget", _budget)
+    monkeypatch.setattr(chat_turn.cost_tracker, "release_reservation", _release)
+    monkeypatch.setattr(chat_turn, "_active_profile", _profile_of)
+    monkeypatch.setattr(chat_turn, "_active_topic", _topic)
+    monkeypatch.setattr(chat_turn, "_prepare_messages", _history)
+    monkeypatch.setattr(chat_turn, "_remember_model_turn", _noop)
+    monkeypatch.setattr(chat_turn, "_send_extracted_images", _noop)
+    monkeypatch.setattr(chat_turn, "_send_outbound_media", _noop)
+    store = FakeMemoryStorage(dim=3)
+    bind_fact_store(store)
+    try:
+        await chat_turn._process_user_message_locked(
+            _Message(),  # type: ignore[arg-type]
+            cast(AssistAIClient, assistant),
+            None,  # type: ignore[arg-type]
+            None,  # type: ignore[arg-type]
+            None,  # type: ignore[arg-type]
+            user_text=user_line,
+        )
+        pending = set(extract_jobs._TASKS)
+        if pending:
+            await asyncio.gather(*pending)
+        assert prompts, "экстрактор не вызывался"
+        assert user_line in prompts[0]
+        saved = await store.list_active(user_id)
+        assert [row.fact for row in saved] == [fact]
+    finally:
+        pending = set(extract_jobs._TASKS)
+        if pending:
+            await asyncio.gather(*pending)
+        extract_jobs._in_flight = 0
+        bind_fact_store(None)

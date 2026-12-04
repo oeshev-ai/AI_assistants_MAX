@@ -223,6 +223,7 @@ class FakeMemoryStorage:
         min_cosine: float,
     ) -> list[tuple[StoredFact, float]]:
         vector_literal(embedding, self._dim)
+        # Двойник для тестов. Postgres ищет через ``<=>`` и HNSW, не так.
         scored: list[tuple[StoredFact, float]] = []
         for row in await self.list_active(user_id):
             score = _cosine(row.embedding, embedding)
@@ -397,6 +398,9 @@ class MemoryFactStorage:
         min_cosine: float,
     ) -> list[tuple[StoredFact, float]]:
         literal = vector_literal(embedding, self._dim)
+        # ``memory_facts_hnsw`` (cosine) обслуживает ORDER BY ``<=>`` LIMIT.
+        # При ≤200 фактах на пользователя планировщик может обойтись без
+        # индекса; косинус в Python здесь не считается.
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
                 """

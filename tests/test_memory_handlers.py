@@ -10,6 +10,9 @@ import pytest
 
 from app.bot.handlers import commands
 from app.bot.handlers.memory import (
+    _DB,
+    _DB_CHANGE,
+    _DB_SAVE,
     cmd_memory,
     cmd_remember,
     memory_commands,
@@ -193,6 +196,79 @@ async def test_foreign_callback_does_not_delete(
     assert query.alerts == ["Факт не найден."]
     assert edits == []
     assert [row.fact for row in await store.list_active(2)] == ["Секрет"]
+
+
+@pytest.mark.asyncio
+async def test_db_down_answers_instead_of_raising(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+
+    class _Down:
+        async def list_active(self, user_id: int) -> list[object]:
+            del user_id
+            raise OSError("down")
+
+        async def delete(self, user_id: int, fact_id: str) -> bool:
+            del user_id, fact_id
+            raise OSError("down")
+
+        async def delete_all(self, user_id: int) -> int:
+            del user_id
+            raise OSError("down")
+
+    sent: list[str] = []
+
+    class _Bot:
+        async def send_message(
+            self,
+            chat_id: int,
+            text: str,
+            reply_markup: object = None,
+            **_kwargs: object,
+        ) -> SimpleNamespace:
+            del chat_id, reply_markup
+            sent.append(text)
+            return SimpleNamespace(message_id="out", text=text)
+
+    message = _message(1)
+    message.bot = _Bot()  # type: ignore[assignment]
+    page = _Query("mem:page:0", 1, message)
+    await on_memory_page(page, memory_store=_Down())  # type: ignore[arg-type]
+    assert sent == [_DB]
+
+    sent.clear()
+    delete = _Query("mem:del:0:11111111-1111-1111-1111-111111111111", 1, message)
+    await on_memory_delete(delete, memory_store=_Down())  # type: ignore[arg-type]
+    assert sent == [_DB_CHANGE]
+    assert delete.alerts == [None]
+
+    sent.clear()
+    yes = _Query("mem:forget:yes", 1, message)
+    await on_memory_forget_yes(yes, memory_store=_Down())  # type: ignore[arg-type]
+    assert sent == [_DB_CHANGE]
+
+    async def boom(*_args: object, **_kwargs: object) -> str:
+        raise OSError("down")
+
+    monkeypatch.setattr("app.bot.handlers.memory.remember_explicit", boom)
+    sent.clear()
+
+    class _Msg:
+        chat = Chat(id=70)
+        from_user = User(id=1)
+        text = "/remember Любит чай"
+
+        async def answer(self, text: str, **_kwargs: object) -> None:
+            sent.append(text)
+
+    await cmd_remember(
+        _Msg(),  # type: ignore[arg-type]
+        FSMContext(MemoryStorage(), 70, 1),
+        assistant=SimpleNamespace(),  # type: ignore[arg-type]
+        memory_store=SimpleNamespace(),  # type: ignore[arg-type]
+    )
+    assert sent == [_DB_SAVE]
 
 
 @pytest.mark.asyncio

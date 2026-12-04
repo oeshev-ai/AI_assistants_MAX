@@ -1,4 +1,8 @@
-"""Идемпотентные SQL-миграции памяти. Воркер их не запускает."""
+"""Идемпотентные SQL-миграции памяти. Воркер их не запускает.
+
+Один процесс бота. Advisory-lock нет: два старта сразу оба применяют
+одну версию, второй падает на первичном ключе ``schema_migrations``.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +12,9 @@ from typing import Protocol
 
 _MIGRATIONS = Path(__file__).resolve().parent / "migrations"
 _NAME = re.compile(r"^(\d+)_.*\.sql$")
+# $$ и $tag$ — тело функции или триггера. Разрез по «;» в конце строки
+# разорвёт оператор посередине, поэтому такие файлы не принимаем.
+_DOLLAR_QUOTE = re.compile(r"\$[A-Za-z_][A-Za-z0-9_]*\$|\$\$")
 
 
 class _MigrationTx(Protocol):
@@ -27,7 +34,14 @@ class MigrationConn(Protocol):
 
 
 def migration_statements(sql: str) -> list[str]:
-    """asyncpg готовит один оператор. Режем файл по ``;`` в конце строки."""
+    """asyncpg готовит один оператор. Режем файл по ``;`` в конце строки.
+
+    Dollar-quoting (``$$`` и ``$tag$`` в функциях и триггерах) этот разрез
+    не понимает: точка с запятой внутри тела станет границей оператора.
+    Такой файл отклоняем до выполнения, а не режем молча.
+    """
+    if _DOLLAR_QUOTE.search(sql):
+        raise ValueError("dollar-quoting is not supported in memory migrations")
     statements: list[str] = []
     chunk: list[str] = []
     for line in sql.splitlines():
@@ -80,7 +94,11 @@ async def apply_migrations(
     """Применяет новые версии по порядку. Уже записанные пропускает.
 
     Каждая версия — одна транзакция: SQL и строка в ``schema_migrations``.
-    Повторный запуск ничего не меняет.
+    Повторный запуск одним процессом ничего не меняет.
+
+    Без advisory-lock. Два инстанса, стартующие вместе, оба не увидят
+    версию в таблице и оба выполнят её SQL; вставка второго нарушит
+    первичный ключ. Сейчас бот один, блокировку не берём.
     """
     await conn.execute(
         """

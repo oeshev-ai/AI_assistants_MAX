@@ -24,6 +24,9 @@ from app.memory.storage import FactStore
 _OFF = "Память выключена."
 _ASK = "Что запомнить? Одной фразой, до 300 символов.\n/cancel — отмена"
 _INVALID = "Не получилось запомнить. Нужна короткая фраза о вас, до 300 символов."
+_DB = "Не удалось открыть память. Попробуйте позже."
+_DB_CHANGE = "Не удалось изменить память. Попробуйте позже."
+_DB_SAVE = "Не удалось запомнить. Попробуйте позже."
 _REPLIES = {
     "added": "Запомнила.",
     "duplicate": "Уже помню",
@@ -88,7 +91,13 @@ async def _show(
     user_id: int,
     page: int,
 ) -> None:
-    facts = await memory_store.list_active(user_id)
+    """Список на уже открытом экране. Сбой базы — сообщение, не исключение."""
+    try:
+        facts = await memory_store.list_active(user_id)
+    except Exception as exc:
+        logger.warning("memory_screen_failed", error=type(exc).__name__)
+        await message.answer(_DB)
+        return
     text, markup = screens._memory_markup(facts, page)
     await R._edit_inline(message, text, markup)
 
@@ -110,9 +119,14 @@ async def _save(
     text: str,
 ) -> None:
     user_id = _actor(message)
-    status = await remember_explicit(
-        memory_store, MemoryEmbeddings(assistant), user_id, text
-    )
+    try:
+        status = await remember_explicit(
+            memory_store, MemoryEmbeddings(assistant), user_id, text
+        )
+    except Exception as exc:
+        logger.warning("memory_save_failed", error=type(exc).__name__)
+        await message.answer(_DB_SAVE)
+        return
     # Текст факта в лог не пишем: это личные данные.
     logger.info("memory_explicit", user_id=user_id, result=status)
     await message.answer(_REPLIES.get(status, _INVALID))
@@ -226,7 +240,13 @@ async def on_memory_delete(
         return
     page, fact_id = target
     user_id = query.from_user.id
-    removed = await memory_store.delete(user_id, fact_id)
+    try:
+        removed = await memory_store.delete(user_id, fact_id)
+    except Exception as exc:
+        logger.warning("memory_delete_failed", error=type(exc).__name__)
+        await query.answer()
+        await message.answer(_DB_CHANGE)
+        return
     if not removed:
         await query.answer("Факт не найден.", show_alert=True)
         return
@@ -257,7 +277,13 @@ async def on_memory_forget_yes(
         await query.answer()
         return
     user_id = query.from_user.id
-    removed = await memory_store.delete_all(user_id)
+    try:
+        removed = await memory_store.delete_all(user_id)
+    except Exception as exc:
+        logger.warning("memory_forget_failed", error=type(exc).__name__)
+        await query.answer()
+        await message.answer(_DB_CHANGE)
+        return
     await query.answer()
     logger.info("memory_facts_cleared", user_id=user_id, removed=removed)
     await _show(message, memory_store, user_id, 0)

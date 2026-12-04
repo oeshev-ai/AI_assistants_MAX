@@ -368,10 +368,12 @@ async def _process_user_message_locked(
             )
             from app.memory.extract_jobs import schedule_turn_extract
 
+            # [turn_start:] — только tool-раунд этого хода. Реплика пользователя
+            # уже лежит в history_copy; без неё экстрактор видит один ответ.
             schedule_turn_extract(
                 assistant,
                 user_id,
-                history_copy[turn_start:],
+                history_copy,
                 answer,
             )
             if answer and M._should_send_voice_reply(profile, input_kind):

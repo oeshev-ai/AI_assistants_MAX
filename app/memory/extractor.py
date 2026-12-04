@@ -240,6 +240,18 @@ async def remember_explicit(
     return "added"
 
 
+# bge-m3 держит около 8K токенов. Склейка длиннее молча даёт invalid.
+_EMBED_DIALOGUE_CHARS = 6000
+
+
+def _dialogue_for_embed(dialogue: Sequence[tuple[str, str]]) -> str:
+    """Склейка для эмбеддинга. Длинный ход обрезаем с конца: важнее свежие реплики."""
+    text = "\n".join(f"{role}: {body}" for role, body in dialogue)
+    if len(text) <= _EMBED_DIALOGUE_CHARS:
+        return text
+    return text[-_EMBED_DIALOGUE_CHARS:]
+
+
 async def extract_turn(
     store: FactStore,
     assistant: AssistAIClient,
@@ -255,9 +267,7 @@ async def extract_turn(
         return
     embedder = MemoryEmbeddings(assistant)
     try:
-        query = await embedder.embed(
-            ["\n".join(f"{role}: {text}" for role, text in dialogue)], user_id=user_id
-        )
+        query = await embedder.embed([_dialogue_for_embed(dialogue)], user_id=user_id)
     except (AssistAIError, BudgetExceededError, ValueError):
         note_memory_extract("invalid")
         logger.warning("memory_extract_embed_failed")
@@ -376,17 +386,18 @@ async def _complete(
         {"role": "system", "content": EXTRACTOR_SYSTEM},
         {"role": "user", "content": _extractor_user(dialogue, facts)},
     ]
-    provider = assistant._registry.get("polza")
+    provider = assistant.get_provider("polza")
     estimated, _, _ = chat_cost_usd(
         usage=None,
         provider=provider,
         rub_per_usd=assistant.config.rub_per_usd,
+        # Резерв чуть занижен: только реплики, без системного промпта и фактов.
         input_chars=sum(len(text) for _role, text in dialogue),
         output_chars=400,
     )
     async with isolated_budget_reservation():
         await cost_tracker.check_budget(user_id, estimated=estimated)
-        data = await assistant._post_json(
+        data = await assistant.post_json(
             _CHAT_PATH,
             {
                 "model": model,
