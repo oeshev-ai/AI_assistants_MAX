@@ -455,6 +455,25 @@ class S3Storage:
             )
             raise S3StorageError("Не удалось скачать объект") from exc
 
+    async def copy_object(self, source_key: str, dest_key: str) -> None:
+        """Копия внутри бакета. Временный ключ загрузки памятью не хранится."""
+
+        def _copy() -> None:
+            self._client.copy_object(
+                Bucket=self.config.bucket,
+                Key=dest_key,
+                CopySource={"Bucket": self.config.bucket, "Key": source_key},
+            )
+
+        try:
+            await asyncio.to_thread(_copy)
+        except _storage_error_types() as exc:
+            logger.exception(
+                "s3_copy_failed",
+                error=_error_code(exc),
+            )
+            raise S3StorageError("Не удалось скопировать объект") from exc
+
     async def delete_object(self, object_key: str) -> None:
         def _delete() -> None:
             self._client.delete_object(Bucket=self.config.bucket, Key=object_key)

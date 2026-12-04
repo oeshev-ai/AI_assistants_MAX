@@ -13,6 +13,7 @@ from app.bot.screens.draft import (
     _icons_keyboard,
 )
 from app.bot.screens.memory import (
+    _files_markup,
     _memory_forget_markup,
     _memory_keyboard,
     _memory_markup,
@@ -34,6 +35,7 @@ __all__ = [
     "_assistants_keyboard",
     "_assistants_markup",
     "_assistants_text",
+    "_files_markup",
     "_draft_models_keyboard",
     "_draft_models_text",
     "_icons_keyboard",

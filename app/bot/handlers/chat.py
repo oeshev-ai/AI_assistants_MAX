@@ -242,6 +242,17 @@ async def handle_voice(
         await R._append_chrome(state, [status.message_id])
         return
     sanitized_voice = security.sanitize_prompt(transcribed)
+    from app.memory.save_offer import offer_file_message
+
+    await offer_file_message(
+        message.answer,
+        user_id=user_id,
+        chat_id=chat_id,
+        filename="voice.txt",
+        mime="text/plain",
+        kind="transcript",
+        data=sanitized_voice.encode("utf-8"),
+    )
     if SHOW_RECOGNIZED_TEXT:
         preview = sanitized_voice[:VOICE_RECOGNIZED_PREVIEW_LIMIT]
         await R._edit_stream(

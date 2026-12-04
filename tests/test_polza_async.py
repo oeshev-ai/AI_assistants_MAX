@@ -31,7 +31,7 @@ def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
     monkeypatch.setattr(polza_media, "_sleep", fake_sleep)
     monkeypatch.setattr("app.llm.image_ops._sleep", fake_sleep)
-    monkeypatch.setattr("app.llm.transport._sleep", fake_sleep)
+    monkeypatch.setattr("app.llm.retry.sleep", fake_sleep)
     return recorded
 
 

@@ -116,6 +116,11 @@ async def startup(ctx: dict[str, Any]) -> None:
 
     _warn_polza_user_hash_secret()
     ctx["assistant"] = AssistAIClient(AssistAIConfig.from_env())
+    from app.memory.file_storage import open_ingest_store
+    from app.storage.s3_storage import get_storage
+
+    ctx["memory_files"] = await open_ingest_store()
+    ctx["s3"] = get_storage()
     cost_tracker.require_llm_budgets_configured()
     redis_url = get_settings().redis_url
     billing_redis = await attach_worker_billing_redis(redis_url)
@@ -130,6 +135,10 @@ async def shutdown(ctx: dict[str, Any]) -> None:
     billing_redis = ctx.get("billing_redis")
     if billing_redis is not None:
         await billing_redis.aclose()
+    memory_files = ctx.get("memory_files")
+    close_files = getattr(memory_files, "close", None)
+    if callable(close_files):
+        await close_files()
     logger.info("worker_stopped")
 
 
@@ -302,6 +311,8 @@ async def transcribe_audio_task(
 def _worker_settings_class() -> type:
     from arq import func
 
+    from app.memory.ingest import ingest_file_task
+
     _prepare_worker_process()
     require_valid_settings()
 
@@ -315,6 +326,7 @@ def _worker_settings_class() -> type:
             func(edit_image_task, keep_result=180),
             synthesize_speech_task,
             transcribe_audio_task,
+            ingest_file_task,
         ]
         on_startup = startup
         on_shutdown = shutdown

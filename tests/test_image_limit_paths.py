@@ -52,7 +52,7 @@ async def test_generate_tool_consumes_once_across_provider_retry(
         return None
 
     monkeypatch.setattr("app.llm.image_ops._sleep", _no_sleep)
-    monkeypatch.setattr("app.llm.transport._sleep", _no_sleep)
+    monkeypatch.setattr("app.llm.retry.sleep", _no_sleep)
     route = respx_mock.post("https://api.proxyapi.ru/v1/images/generations").mock(
         side_effect=[
             httpx.Response(

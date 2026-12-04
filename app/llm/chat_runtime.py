@@ -68,6 +68,18 @@ __all__ = [
 ]
 
 
+def _note_search_budget(messages: list[dict[str, Any]]) -> None:
+    """Запоминает оценку входа перед инструментом. Базу не открывает."""
+    from app.infra.settings import get_settings
+    from app.llm.context import estimate_tokens
+    from app.memory.turn_budget import note_turn_input_tokens
+
+    settings = get_settings()
+    note_turn_input_tokens(
+        estimate_tokens(messages, chars_per_token=settings.chars_per_token)
+    )
+
+
 class ChatRuntimeMixin(ChatBillingMixin):
     """Миксин chat_completion / stream_chat для ``AssistAIClient``."""
 
@@ -321,6 +333,7 @@ class ChatRuntimeMixin(ChatBillingMixin):
                 names = ", ".join(call["function"]["name"] for call in tool_calls)
                 logger.info("Модель запросила инструменты: %s", names)
                 messages.append(self._tools.assistant_tool_message(message, tool_calls))
+                _note_search_budget(messages)
                 results = await asyncio.gather(
                     *(_execute_tool_isolated(self._tools, call) for call in tool_calls)
                 )
@@ -585,6 +598,7 @@ class ChatRuntimeMixin(ChatBillingMixin):
                     model=billed_model or selected_model,
                     provider=active_provider,
                 )
+                _note_search_budget(messages)
                 # До await: потребитель успевает сменить «Готовлю ответ…»,
                 # пока generate_image / generate_video ещё не стартовали.
                 for call in tool_calls:

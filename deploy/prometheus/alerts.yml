@@ -35,3 +35,14 @@ groups:
           description: |
             More than 5 embedding errors in 15 minutes.
             New facts are skipped; the chat continues without the memory block.
+
+      - alert: MemoryIngestFailures
+        expr: increase(memory_ingest_total{status="failed"}[15m]) > 5
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memory file ingest failures"
+          description: |
+            More than 5 file ingest failures in 15 minutes.
+            Failed files stay marked failed; chat search skips them.

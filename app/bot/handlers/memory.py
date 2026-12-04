@@ -271,6 +271,8 @@ async def on_memory_forget_ask(
 async def on_memory_forget_yes(
     query: CallbackQuery,
     memory_store: FactStore | None = None,
+    memory_files: object | None = None,
+    s3_storage: object | None = None,
 ) -> None:
     message = R._query_message(query)
     if message is None or not _ready(memory_store) or memory_store is None:
@@ -278,6 +280,9 @@ async def on_memory_forget_yes(
         return
     user_id = query.from_user.id
     try:
+        from app.bot.handlers.memory_files import delete_user_files
+
+        await delete_user_files(memory_files, s3_storage, user_id)
         removed = await memory_store.delete_all(user_id)
     except Exception as exc:
         logger.warning("memory_forget_failed", error=type(exc).__name__)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import ssl
@@ -46,18 +45,9 @@ _SPEECH_READ_TIMEOUT = 300.0
 _VIDEO_READ_TIMEOUT = 300.0
 _VIDEO_POLL_INTERVAL = 5.0
 _VIDEO_POLL_MAX_SECONDS = 600.0
-# 429: не более двух повторов; без Retry-After пауза 1, затем 2 с.
-_RATE_LIMIT_RETRIES = 2
-_MAX_RETRY_AFTER_SECONDS = 60.0
-
-
 # URL с access_key не должен попадать в лог при уровне INFO.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
-
-
-async def _sleep(seconds: float) -> None:
-    await asyncio.sleep(seconds)
 
 
 def _provider_label(provider: ProviderConfig) -> str:

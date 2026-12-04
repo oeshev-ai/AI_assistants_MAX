@@ -476,6 +476,21 @@ async def _process_s3_upload_session(
                     filename, transcript, link_sent=link_sent, shown=shown
                 )
 
+        from app.memory.save_offer import offer_file_message
+
+        async def _offer(text: str, reply_markup: object | None = None) -> None:
+            await bot.send_message(chat_id, text, reply_markup=reply_markup)
+
+        await offer_file_message(
+            _offer,
+            user_id=user_id,
+            chat_id=chat_id,
+            filename="transcript.txt",
+            mime="text/plain",
+            kind="transcript",
+            data=transcript_bytes,
+        )
+
         # Короткая запись в историю активной темы — одним куском, под локом чата.
         # Фрагмент ограничен: следующий запрос забирает историю целиком.
         try:

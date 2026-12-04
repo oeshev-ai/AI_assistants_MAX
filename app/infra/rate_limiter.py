@@ -279,6 +279,17 @@ class RateLimiter:
             window=3600.0,
         )
 
+    async def check_memory_ingest_limit(self, user_id: int) -> bool:
+        """Скользящий час на сохранение файлов в память. True — слот занят."""
+        from app.infra.settings import get_settings
+
+        return await self._allow(
+            user_id,
+            operation="memory_ingest",
+            limit=get_settings().memory_ingest_hourly_limit,
+            window=3600.0,
+        )
+
     async def check_media_limit(self, user_id: int) -> bool:
         """Return True and consume a slot if under the STT/TTS/video limit."""
         limits = effective_limits(user_id)

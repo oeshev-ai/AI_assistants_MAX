@@ -45,17 +45,17 @@ from app.llm.image_sizing import (
 )
 from app.llm.image_tool import GenerateImageTool
 from app.llm.providers import ProviderConfig
+from app.llm.retry import MAX_RETRY_AFTER_SECONDS as _MAX_RETRY_AFTER_SECONDS
+from app.llm.retry import RATE_LIMIT_RETRIES as _RATE_LIMIT_RETRIES
+from app.llm.retry import sleep as _sleep
 from app.llm.transport import (
     _IMAGE_READ_TIMEOUT,
     _IMAGES_EDIT_PATH,
     _IMAGES_PATH,
-    _MAX_RETRY_AFTER_SECONDS,
-    _RATE_LIMIT_RETRIES,
     ProviderTransportMixin,
     _provider_label,
     _response_error_text,
     _retry_after_seconds,
-    _sleep,
     _ssl_context,
 )
 

@@ -66,6 +66,13 @@ from app.bot.handlers.memory import (
     on_menu_memory,
     sg_remember_text,
 )
+from app.bot.handlers.memory_files import (
+    on_memory_facts_tab,
+    on_memory_file_delete,
+    on_memory_files_page,
+    on_memory_files_tab,
+    on_memory_save,
+)
 from app.bot.handlers.presets import (
     on_preset_apply,
     on_preset_view,
@@ -137,6 +144,15 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
     dispatcher.callback_query.register(on_menu_memory, F.data == "menu:memory")
     dispatcher.callback_query.register(on_memory_page, F.data.startswith("mem:page:"))
     dispatcher.callback_query.register(on_memory_delete, F.data.startswith("mem:del:"))
+    dispatcher.callback_query.register(
+        on_memory_files_page, F.data.startswith("mem:fpage:")
+    )
+    dispatcher.callback_query.register(
+        on_memory_file_delete, F.data.startswith("mem:fdel:")
+    )
+    dispatcher.callback_query.register(on_memory_files_tab, F.data == "mem:tab:files")
+    dispatcher.callback_query.register(on_memory_facts_tab, F.data == "mem:tab:facts")
+    dispatcher.callback_query.register(on_memory_save, F.data.startswith("mem:save:"))
     dispatcher.callback_query.register(on_memory_forget_ask, F.data == "mem:forget")
     dispatcher.callback_query.register(on_memory_forget_yes, F.data == "mem:forget:yes")
     dispatcher.callback_query.register(on_memory_list, F.data == "mem:list")

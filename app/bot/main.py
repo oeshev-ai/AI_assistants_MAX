@@ -263,11 +263,19 @@ async def on_startup(dispatcher: Dispatcher, bot: Bot) -> None:
         raise
     dispatcher.workflow_data["memory_store"] = memory_store
     from app.memory.extract_jobs import bind_fact_store
+    from app.memory.file_storage import bind_file_store, file_store_for
 
     bind_fact_store(memory_store)
+    memory_files = file_store_for(memory_store) if memory_store is not None else None
+    bind_file_store(memory_files)
+    dispatcher.workflow_data["memory_files"] = memory_files
     dispatcher.workflow_data["topic_storage"] = topic_storage
     dispatcher.workflow_data["assistant_storage"] = assistant_storage
     dispatcher.workflow_data["assistant"] = assistant
+    if getattr(settings, "memory_enabled", False) and memory_files is not None:
+        from app.memory.search_tool import SearchMemoryTool
+
+        assistant.register_tool(SearchMemoryTool(assistant))
     dispatcher.workflow_data["pending_media"] = pending_media
     try:
         await _start_background(
@@ -352,6 +360,13 @@ async def _start_background(
     bind_file_delivery(file_store, s3_storage)
     file_task = asyncio.create_task(file_delivery_loop(bot, file_store, s3_storage))
     dispatcher.workflow_data["file_delivery_task"] = file_task
+    if getattr(settings, "memory_enabled", False):
+        from app.memory.file_storage import current_file_store
+        from app.memory.notices import ingest_notice_loop
+
+        if current_file_store() is not None:
+            notice_task = asyncio.create_task(ingest_notice_loop(bot))
+            dispatcher.workflow_data["memory_notice_task"] = notice_task
     assistant.upload_session_store = upload_store  # type: ignore[attr-defined]
     dispatcher.workflow_data["bot"] = bot
     dispatcher.workflow_data["upload_store"] = upload_store
@@ -497,12 +512,21 @@ async def on_shutdown(dispatcher: Dispatcher) -> None:
     if isinstance(pending, PendingMediaStorage):
         await pending.close()
     from app.memory.extract_jobs import bind_fact_store, drain_memory_extract
+    from app.memory.file_storage import bind_file_store
     from app.memory.retrieve import drain_memory_touches
     from app.memory.storage import MemoryFactStorage
 
+    notice_task = dispatcher.workflow_data.get("memory_notice_task")
+    if isinstance(notice_task, asyncio.Task):
+        notice_task.cancel()
+        try:
+            await notice_task
+        except asyncio.CancelledError:
+            pass
     await drain_memory_touches()
     await drain_memory_extract()
     bind_fact_store(None)
+    bind_file_store(None)
     memory_store = dispatcher.workflow_data.get("memory_store")
     if isinstance(memory_store, MemoryFactStorage):
         await memory_store.close()

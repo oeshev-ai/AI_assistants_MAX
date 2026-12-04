@@ -666,3 +666,37 @@ async def transcribe_audio(
             language=language,
         )
     )
+
+
+async def enqueue_memory_ingest(
+    *,
+    file_id: str,
+    user_id: int,
+    s3_key: str,
+    kind: str,
+    filename: str,
+) -> str | None:
+    """Ставит разбор файла. ``None`` — очередь выключена, вызывающий делает ingest сам.
+
+    В аргументах задачи только ссылка на объект, без байтов.
+    """
+    if not is_queue_enabled() or _pool is None:
+        return None
+    try:
+        job = await _pool.enqueue_job(
+            "ingest_file_task",
+            file_id,
+            user_id,
+            s3_key,
+            kind,
+            filename,
+        )
+    except Exception as exc:
+        logger.warning("arq_ingest_enqueue_failed", error=type(exc).__name__)
+        raise _arq_enqueue_failed("ingest_file_task") from exc
+    if job is None:
+        raise _arq_enqueue_failed("ingest_file_task")
+    logger.info(
+        "arq_job_enqueued", task="ingest_file_task", job_id=job.job_id, file_id=file_id
+    )
+    return str(job.job_id)

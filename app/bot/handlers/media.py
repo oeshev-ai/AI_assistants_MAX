@@ -34,6 +34,7 @@ from app.bot.handlers.photo import (
     deliver_album,
     incoming_photos_from_message,
 )
+from app.infra.settings import get_settings
 from app.max.types import is_message_id
 from app.storage.pending_media import PendingMediaStorage
 
@@ -354,7 +355,33 @@ async def handle_document(
             f"Файл слишком большой. Максимум — {MAX_IMAGE_SIZE_MB} МБ."
         )
         return
+    if document is not None and get_settings().memory_enabled:
+        from app.memory.parse import is_text_document
+        from app.memory.save_offer import offer_file_message
+
+        text_name = document.file_name or "notes.txt"
+        text_mime = (document.mime_type or "").strip()
+        if is_text_document(text_mime, text_name):
+            try:
+                text_data = await download_telegram_file(bot, document.file_id)
+            except VisionError as exc:
+                await message.answer(exc.message)
+                return
+            saved = await offer_file_message(
+                message.answer,
+                user_id=user_id,
+                chat_id=message.chat.id,
+                filename=text_name,
+                mime=text_mime or "text/plain",
+                kind="text",
+                data=text_data,
+            )
+            if not saved:
+                await message.answer("Сохранить этот файл в память не получилось.")
+            return
+
     user_media: list[UserMedia] | None = None
+    pdf_bytes: bytes | None = None
     try:
         data = await download_telegram_file(bot, file_id)
         ensure_within_size_limit(data, label="Файл")
@@ -369,6 +396,7 @@ async def handle_document(
                 )
                 return
             pages = await asyncio.to_thread(process_pdf, data)
+            pdf_bytes = data
             logger.info(
                 "PDF, chat_id=%s name=%s size=%s pages=%s",
                 message.chat.id,
@@ -416,3 +444,15 @@ async def handle_document(
         status_text=status_text,
         user_media=user_media,
     )
+    if pdf_bytes is not None:
+        from app.memory.save_offer import offer_file_message
+
+        await offer_file_message(
+            message.answer,
+            user_id=user_id,
+            chat_id=message.chat.id,
+            filename=file_name or "document.pdf",
+            mime="application/pdf",
+            kind="pdf",
+            data=pdf_bytes,
+        )

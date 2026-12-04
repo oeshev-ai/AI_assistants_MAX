@@ -1,0 +1,86 @@
+"""Доставка «Сохранено» после arq. Источник статуса — строка в Postgres.
+
+Пока задача ``queued`` или ``processing``, сообщение не шлём.
+Бот помнит chat_id у себя: в таблице файлов его нет.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+
+import structlog
+
+from app.memory.file_errors import failure_text
+from app.memory.file_storage import current_file_store
+
+logger = structlog.get_logger("memory.notices")
+
+
+@dataclass(slots=True)
+class _Pending:
+    chat_id: int
+    user_id: int
+    file_id: str
+
+
+_pending: list[_Pending] = []
+
+
+def reset_notices() -> None:
+    _pending.clear()
+
+
+def watch_ingest(chat_id: int, user_id: int, file_id: str) -> None:
+    _pending.append(_Pending(chat_id=chat_id, user_id=user_id, file_id=file_id))
+
+
+async def deliver_ingest_notices(bot: object) -> None:
+    store = current_file_store()
+    if store is None:
+        return
+    still: list[_Pending] = []
+    for item in list(_pending):
+        try:
+            row = await store.get(item.user_id, item.file_id)
+        except Exception as exc:
+            logger.warning("memory_notice_read_failed", error=type(exc).__name__)
+            still.append(item)
+            continue
+        if row is None or row.status in {"queued", "processing"}:
+            still.append(item)
+            continue
+        if row.status == "ready":
+            text = f"Сохранено: {row.chunks_count} фрагментов"
+        else:
+            text = f"Не удалось сохранить файл: {failure_text(row.error_code)}"
+        try:
+            await bot.send_message(item.chat_id, text)  # type: ignore[attr-defined]
+        except Exception as exc:
+            logger.warning("memory_notice_send_failed", error=type(exc).__name__)
+            still.append(item)
+            continue
+        logger.info(
+            "memory_notice_sent",
+            file_id=item.file_id,
+            status=row.status,
+        )
+    _pending[:] = still
+
+
+async def ingest_notice_loop(
+    bot: object,
+    *,
+    stop: asyncio.Event | None = None,
+    interval: float = 20.0,
+) -> None:
+    stopper = stop or asyncio.Event()
+    while not stopper.is_set():
+        try:
+            await deliver_ingest_notices(bot)
+        except Exception:
+            logger.exception("memory_notice_tick_failed")
+        try:
+            await asyncio.wait_for(stopper.wait(), timeout=interval)
+        except TimeoutError:
+            continue

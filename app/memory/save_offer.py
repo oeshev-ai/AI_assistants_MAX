@@ -1,0 +1,156 @@
+"""Короткий токен на кнопку «Сохранить в память».
+
+Живёт 15 минут в процессе бота. В callback уходит только токен:
+байты и ключ S3 остаются здесь. Чужой user_id токен не получает.
+Пока память выключена, кнопка не ставится и база не читается.
+"""
+
+from __future__ import annotations
+
+import secrets
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+
+import structlog
+
+logger = structlog.get_logger("memory.save_offer")
+
+_TTL_SEC = 15 * 60
+_offers: dict[str, SaveOffer] = {}
+
+
+@dataclass(slots=True)
+class SaveOffer:
+    token: str
+    user_id: int
+    chat_id: int
+    filename: str
+    mime: str
+    kind: str
+    size_bytes: int
+    expires_at: float
+    data: bytes | None = None
+    s3_key: str | None = None
+
+
+def reset_offers() -> None:
+    _offers.clear()
+
+
+def put_offer(
+    *,
+    user_id: int,
+    chat_id: int,
+    filename: str,
+    mime: str,
+    kind: str,
+    size_bytes: int,
+    data: bytes | None = None,
+    s3_key: str | None = None,
+    now: float | None = None,
+) -> SaveOffer:
+    moment = time.time() if now is None else now
+    _purge(moment)
+    token = secrets.token_urlsafe(9)
+    offer = SaveOffer(
+        token=token,
+        user_id=user_id,
+        chat_id=chat_id,
+        filename=filename,
+        mime=mime,
+        kind=kind,
+        size_bytes=size_bytes,
+        expires_at=moment + _TTL_SEC,
+        data=data,
+        s3_key=s3_key,
+    )
+    _offers[token] = offer
+    return offer
+
+
+def peek_offer(token: str, *, now: float | None = None) -> SaveOffer | None:
+    moment = time.time() if now is None else now
+    _purge(moment)
+    offer = _offers.get(token)
+    if offer is None or offer.expires_at <= moment:
+        _offers.pop(token, None)
+        return None
+    return offer
+
+
+def take_offer(token: str, *, now: float | None = None) -> SaveOffer | None:
+    offer = peek_offer(token, now=now)
+    if offer is None:
+        return None
+    _offers.pop(token, None)
+    return offer
+
+
+def _purge(now: float) -> None:
+    expired = [token for token, offer in _offers.items() if offer.expires_at <= now]
+    for token in expired:
+        _offers.pop(token, None)
+
+
+Send = Callable[..., Awaitable[object]]
+
+
+async def offer_file_message(
+    send: Send,
+    *,
+    user_id: int,
+    chat_id: int,
+    filename: str,
+    mime: str,
+    kind: str,
+    data: bytes | None = None,
+    s3_key: str | None = None,
+    size_bytes: int | None = None,
+) -> bool:
+    """Сообщение с кнопкой. ``MEMORY_ENABLED=0`` выходит до базы и S3."""
+    from app.infra.settings import get_settings
+    from app.max.types import InlineKeyboardButton, InlineKeyboardMarkup
+    from app.memory.file_storage import current_file_store
+
+    settings = get_settings()
+    if not settings.memory_enabled:
+        return False
+    store = current_file_store()
+    if store is None:
+        return False
+    size = len(data) if data is not None else (size_bytes or 0)
+    if size <= 0 or size > settings.memory_file_max_mb * 1024 * 1024:
+        return False
+    try:
+        if await store.count_for(user_id) >= settings.memory_files_limit:
+            return False
+    except Exception as exc:
+        logger.warning("memory_offer_count_failed", error=type(exc).__name__)
+        return False
+    offer = put_offer(
+        user_id=user_id,
+        chat_id=chat_id,
+        filename=filename,
+        mime=mime,
+        kind=kind,
+        size_bytes=size,
+        data=data,
+        s3_key=s3_key,
+    )
+    markup = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="💾 Сохранить в память",
+                    callback_data=f"mem:save:{offer.token}",
+                )
+            ]
+        ]
+    )
+    try:
+        await send("Можно сохранить файл в память.", reply_markup=markup)
+    except Exception as exc:
+        logger.warning("memory_offer_send_failed", error=type(exc).__name__)
+        return False
+    return True

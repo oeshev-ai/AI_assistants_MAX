@@ -21,14 +21,10 @@ from app.infra.cost_tracker import (
 )
 from app.infra.metrics import note_memory_embed
 from app.infra.settings import get_settings
+from app.llm import retry
 from app.llm.assist_ai import AssistAIClient
 from app.llm.errors import AssistAIError, is_rate_limited
 from app.llm.providers import ProviderConfig
-from app.llm.transport import (
-    _MAX_RETRY_AFTER_SECONDS,
-    _RATE_LIMIT_RETRIES,
-    _sleep,
-)
 
 logger = structlog.get_logger("memory.embeddings")
 
@@ -215,12 +211,12 @@ async def _post_with_retry(
         try:
             data = await assistant.post_json(_PATH, payload, provider=provider)
         except AssistAIError as exc:
-            if not is_rate_limited(exc) or retries >= _RATE_LIMIT_RETRIES:
+            if not is_rate_limited(exc) or retries >= retry.RATE_LIMIT_RETRIES:
                 raise
             delay = (
                 exc.retry_after if exc.retry_after is not None else float(2**retries)
             )
-            delay = min(max(delay, 0.0), _MAX_RETRY_AFTER_SECONDS)
+            delay = min(max(delay, 0.0), retry.MAX_RETRY_AFTER_SECONDS)
             retries += 1
             logger.warning(
                 "memory_embed_rate_limited",
@@ -228,7 +224,7 @@ async def _post_with_retry(
                 retry=retries,
                 delay=delay,
             )
-            await _sleep(delay)
+            await retry.sleep(delay)
             continue
         if not isinstance(data, dict):
             raise AssistAIError("Polza вернул неожиданный формат эмбеддингов.")

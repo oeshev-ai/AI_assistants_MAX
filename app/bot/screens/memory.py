@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from app.bot.max_text import MAX_TEXT_SAFE, split_max_text
 from app.bot.models import _confirm_row
 from app.max.types import InlineKeyboardButton, InlineKeyboardMarkup
@@ -18,7 +20,13 @@ _EMPTY = (
 )
 _FORGET_TEXT = (
     "Удалить все сохранённые факты?\n"
+    "Вместе с ними удалятся и сохранённые файлы.\n"
     "Следующее подтверждение сотрёт их без восстановления."
+)
+_FILES_EMPTY = (
+    "Сохранённых файлов нет.\n\n"
+    "Кнопка «Сохранить в память» появляется под ответом "
+    "на PDF, текст и расшифровку."
 )
 
 
@@ -83,6 +91,7 @@ def _memory_keyboard(facts: list[StoredFact], page: int) -> InlineKeyboardMarkup
             [InlineKeyboardButton(text="Забудь всё", callback_data="mem:forget")]
         )
     rows.append([InlineKeyboardButton(text="Готово", callback_data="mem:done")])
+    rows.append([InlineKeyboardButton(text="Файлы", callback_data="mem:tab:files")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -96,3 +105,85 @@ def _memory_forget_markup() -> tuple[str, InlineKeyboardMarkup]:
     return _FORGET_TEXT, _confirm_row(
         "✅ Да, удалить всё", "mem:forget:yes", "mem:list"
     )
+
+
+def _file_size(size_bytes: int) -> str:
+    if size_bytes < 1024:
+        return f"{size_bytes} Б"
+    if size_bytes < 1024 * 1024:
+        return f"{size_bytes / 1024:.0f} КБ"
+    return f"{size_bytes / 1024 / 1024:.1f} МБ"
+
+
+def _file_status(status: str, error_code: str | None) -> str:
+    from app.memory.file_errors import failure_text
+
+    if status in {"queued", "processing"}:
+        return "обрабатывается"
+    if status == "failed":
+        return failure_text(error_code)
+    return "готово"
+
+
+def _files_text(files: Sequence[object], page: int, *, limit: int) -> str:
+    count = len(files)
+    if count == 0:
+        return f"Файлов: 0/{limit}\n\n{_FILES_EMPTY}"
+    current, total, start = _page_bounds(count, page)
+    shown = files[start : start + MEMORY_PAGE_SIZE]
+    lines = [
+        f"Файлы. Страница {current + 1} из {total}",
+        f"Файлов: {count}/{limit}",
+        "",
+    ]
+    for offset, row in enumerate(shown, start=1):
+        created = getattr(row, "created_at", None)
+        when = created.strftime("%d.%m.%Y") if created is not None else ""
+        name = getattr(row, "filename", "")
+        size = _file_size(int(getattr(row, "size_bytes", 0)))
+        state = _file_status(
+            str(getattr(row, "status", "")),
+            getattr(row, "error_code", None),
+        )
+        lines.append(f"{offset}. {name} — {size} — {when} — {state}")
+    return _fit_lines(lines)
+
+
+def _files_keyboard(files: Sequence[object], page: int) -> InlineKeyboardMarkup:
+    current, total, start = _page_bounds(len(files), page)
+    shown = files[start : start + MEMORY_PAGE_SIZE]
+    rows: list[list[InlineKeyboardButton]] = []
+    for row in shown:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text="🗑 Удалить",
+                    callback_data=f"mem:fdel:{current}:{getattr(row, 'id', '')}",
+                )
+            ]
+        )
+    if total > 1:
+        pager: list[InlineKeyboardButton] = []
+        if current > 0:
+            pager.append(
+                InlineKeyboardButton(text="◀️", callback_data=f"mem:fpage:{current - 1}")
+            )
+        if current < total - 1:
+            pager.append(
+                InlineKeyboardButton(text="▶️", callback_data=f"mem:fpage:{current + 1}")
+            )
+        if pager:
+            rows.append(pager)
+    rows.append([InlineKeyboardButton(text="Факты", callback_data="mem:tab:facts")])
+    if files:
+        rows.append(
+            [InlineKeyboardButton(text="Забудь всё", callback_data="mem:forget")]
+        )
+    rows.append([InlineKeyboardButton(text="Готово", callback_data="mem:done")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _files_markup(
+    files: Sequence[object], page: int, *, limit: int
+) -> tuple[str, InlineKeyboardMarkup]:
+    return _files_text(files, page, limit=limit), _files_keyboard(files, page)

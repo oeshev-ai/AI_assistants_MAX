@@ -93,6 +93,70 @@ def set_memory_facts_active(count: int) -> None:
     MEMORY_FACTS_ACTIVE.set(max(0, count))
 
 
+MEMORY_INGEST = Counter(
+    "memory_ingest_total",
+    "File ingest outcomes. rejected is before the worker, failed is inside it.",
+    ["status"],
+)
+
+MEMORY_FILES_ACTIVE = Gauge(
+    "memory_files_active",
+    "Ready memory files in Postgres, all users",
+)
+
+MEMORY_CHUNKS_ACTIVE = Gauge(
+    "memory_chunks_active",
+    "Memory file chunks in Postgres, all users",
+)
+
+MEMORY_SEARCH = Counter(
+    "memory_search_total",
+    "search_memory outcomes. error still lets the chat continue.",
+    ["result"],
+)
+
+MEMORY_SEARCH_SECONDS = Histogram(
+    "memory_search_seconds",
+    "Hybrid file search duration",
+    buckets=(0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 15.0),
+)
+
+MEMORY_INGEST_SECONDS = Histogram(
+    "memory_ingest_seconds",
+    "File ingest duration, including failed attempts",
+    buckets=(0.1, 0.5, 1.0, 2.5, 5.0, 15.0, 30.0, 60.0, 120.0),
+)
+
+
+def note_memory_ingest(status: str) -> None:
+    """``ready``, ``failed`` или ``rejected``. Содержимое файла не пишется."""
+    if status not in {"ready", "failed", "rejected"}:
+        status = "failed"
+    MEMORY_INGEST.labels(status=status).inc()
+
+
+def set_memory_files_active(count: int) -> None:
+    MEMORY_FILES_ACTIVE.set(max(0, count))
+
+
+def set_memory_chunks_active(count: int) -> None:
+    MEMORY_CHUNKS_ACTIVE.set(max(0, count))
+
+
+def note_memory_search(result: str) -> None:
+    if result not in {"hit", "empty", "error"}:
+        result = "error"
+    MEMORY_SEARCH.labels(result=result).inc()
+
+
+def observe_memory_search(seconds: float) -> None:
+    MEMORY_SEARCH_SECONDS.observe(max(0.0, seconds))
+
+
+def observe_memory_ingest(seconds: float) -> None:
+    MEMORY_INGEST_SECONDS.observe(max(0.0, seconds))
+
+
 LATENCY = Histogram(
     "api_latency_seconds",
     "API request latency in seconds",

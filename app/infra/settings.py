@@ -762,6 +762,61 @@ class Settings:
     def memory_prompt_tokens(self) -> int:
         return _int_at_least("MEMORY_PROMPT_TOKENS", 600, 100)
 
+    @property
+    def memory_file_max_mb(self) -> int:
+        return _int_between("MEMORY_FILE_MAX_MB", 50, 1, 200)
+
+    @property
+    def memory_files_limit(self) -> int:
+        return _int_at_least("MEMORY_FILES_LIMIT", 50, 1)
+
+    @property
+    def memory_ingest_hourly_limit(self) -> int:
+        return _int_at_least("MEMORY_INGEST_HOURLY_LIMIT", 10, 1)
+
+    @property
+    def memory_ingest_max_concurrent(self) -> int:
+        return _int_between("MEMORY_INGEST_MAX_CONCURRENT", 2, 1, 16)
+
+    @property
+    def memory_chunk_tokens(self) -> int:
+        return _int_at_least("MEMORY_CHUNK_TOKENS", 600, 50)
+
+    @property
+    def memory_chunk_overlap(self) -> int:
+        """Меньше длины чанка: иначе перекрытие съедает весь фрагмент."""
+        overlap = _non_negative_int("MEMORY_CHUNK_OVERLAP", 100)
+        if overlap >= self.memory_chunk_tokens:
+            raise ValueError(
+                "MEMORY_CHUNK_OVERLAP должен быть меньше MEMORY_CHUNK_TOKENS"
+            )
+        return overlap
+
+    @property
+    def memory_max_chunks_per_file(self) -> int:
+        return _int_between("MEMORY_MAX_CHUNKS_PER_FILE", 400, 1, 2000)
+
+    @property
+    def memory_search_top_k(self) -> int:
+        return _int_between("MEMORY_SEARCH_TOP_K", 6, 1, 50)
+
+    @property
+    def memory_search_min_score(self) -> float:
+        raw = _stripped("MEMORY_SEARCH_MIN_SCORE")
+        if not raw:
+            return 0.02
+        try:
+            value = float(raw)
+        except ValueError as exc:
+            raise ValueError(f"MEMORY_SEARCH_MIN_SCORE={raw!r} не число") from exc
+        if not 0.0 <= value <= 1.0:
+            raise ValueError(f"MEMORY_SEARCH_MIN_SCORE={value} должен быть от 0 до 1")
+        return value
+
+    @property
+    def memory_search_max_tokens(self) -> int:
+        return _int_at_least("MEMORY_SEARCH_MAX_TOKENS", 3000, 100)
+
 
 _SETTINGS = Settings()
 _snapshot: dict[str, object] | None = None
