@@ -79,6 +79,12 @@ class FactStore(Protocol):
 
     async def delete_all(self, user_id: int) -> int: ...
 
+    async def summary(self, user_id: int) -> tuple[int, int]: ...
+
+    async def delete_superseded_before(self, before: datetime) -> int: ...
+
+    async def delete_stale_dialogue(self, before: datetime) -> int: ...
+
     async def close(self) -> None: ...
 
 
@@ -255,6 +261,45 @@ class FakeMemoryStorage:
             del self._rows[fact_id]
         _publish_active(self._active_total())
         return len(doomed)
+
+    async def summary(self, user_id: int) -> tuple[int, int]:
+        active = superseded = 0
+        for row in self._rows.values():
+            if row.user_id != user_id:
+                continue
+            if row.status == "active":
+                active += 1
+            elif row.status == "superseded":
+                superseded += 1
+        return active, superseded
+
+    async def delete_superseded_before(self, before: datetime) -> int:
+        drop = [
+            fact_id
+            for fact_id, row in self._rows.items()
+            if row.status == "superseded"
+            and row.source_kind == "dialogue"
+            and row.created_at < before
+        ]
+        for fact_id in drop:
+            del self._rows[fact_id]
+        if drop:
+            _publish_active(self._active_total())
+        return len(drop)
+
+    async def delete_stale_dialogue(self, before: datetime) -> int:
+        drop = [
+            fact_id
+            for fact_id, row in self._rows.items()
+            if row.status == "active"
+            and row.source_kind == "dialogue"
+            and row.last_used_at < before
+        ]
+        for fact_id in drop:
+            del self._rows[fact_id]
+        if drop:
+            _publish_active(self._active_total())
+        return len(drop)
 
     async def close(self) -> None:
         return None
@@ -460,6 +505,53 @@ class MemoryFactStorage:
             )
         removed = _rowcount(status)
         await self.publish_active()
+        return removed
+
+    async def summary(self, user_id: int) -> tuple[int, int]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT status, count(*)::int AS n
+                FROM memory_facts WHERE user_id = $1 GROUP BY status
+                """,
+                user_id,
+            )
+        active = superseded = 0
+        for row in rows:
+            if str(row["status"]) == "active":
+                active = int(row["n"])
+            elif str(row["status"]) == "superseded":
+                superseded = int(row["n"])
+        return active, superseded
+
+    async def delete_superseded_before(self, before: datetime) -> int:
+        async with self._pool.acquire() as conn:
+            status = await conn.execute(
+                """
+                DELETE FROM memory_facts
+                WHERE status = 'superseded' AND source_kind = 'dialogue'
+                  AND created_at < $1
+                """,
+                before,
+            )
+        removed = _rowcount(status)
+        if removed:
+            await self.publish_active()
+        return removed
+
+    async def delete_stale_dialogue(self, before: datetime) -> int:
+        async with self._pool.acquire() as conn:
+            status = await conn.execute(
+                """
+                DELETE FROM memory_facts
+                WHERE status = 'active' AND source_kind = 'dialogue'
+                  AND last_used_at < $1
+                """,
+                before,
+            )
+        removed = _rowcount(status)
+        if removed:
+            await self.publish_active()
         return removed
 
     async def publish_active(self) -> None:

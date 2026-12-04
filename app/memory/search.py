@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Sequence
+from typing import Protocol
 
 import structlog
 
@@ -46,24 +47,26 @@ def render_hits(
     chars_per_token: float,
     turn_tokens_used: int,
     turn_limit: int,
-) -> str:
-    """Целые чанки, пока хватает и бюджета поиска, и остатка лимита хода."""
+) -> tuple[str, int]:
+    """Целые чанки в пределах бюджета поиска и остатка лимита хода.
+
+    Чанк, который не влезает, пропускается: следующий короче может поместиться.
+    Второе значение — число включённых чанков, без разбора текста.
+    """
     room = max(0, turn_limit - max(0, turn_tokens_used))
     budget_tokens = min(max_tokens, room)
     char_budget = int(budget_tokens * chars_per_token)
     if char_budget < len(_HEADER):
-        return _EMPTY
+        return _EMPTY, 0
     lines = [_HEADER]
-    kept = False
-    for index, chunk in enumerate(hits, start=1):
-        candidate = "\n".join([*lines, _line(index, chunk)])
-        if len(candidate) > char_budget:
-            break
-        lines.append(_line(index, chunk))
-        kept = True
-    if not kept:
-        return _EMPTY
-    return "\n".join(lines)
+    for chunk in hits:
+        line = _line(len(lines), chunk)
+        if len("\n".join([*lines, line])) > char_budget:
+            continue
+        lines.append(line)
+    if len(lines) == 1:
+        return _EMPTY, 0
+    return "\n".join(lines), len(lines) - 1
 
 
 def _line(index: int, chunk: StoredChunk) -> str:
@@ -74,13 +77,20 @@ def _line(index: int, chunk: StoredChunk) -> str:
     return f"[{index}] {where}: {chunk.content}"
 
 
+class Embedder(Protocol):
+    async def embed(
+        self, texts: list[str], *, user_id: int | None = None
+    ) -> tuple[tuple[float, ...], ...]: ...
+
+
 async def search_files(
     store: FileStore,
-    embedder: object,
+    embedder: Embedder,
     user_id: int,
     query: str,
     *,
     limit: int | None = None,
+    assistant: object | None = None,
 ) -> str:
     """Текст для модели. Выключенная память сюда не доходит: инструмент не зарегистрирован."""
     started = time.perf_counter()
@@ -91,7 +101,7 @@ async def search_files(
         observe_memory_search(time.perf_counter() - started)
         return _EMPTY
     try:
-        vectors = await embedder.embed([text], user_id=user_id)  # type: ignore[attr-defined]
+        vectors = await embedder.embed([text], user_id=user_id)
         if len(vectors) != 1:
             raise ValueError("guard_embedding_count")
         vector_hits = await store.vector_candidates(
@@ -105,12 +115,18 @@ async def search_files(
         )
         take = settings.memory_search_top_k if limit is None else limit
         take = max(1, min(take, settings.memory_search_top_k, 10))
-        chosen = [
+        ranked = [
             by_id[chunk_id]
             for chunk_id, score in merged
             if score >= settings.memory_search_min_score and chunk_id in by_id
-        ][:take]
-        rendered = render_hits(
+        ]
+        if settings.memory_rerank_enabled:
+            from app.memory.rerank import rerank_chunks
+
+            pool = ranked[: settings.memory_rerank_candidates]
+            ranked = await rerank_chunks(assistant, text, pool, user_id=user_id)
+        chosen = ranked[:take]
+        rendered, chunks = render_hits(
             chosen,
             max_tokens=settings.memory_search_max_tokens,
             chars_per_token=settings.chars_per_token,
@@ -127,6 +143,6 @@ async def search_files(
     logger.info(
         "memory_search",
         user_id=user_id,
-        chunks=0 if rendered == _EMPTY else rendered.count("\n["),
+        chunks=chunks,
     )
     return rendered

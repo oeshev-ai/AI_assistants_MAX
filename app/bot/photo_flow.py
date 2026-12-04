@@ -227,6 +227,17 @@ async def route_album(
         topic_id,
         pending_claimed=pending_claimed,
     )
+    try:
+        from app.memory.save_offer import offer_images
+
+        await offer_images(
+            message.answer,
+            user_id=user_id,
+            chat_id=message.chat.id,
+            images=[(item.filename, item.mime_type, item.data) for item in loaded],
+        )
+    except Exception as exc:
+        logger.warning("memory_photo_offer_failed", error=type(exc).__name__)
 
 
 async def _deliver_images(

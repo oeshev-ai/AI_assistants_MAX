@@ -18,6 +18,7 @@ from app.bot.screens.memory import (
     _memory_keyboard,
     _memory_markup,
     _memory_text,
+    _stats_markup,
 )
 from app.bot.screens.presets import (
     _preset_preview_parts,
@@ -49,6 +50,7 @@ __all__ = [
     "_presets_text",
     "_settings_hub_view",
     "_settings_persona_view",
+    "_stats_markup",
     "_topics_keyboard",
     "_topics_markup",
     "_topics_text",

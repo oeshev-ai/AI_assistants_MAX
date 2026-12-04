@@ -444,15 +444,22 @@ async def handle_document(
         status_text=status_text,
         user_media=user_media,
     )
-    if pdf_bytes is not None:
-        from app.memory.save_offer import offer_file_message
+    if user_media:
+        from app.memory.save_offer import offer_images
 
-        await offer_file_message(
+        await offer_images(
+            message.answer,
+            user_id=user_id,
+            chat_id=message.chat.id,
+            images=[(item.filename, item.mime_type, item.data) for item in user_media],
+        )
+    if pdf_bytes is not None:
+        from app.memory.save_offer import offer_pdf_memory
+
+        await offer_pdf_memory(
             message.answer,
             user_id=user_id,
             chat_id=message.chat.id,
             filename=file_name or "document.pdf",
-            mime="application/pdf",
-            kind="pdf",
             data=pdf_bytes,
         )

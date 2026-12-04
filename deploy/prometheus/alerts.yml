@@ -46,3 +46,25 @@ groups:
           description: |
             More than 5 file ingest failures in 15 minutes.
             Failed files stay marked failed; chat search skips them.
+
+      - alert: MemoryVisionFailures
+        expr: increase(memory_vision_total{result="failed"}[15m]) > 5
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memory vision caption failures"
+          description: |
+            More than 5 vision caption failures in 15 minutes.
+            Photos and scans stay marked failed; chat search skips them.
+
+      - alert: MemoryRerankErrors
+        expr: increase(memory_rerank_total{result="error"}[15m]) > 5
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memory reranker errors"
+          description: |
+            Rerank errors are rising. Search still falls back to RRF order.
+            Check MEMORY_RERANK_MODEL.

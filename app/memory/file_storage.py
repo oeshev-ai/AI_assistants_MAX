@@ -23,7 +23,7 @@ from app.memory.storage import vector_literal
 
 logger = structlog.get_logger("memory.files")
 
-_KINDS = frozenset({"pdf", "text", "transcript"})
+_KINDS = frozenset({"pdf", "text", "transcript", "vision", "scan"})
 _STATUSES = frozenset({"queued", "processing", "ready", "failed"})
 _WORD = re.compile(r"\w+", re.UNICODE)
 
@@ -117,6 +117,12 @@ class FileStore(Protocol):
     async def text_candidates(
         self, user_id: int, query: str, *, limit: int
     ) -> list[StoredChunk]: ...
+
+    async def summary(self, user_id: int) -> tuple[dict[str, int], int, int]: ...
+
+    async def delete_failed_before(self, before: datetime) -> list[str]: ...
+
+    async def list_s3_keys(self) -> set[str]: ...
 
     async def close(self) -> None: ...
 
@@ -314,6 +320,34 @@ class FakeFileStorage:
             scored.append((-overlap, item.ord, self._stored_chunk(item)))
         scored.sort(key=lambda pair: (pair[0], pair[1]))
         return [chunk for _score, _ord, chunk in scored[:limit]]
+
+    async def summary(self, user_id: int) -> tuple[dict[str, int], int, int]:
+        counts: dict[str, int] = {}
+        total = 0
+        for row in self._files.values():
+            if row.user_id != user_id:
+                continue
+            counts[row.status] = counts.get(row.status, 0) + 1
+            total += row.size_bytes
+        chunks = sum(1 for item in self._chunks if item.user_id == user_id)
+        return counts, total, chunks
+
+    async def delete_failed_before(self, before: datetime) -> list[str]:
+        drop = [
+            row
+            for row in self._files.values()
+            if row.status == "failed" and row.created_at < before
+        ]
+        keys = [row.s3_key for row in drop]
+        for row in drop:
+            self._files.pop(row.id, None)
+            self._chunks = [item for item in self._chunks if item.file_id != row.id]
+        if drop:
+            _publish(self)
+        return keys
+
+    async def list_s3_keys(self) -> set[str]:
+        return {row.s3_key for row in self._files.values()}
 
     async def close(self) -> None:
         return None
@@ -608,6 +642,42 @@ class PostgresFileStorage:
                 limit,
             )
         return [_chunk_from_row(row) for row in rows]
+
+    async def summary(self, user_id: int) -> tuple[dict[str, int], int, int]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT status, count(*)::int AS n,
+                       coalesce(sum(size_bytes), 0)::bigint AS bytes
+                FROM memory_files WHERE user_id = $1 GROUP BY status
+                """,
+                user_id,
+            )
+            chunks = await conn.fetchval(
+                "SELECT count(*)::int FROM memory_chunks WHERE user_id = $1",
+                user_id,
+            )
+        counts = {str(row["status"]): int(row["n"]) for row in rows}
+        total = sum(int(row["bytes"]) for row in rows)
+        return counts, total, int(chunks or 0)
+
+    async def delete_failed_before(self, before: datetime) -> list[str]:
+        async with self._pool.acquire() as conn, conn.transaction():
+            rows = await conn.fetch(
+                """
+                DELETE FROM memory_files
+                WHERE status = 'failed' AND created_at < $1
+                RETURNING s3_key
+                """,
+                before,
+            )
+        await self.publish_counts()
+        return [str(row["s3_key"]) for row in rows]
+
+    async def list_s3_keys(self) -> set[str]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch("SELECT s3_key FROM memory_files")
+        return {str(row["s3_key"]) for row in rows}
 
     async def publish_counts(self) -> None:
         try:

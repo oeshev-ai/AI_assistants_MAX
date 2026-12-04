@@ -75,10 +75,19 @@ def memory_object_key(user_id: int, file_id: str, filename: str) -> str:
 def _kind_ok(offer: SaveOffer) -> bool:
     if offer.kind == "transcript":
         return True
-    if offer.kind == "pdf":
+    if offer.kind in {"pdf", "scan"}:
         return is_pdf_document(offer.mime, offer.filename)
     if offer.kind == "text":
         return is_text_document(offer.mime, offer.filename)
+    if offer.kind == "vision":
+        mime = offer.mime.casefold().split(";", 1)[0].strip()
+        return mime.startswith("image/") or Path(offer.filename).suffix.casefold() in {
+            ".jpg",
+            ".jpeg",
+            ".png",
+            ".webp",
+            ".gif",
+        }
     return False
 
 
@@ -110,6 +119,14 @@ async def accept_save(
     if not _kind_ok(offer):
         note_memory_ingest("rejected")
         return failure_text("type")
+    if offer.kind == "scan":
+        refusal = _scan_refusal(offer.data)
+        if refusal is not None:
+            note_memory_ingest("rejected")
+            from app.infra.metrics import note_memory_vision
+
+            note_memory_vision("rejected")
+            return refusal
     try:
         if await files.count_for(user_id) >= settings.memory_files_limit:
             note_memory_ingest("rejected")
@@ -164,8 +181,9 @@ async def _store_offer(
         logger.warning("memory_save_s3_failed", error=type(exc).__name__)
         note_memory_ingest("failed")
         return failure_text("s3")
+    pages = _vision_pages(offer)
     try:
-        await _probe_budget(assistant, user_id, size)
+        await _probe_budget(assistant, user_id, size, pages=pages)
     except BudgetExceededError:
         await _drop(storage, key)
         note_memory_ingest("rejected")
@@ -249,7 +267,41 @@ async def _put_original(
         )
 
 
-async def _probe_budget(assistant: object | None, user_id: int, size: int) -> None:
+def _scan_refusal(data: bytes | None) -> str | None:
+    from app.memory.parse import pdf_overview
+
+    if data is None:
+        return failure_text("type")
+    overview = pdf_overview(data)
+    if overview is None:
+        return failure_text("parse")
+    _has_text, pages = overview
+    limit = get_settings().memory_vision_max_pages
+    if pages > limit:
+        return (
+            f"В скане {pages} стр. Память сохраняет описание не больше {limit} страниц."
+        )
+    if pages < 1:
+        return failure_text("vision_empty")
+    return None
+
+
+def _vision_pages(offer: SaveOffer) -> int:
+    if offer.kind == "vision":
+        return 1
+    if offer.kind != "scan" or offer.data is None:
+        return 0
+    from app.memory.parse import pdf_overview
+
+    overview = pdf_overview(offer.data)
+    if overview is None:
+        return 1
+    return max(1, overview[1])
+
+
+async def _probe_budget(
+    assistant: object | None, user_id: int, size: int, *, pages: int = 0
+) -> None:
     """Короткий резерв: если лимит уже исчерпан, файл в очередь не ставим.
 
     Сам резерв отпускается сразу. Фактическую цену спишет эмбеддинг в воркере:
@@ -266,12 +318,31 @@ async def _probe_budget(assistant: object | None, user_id: int, size: int) -> No
     config = getattr(assistant, "config", None)
     if config is not None:
         rub = float(getattr(config, "rub_per_usd", rub))
-    estimated, _, _ = chat_cost_usd(
-        usage=None,
-        provider=provider,
-        rub_per_usd=rub,
-        input_chars=max(size, 1),
-    )
+    if pages > 0:
+        settings = get_settings()
+        vision_cost, _, _ = chat_cost_usd(
+            usage=None,
+            provider=provider,
+            rub_per_usd=rub,
+            prompt_tokens=pages * (settings.image_token_estimate + 200),
+            completion_tokens=pages * settings.memory_vision_caption_tokens,
+        )
+        embed_cost, _, _ = chat_cost_usd(
+            usage=None,
+            provider=provider,
+            rub_per_usd=rub,
+            input_chars=int(
+                pages * settings.memory_vision_caption_tokens * settings.chars_per_token
+            ),
+        )
+        estimated = vision_cost + embed_cost
+    else:
+        estimated, _, _ = chat_cost_usd(
+            usage=None,
+            provider=provider,
+            rub_per_usd=rub,
+            input_chars=max(size, 1),
+        )
     if estimated <= 0:
         return
     async with isolated_budget_reservation():
@@ -320,17 +391,23 @@ async def _enqueue_or_run(
         await files.mark_failed(user_id, file_id, "embed")
         note_memory_ingest("failed")
         return failure_text("embed")
+    from app.llm.assist_ai import AssistAIClient
     from app.memory.embeddings import MemoryEmbeddings
 
+    if not isinstance(assistant, AssistAIClient):
+        await files.mark_failed(user_id, file_id, "embed")
+        note_memory_ingest("failed")
+        return failure_text("embed")
     status = await run_ingest(
         store=files,
         storage=storage,
-        embedder=MemoryEmbeddings(assistant),  # type: ignore[arg-type]
+        embedder=MemoryEmbeddings(assistant),
         file_id=file_id,
         user_id=user_id,
         s3_key=s3_key,
         kind=kind,
         filename=filename,
+        assistant=assistant,
     )
     row = await files.get(user_id, file_id)
     if status == "ready" and row is not None:

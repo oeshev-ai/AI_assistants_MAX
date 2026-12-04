@@ -804,7 +804,7 @@ class Settings:
     def memory_search_min_score(self) -> float:
         raw = _stripped("MEMORY_SEARCH_MIN_SCORE")
         if not raw:
-            return 0.02
+            return 0.01
         try:
             value = float(raw)
         except ValueError as exc:
@@ -816,6 +816,62 @@ class Settings:
     @property
     def memory_search_max_tokens(self) -> int:
         return _int_at_least("MEMORY_SEARCH_MAX_TOKENS", 3000, 100)
+
+    @property
+    def memory_vision_max_pages(self) -> int:
+        return _int_between("MEMORY_VISION_MAX_PAGES", 10, 1, 50)
+
+    @property
+    def memory_vision_caption_tokens(self) -> int:
+        return _int_at_least("MEMORY_VISION_CAPTION_TOKENS", 400, 50)
+
+    @property
+    def memory_vision_model(self) -> str:
+        return _model("MEMORY_VISION_MODEL", "google/gemini-3.8-flash")
+
+    @property
+    def memory_rerank_enabled(self) -> bool:
+        return _strict_flag("MEMORY_RERANK_ENABLED", False)
+
+    @property
+    def memory_rerank_model(self) -> str:
+        return _model("MEMORY_RERANK_MODEL", "deepseek/deepseek-v4.1-flash-1017")
+
+    @property
+    def memory_rerank_candidates(self) -> int:
+        return _int_between("MEMORY_RERANK_CANDIDATES", 20, 1, 50)
+
+    @property
+    def memory_decay_enabled(self) -> bool:
+        return _strict_flag("MEMORY_DECAY_ENABLED", True)
+
+    @property
+    def memory_fact_decay_days(self) -> int:
+        return _int_at_least("MEMORY_FACT_DECAY_DAYS", 180, 1)
+
+    @property
+    def memory_superseded_keep_days(self) -> int:
+        return _int_at_least("MEMORY_SUPERSEDED_KEEP_DAYS", 30, 1)
+
+    @property
+    def memory_failed_keep_days(self) -> int:
+        return _int_at_least("MEMORY_FAILED_KEEP_DAYS", 7, 1)
+
+    @property
+    def memory_cleanup_cron_hour(self) -> int:
+        """Час UTC. Ноль — полночь, его нельзя прогнать через проверку «больше нуля»."""
+        raw = _stripped("MEMORY_CLEANUP_CRON_HOUR")
+        if not raw:
+            return 3
+        try:
+            value = int(raw)
+        except ValueError as exc:
+            raise ValueError(
+                f"MEMORY_CLEANUP_CRON_HOUR={raw!r} не целое число"
+            ) from exc
+        if value < 0 or value > 23:
+            raise ValueError(f"MEMORY_CLEANUP_CRON_HOUR={value} должен быть от 0 до 23")
+        return value
 
 
 _SETTINGS = Settings()

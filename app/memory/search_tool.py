@@ -60,6 +60,7 @@ class SearchMemoryTool(BaseTool):
             user_id,
             query,
             limit=limit,
+            assistant=self._assistant,
         )
 
 

@@ -52,6 +52,42 @@ async def on_memory_files_tab(
     await _files_screen(message, memory_files, query.from_user.id, 0)
 
 
+async def on_memory_stats_tab(
+    query: CallbackQuery,
+    memory_store: FactStore | None = None,
+    memory_files: FileStore | None = None,
+) -> None:
+    message = R._query_message(query)
+    if message is None or not _ready(memory_store) or memory_store is None:
+        await query.answer()
+        return
+    if memory_files is None:
+        await query.answer()
+        return
+    await query.answer()
+    user_id = query.from_user.id
+    try:
+        active, superseded = await memory_store.summary(user_id)
+        counts, size_bytes, chunks = await memory_files.summary(user_id)
+    except Exception as exc:
+        logger.warning("memory_stats_failed", error=type(exc).__name__)
+        await message.answer(_DB)
+        return
+    from app.memory.cleanup import displayed_cleanup_at
+
+    moment = await displayed_cleanup_at()
+    cleaned = "ещё не было" if moment is None else moment.strftime("%d.%m.%Y %H:%M UTC")
+    text, markup = screens._stats_markup(
+        active=active,
+        superseded=superseded,
+        files_by_status=counts,
+        size_bytes=size_bytes,
+        chunks=chunks,
+        cleaned=cleaned,
+    )
+    await R._edit_inline(message, text, markup)
+
+
 async def on_memory_facts_tab(
     query: CallbackQuery,
     memory_store: FactStore | None = None,

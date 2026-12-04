@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -473,6 +474,26 @@ class S3Storage:
                 error=_error_code(exc),
             )
             raise S3StorageError("Не удалось скопировать объект") from exc
+
+    async def list_prefix(self, prefix: str) -> list[tuple[str, datetime]] | None:
+        """Ключи и время изменения. ``None`` — листинг не удался, сироты не трогаем."""
+
+        def _list() -> list[tuple[str, datetime]]:
+            paginator = self._client.get_paginator("list_objects_v2")
+            found: list[tuple[str, datetime]] = []
+            for page in paginator.paginate(Bucket=self.config.bucket, Prefix=prefix):
+                for item in page.get("Contents") or []:
+                    key = item.get("Key")
+                    modified = item.get("LastModified")
+                    if isinstance(key, str) and modified is not None:
+                        found.append((key, modified))
+            return found
+
+        try:
+            return await asyncio.to_thread(_list)
+        except _storage_error_types() as exc:
+            logger.warning("s3_list_failed", error=_error_code(exc))
+            return None
 
     async def delete_object(self, object_key: str) -> None:
         def _delete() -> None:

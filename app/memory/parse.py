@@ -1,7 +1,8 @@
 """Текст из PDF, обычного файла и готовой расшифровки.
 
-PDF без текстового слоя — отказ, а не пустой успех: картинку страницы
-этот этап не читает. Текст декодируется как utf-8, затем cp1251.
+PDF без текстового слоя для обычного сохранения — отказ.
+Описание скана делает vision, не этот разбор.
+Текст декодируется как utf-8, затем cp1251.
 """
 
 from __future__ import annotations
@@ -80,6 +81,30 @@ def decode_text(data: bytes) -> str:
 
 def read_text_file(path: Path) -> str:
     return decode_text(path.read_bytes())
+
+
+def pdf_overview(data: bytes) -> tuple[bool, int] | None:
+    """Есть ли текстовый слой и сколько страниц. ``None`` — файл не открылся."""
+    try:
+        import fitz  # type: ignore[import-untyped]
+    except ImportError:
+        return None
+    try:
+        document = fitz.open(stream=data, filetype="pdf")
+    except Exception:
+        return None
+    try:
+        pages = int(document.page_count)
+        has_text = False
+        for page in document:
+            raw = page.get_text("text")
+            text = raw if isinstance(raw, str) else str(raw or "")
+            if text.strip():
+                has_text = True
+                break
+        return has_text, pages
+    finally:
+        document.close()
 
 
 def pdf_pages(path: Path) -> list[tuple[int, str]]:

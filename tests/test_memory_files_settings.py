@@ -30,7 +30,7 @@ def test_file_memory_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.memory_chunk_overlap == 100
     assert settings.memory_max_chunks_per_file == 400
     assert settings.memory_search_top_k == 6
-    assert settings.memory_search_min_score == pytest.approx(0.02)
+    assert settings.memory_search_min_score == pytest.approx(0.01)
     assert settings.memory_search_max_tokens == 3000
 
 

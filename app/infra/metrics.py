@@ -157,6 +157,45 @@ def observe_memory_ingest(seconds: float) -> None:
     MEMORY_INGEST_SECONDS.observe(max(0.0, seconds))
 
 
+MEMORY_VISION = Counter(
+    "memory_vision_total",
+    "Vision captions for photos and scans. rejected is before the worker.",
+    ["result"],
+)
+
+MEMORY_RERANK = Counter(
+    "memory_rerank_total",
+    "File-search rerank. fallback keeps the RRF order.",
+    ["result"],
+)
+
+MEMORY_CLEANUP = Counter(
+    "memory_cleanup_total",
+    "Scheduled memory cleanup deletions. Explicit facts and ready files are excluded.",
+    ["kind"],
+)
+
+
+def note_memory_vision(result: str) -> None:
+    if result not in {"ready", "failed", "rejected"}:
+        result = "failed"
+    MEMORY_VISION.labels(result=result).inc()
+
+
+def note_memory_rerank(result: str) -> None:
+    if result not in {"ok", "fallback", "error"}:
+        result = "error"
+    MEMORY_RERANK.labels(result=result).inc()
+
+
+def note_memory_cleanup(kind: str, count: int) -> None:
+    if kind not in {"fact_decay", "superseded", "failed_file", "orphan_s3"}:
+        return
+    if count <= 0:
+        return
+    MEMORY_CLEANUP.labels(kind=kind).inc(count)
+
+
 LATENCY = Histogram(
     "api_latency_seconds",
     "API request latency in seconds",

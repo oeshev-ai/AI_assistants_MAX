@@ -107,6 +107,7 @@ async def offer_file_message(
     data: bytes | None = None,
     s3_key: str | None = None,
     size_bytes: int | None = None,
+    label: str = "💾 Сохранить в память",
 ) -> bool:
     """Сообщение с кнопкой. ``MEMORY_ENABLED=0`` выходит до базы и S3."""
     from app.infra.settings import get_settings
@@ -142,7 +143,7 @@ async def offer_file_message(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text="💾 Сохранить в память",
+                    text=label,
                     callback_data=f"mem:save:{offer.token}",
                 )
             ]
@@ -154,3 +155,121 @@ async def offer_file_message(
         logger.warning("memory_offer_send_failed", error=type(exc).__name__)
         return False
     return True
+
+
+async def offer_images(
+    send: Send,
+    *,
+    user_id: int,
+    chat_id: int,
+    images: list[tuple[str, str, bytes]],
+) -> bool:
+    """Кнопка на каждое фото. Пока память выключена, сообщение не отправляется."""
+    from app.infra.settings import get_settings
+    from app.max.types import InlineKeyboardButton, InlineKeyboardMarkup
+    from app.memory.file_storage import current_file_store
+
+    settings = get_settings()
+    if not settings.memory_enabled or not images:
+        return False
+    store = current_file_store()
+    if store is None:
+        return False
+    try:
+        if await store.count_for(user_id) >= settings.memory_files_limit:
+            return False
+    except Exception as exc:
+        logger.warning("memory_offer_count_failed", error=type(exc).__name__)
+        return False
+    offers: list[SaveOffer] = []
+    for filename, mime, data in images:
+        if not data:
+            continue
+        offers.append(
+            put_offer(
+                user_id=user_id,
+                chat_id=chat_id,
+                filename=filename or "photo.jpg",
+                mime=mime or "image/jpeg",
+                kind="vision",
+                size_bytes=len(data),
+                data=data,
+            )
+        )
+    if not offers:
+        return False
+    rows = []
+    for index, offer in enumerate(offers, start=1):
+        text = (
+            "💾 Сохранить в память"
+            if len(offers) == 1
+            else f"💾 Сохранить фото {index}"
+        )
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=text,
+                    callback_data=f"mem:save:{offer.token}",
+                )
+            ]
+        )
+    try:
+        await send(
+            "Можно сохранить фото в память.",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
+        )
+    except Exception as exc:
+        logger.warning("memory_offer_send_failed", error=type(exc).__name__)
+        return False
+    return True
+
+
+async def offer_pdf_memory(
+    send: Send,
+    *,
+    user_id: int,
+    chat_id: int,
+    filename: str,
+    data: bytes,
+) -> None:
+    """Текстовый PDF — как раньше. Скан — описание страниц, сверх лимита отказ."""
+    from app.infra.settings import get_settings
+    from app.memory.parse import pdf_overview
+
+    if not get_settings().memory_enabled:
+        return
+    overview = pdf_overview(data)
+    if overview is None:
+        return
+    has_text, pages = overview
+    if has_text:
+        await offer_file_message(
+            send,
+            user_id=user_id,
+            chat_id=chat_id,
+            filename=filename,
+            mime="application/pdf",
+            kind="pdf",
+            data=data,
+        )
+        return
+    limit = get_settings().memory_vision_max_pages
+    if pages > limit:
+        try:
+            await send(
+                f"В скане {pages} стр. Память сохраняет описание "
+                f"не больше {limit} страниц."
+            )
+        except Exception as exc:
+            logger.warning("memory_offer_send_failed", error=type(exc).__name__)
+        return
+    await offer_file_message(
+        send,
+        user_id=user_id,
+        chat_id=chat_id,
+        filename=filename,
+        mime="application/pdf",
+        kind="scan",
+        data=data,
+        label="Сохранить описание страниц",
+    )

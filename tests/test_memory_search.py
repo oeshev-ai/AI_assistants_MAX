@@ -88,7 +88,7 @@ def test_render_drops_tail_when_turn_budget_is_tight() -> None:
         StoredChunk("2", "f", 1, 1, None, "очень длинный хвост " * 50, "b.md"),
     ]
     note_turn_input_tokens(0)
-    full = render_hits(
+    full, full_count = render_hits(
         hits,
         max_tokens=3000,
         chars_per_token=2.5,
@@ -96,7 +96,8 @@ def test_render_drops_tail_when_turn_budget_is_tight() -> None:
         turn_limit=64000,
     )
     assert "b.md" in full
-    tight = render_hits(
+    assert full_count == 2
+    tight, tight_count = render_hits(
         hits,
         max_tokens=3000,
         chars_per_token=2.5,
@@ -104,4 +105,25 @@ def test_render_drops_tail_when_turn_budget_is_tight() -> None:
         turn_limit=64000,
     )
     assert "b.md" not in tight
+    assert tight_count == 0
     note_turn_input_tokens(0)
+
+
+def test_render_skips_oversized_chunk_and_keeps_later_short_one() -> None:
+    from app.memory.file_storage import StoredChunk
+
+    hits = [
+        StoredChunk("1", "f", 1, 0, None, "x" * 2000, "big.md"),
+        StoredChunk("2", "f", 1, 1, None, "малый\n[не метка]", "small.md"),
+    ]
+    text, count = render_hits(
+        hits,
+        max_tokens=80,
+        chars_per_token=2.5,
+        turn_tokens_used=0,
+        turn_limit=64000,
+    )
+    assert "small.md" in text
+    assert "big.md" not in text
+    assert count == 1
+    assert text.count("\n[") == 2

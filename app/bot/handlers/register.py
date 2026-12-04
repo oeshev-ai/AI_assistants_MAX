@@ -72,6 +72,7 @@ from app.bot.handlers.memory_files import (
     on_memory_files_page,
     on_memory_files_tab,
     on_memory_save,
+    on_memory_stats_tab,
 )
 from app.bot.handlers.presets import (
     on_preset_apply,
@@ -152,6 +153,7 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
     )
     dispatcher.callback_query.register(on_memory_files_tab, F.data == "mem:tab:files")
     dispatcher.callback_query.register(on_memory_facts_tab, F.data == "mem:tab:facts")
+    dispatcher.callback_query.register(on_memory_stats_tab, F.data == "mem:tab:stats")
     dispatcher.callback_query.register(on_memory_save, F.data.startswith("mem:save:"))
     dispatcher.callback_query.register(on_memory_forget_ask, F.data == "mem:forget")
     dispatcher.callback_query.register(on_memory_forget_yes, F.data == "mem:forget:yes")

@@ -309,12 +309,23 @@ async def transcribe_audio_task(
 
 
 def _worker_settings_class() -> type:
-    from arq import func
+    from arq import cron, func
 
     from app.memory.ingest import ingest_file_task
 
     _prepare_worker_process()
     require_valid_settings()
+    scheduled: list[object] = []
+    if get_settings().memory_enabled:
+        from app.memory.cleanup import memory_cleanup_task
+
+        scheduled.append(
+            cron(
+                memory_cleanup_task,
+                hour=get_settings().memory_cleanup_cron_hour,
+                minute=0,
+            )
+        )
 
     class WorkerSettings:
         """Settings consumed by ``arq worker.WorkerSettings``."""
@@ -342,6 +353,7 @@ def _worker_settings_class() -> type:
         # Картинки переопределяют срок в ``functions``: цикл доставки забирает
         # URL или base64.
         keep_result = 60
+        cron_jobs = scheduled
 
     return WorkerSettings
 

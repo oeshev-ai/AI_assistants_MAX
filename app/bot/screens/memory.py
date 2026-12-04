@@ -92,6 +92,7 @@ def _memory_keyboard(facts: list[StoredFact], page: int) -> InlineKeyboardMarkup
         )
     rows.append([InlineKeyboardButton(text="Готово", callback_data="mem:done")])
     rows.append([InlineKeyboardButton(text="Файлы", callback_data="mem:tab:files")])
+    rows.append([InlineKeyboardButton(text="Сводка", callback_data="mem:tab:stats")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -175,6 +176,7 @@ def _files_keyboard(files: Sequence[object], page: int) -> InlineKeyboardMarkup:
         if pager:
             rows.append(pager)
     rows.append([InlineKeyboardButton(text="Факты", callback_data="mem:tab:facts")])
+    rows.append([InlineKeyboardButton(text="Сводка", callback_data="mem:tab:stats")])
     if files:
         rows.append(
             [InlineKeyboardButton(text="Забудь всё", callback_data="mem:forget")]
@@ -187,3 +189,75 @@ def _files_markup(
     files: Sequence[object], page: int, *, limit: int
 ) -> tuple[str, InlineKeyboardMarkup]:
     return _files_text(files, page, limit=limit), _files_keyboard(files, page)
+
+
+_STATUS_LABELS = (
+    ("ready", "готово"),
+    ("queued", "в очереди"),
+    ("processing", "обрабатывается"),
+    ("failed", "ошибка"),
+)
+
+
+def cleanup_policy() -> str:
+    from app.infra.settings import get_settings
+
+    settings = get_settings()
+    if not settings.memory_decay_enabled:
+        return "Автоочистка выключена. Явные факты и готовые файлы не удаляются."
+    return (
+        "Автоочистка: факты из диалога без использования "
+        f"{settings.memory_fact_decay_days} дн., замещённые "
+        f"{settings.memory_superseded_keep_days} дн., файлы с ошибкой "
+        f"{settings.memory_failed_keep_days} дн. "
+        "Явные факты и готовые файлы не удаляются."
+    )
+
+
+def _stats_text(
+    *,
+    active: int,
+    superseded: int,
+    files_by_status: dict[str, int],
+    size_bytes: int,
+    chunks: int,
+    cleaned: str,
+) -> str:
+    file_bits = [
+        f"{label} {files_by_status.get(status, 0)}" for status, label in _STATUS_LABELS
+    ]
+    lines = [
+        "Сводка",
+        f"Факты: активные {active}, замещённые {superseded}",
+        "Файлы: " + ", ".join(file_bits),
+        f"Объём: {_file_size(size_bytes)}",
+        f"Фрагменты: {chunks}",
+        cleanup_policy(),
+        f"Последняя очистка: {cleaned}",
+    ]
+    return "\n".join(lines)
+
+
+def _stats_markup(
+    *,
+    active: int,
+    superseded: int,
+    files_by_status: dict[str, int],
+    size_bytes: int,
+    chunks: int,
+    cleaned: str,
+) -> tuple[str, InlineKeyboardMarkup]:
+    text = _stats_text(
+        active=active,
+        superseded=superseded,
+        files_by_status=files_by_status,
+        size_bytes=size_bytes,
+        chunks=chunks,
+        cleaned=cleaned,
+    )
+    rows = [
+        [InlineKeyboardButton(text="Факты", callback_data="mem:tab:facts")],
+        [InlineKeyboardButton(text="Файлы", callback_data="mem:tab:files")],
+        [InlineKeyboardButton(text="Готово", callback_data="mem:done")],
+    ]
+    return text, InlineKeyboardMarkup(inline_keyboard=rows)

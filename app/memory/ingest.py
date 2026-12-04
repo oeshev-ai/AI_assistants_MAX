@@ -16,7 +16,11 @@ from typing import Any, Protocol
 import structlog
 
 from app.infra.cost_tracker import BudgetExceededError
-from app.infra.metrics import note_memory_ingest, observe_memory_ingest
+from app.infra.metrics import (
+    note_memory_ingest,
+    note_memory_vision,
+    observe_memory_ingest,
+)
 from app.infra.settings import get_settings
 from app.memory.chunking import TooManyChunks, chunk_pages
 from app.memory.file_storage import (
@@ -74,6 +78,7 @@ async def run_ingest(
     s3_key: str,
     kind: str,
     filename: str,
+    assistant: object | None = None,
 ) -> str:
     """``ready`` или код отказа. Статус в базе уже записан."""
     started = time.perf_counter()
@@ -89,6 +94,7 @@ async def run_ingest(
                 s3_key=s3_key,
                 kind=kind,
                 filename=filename,
+                assistant=assistant,
             )
     finally:
         observe_memory_ingest(time.perf_counter() - started)
@@ -105,6 +111,7 @@ async def _ingest_body(
     s3_key: str,
     kind: str,
     filename: str,
+    assistant: object | None = None,
 ) -> str:
     del filename
     if not await store.mark_processing(user_id, file_id):
@@ -114,6 +121,18 @@ async def _ingest_body(
         return "failed"
     settings = get_settings()
     limit = settings.memory_file_max_mb * 1024 * 1024
+    if kind in {"vision", "scan"}:
+        return await _ingest_vision(
+            store=store,
+            storage=storage,
+            embedder=embedder,
+            file_id=file_id,
+            user_id=user_id,
+            s3_key=s3_key,
+            kind=kind,
+            limit=limit,
+            assistant=assistant,
+        )
     try:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "source"
@@ -181,6 +200,117 @@ async def _ingest_body(
     return "ready"
 
 
+async def _ingest_vision(
+    *,
+    store: FileStore,
+    storage: _Downloader,
+    embedder: _Embedder,
+    file_id: str,
+    user_id: int,
+    s3_key: str,
+    kind: str,
+    limit: int,
+    assistant: object | None,
+) -> str:
+    from app.llm.vision import VisionError
+    from app.memory.vision import VisionFailed, describe_image
+
+    settings = get_settings()
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "source"
+            await storage.download_file(s3_key, path, max_bytes=limit)
+            data = path.read_bytes()
+            row = await store.get(user_id, file_id)
+            mime = row.mime if row is not None and row.mime else "image/jpeg"
+            images = _vision_images(
+                data, kind, settings.memory_vision_max_pages, mime=mime
+            )
+            if assistant is None:
+                raise VisionFailed("vision")
+            captions: list[tuple[int | None, str]] = []
+            for page, image, mime in images:
+                text = await describe_image(assistant, image, mime, user_id=user_id)
+                captions.append((page, text))
+            vectors = await embedder.embed(
+                [text for _page, text in captions],
+                user_id=user_id,
+            )
+            if len(vectors) != len(captions):
+                raise ValueError("guard_embedding_count")
+            model = settings.memory_embedding_model
+            new_chunks = [
+                NewChunk(
+                    ord=index,
+                    page=page,
+                    content=text,
+                    embedding=vector,
+                    embedding_model=model,
+                )
+                for index, ((page, text), vector) in enumerate(
+                    zip(captions, vectors, strict=True)
+                )
+            ]
+            count = await store.save_chunks(user_id, file_id, new_chunks)
+    except VisionFailed as exc:
+        note_memory_vision("failed")
+        await _fail(store, user_id, file_id, exc.code)
+        return exc.code
+    except (NoTextLayer, EmptyDocument, ParseFailed, VisionError):
+        note_memory_vision("failed")
+        await _fail(store, user_id, file_id, "parse")
+        return "parse"
+    except TooManyChunks:
+        note_memory_vision("failed")
+        await _fail(store, user_id, file_id, "too_many_chunks")
+        return "too_many_chunks"
+    except BudgetExceededError:
+        note_memory_vision("failed")
+        await _fail(store, user_id, file_id, "budget")
+        return "budget"
+    except MissingFile:
+        note_memory_vision("failed")
+        await _fail(store, user_id, file_id, "db")
+        return "db"
+    except Exception as exc:
+        code = _failure_code(exc)
+        logger.warning(
+            "memory_ingest_failed",
+            file_id=file_id,
+            error=type(exc).__name__,
+        )
+        note_memory_vision("failed")
+        await _fail(store, user_id, file_id, code)
+        return code
+    note_memory_vision("ready")
+    note_memory_ingest("ready")
+    logger.info("memory_ingest_ready", file_id=file_id, chunks=count)
+    return "ready"
+
+
+def _vision_images(
+    data: bytes, kind: str, max_pages: int, *, mime: str
+) -> list[tuple[int | None, bytes, str]]:
+    from app.llm.vision import process_pdf
+    from app.memory.parse import pdf_overview
+    from app.memory.vision import VisionFailed
+
+    if kind == "vision":
+        return [(None, data, mime or "image/jpeg")]
+    overview = pdf_overview(data)
+    if overview is None:
+        raise ParseFailed
+    _has_text, pages = overview
+    if pages > max_pages:
+        raise VisionFailed("too_many_pages")
+    if pages < 1:
+        raise VisionFailed("vision_empty")
+    rendered = process_pdf(data, max_pages=pages)
+    return [
+        (index, image, "image/png") for index, image in enumerate(rendered, start=1)
+    ]
+
+
 def _pages(path: Path, kind: str) -> list[tuple[int | None, str]]:
     if kind == "pdf":
         return [(page, text) for page, text in pdf_pages(path)]
@@ -242,6 +372,7 @@ async def ingest_file_task(
         s3_key=s3_key,
         kind=kind,
         filename=filename,
+        assistant=assistant,
     )
     if status == "ready":
         return {"status": "ready"}
