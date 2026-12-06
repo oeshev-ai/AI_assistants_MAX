@@ -13,8 +13,8 @@ import structlog
 
 logger = structlog.get_logger("media_utils")
 
-# Whisper-класс API обычно ограничивает размер ~25 МБ.
-_MAX_CHUNK_BYTES = 24 * 1024 * 1024
+# Polza принимает аудио не больше 15 МБ (раньше ориентир был Whisper ~25 МБ).
+_MAX_CHUNK_BYTES = 15 * 1024 * 1024
 _DEFAULT_CHUNK_SECONDS = 600
 # Зависший ffmpeg иначе держит семафор загрузок до рестарта процесса.
 _FFMPEG_TIMEOUT_SECONDS = 600.0
