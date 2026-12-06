@@ -703,7 +703,7 @@ async def enqueue_memory_ingest(
 
 
 async def enqueue_memory_file_facts(*, file_id: str, user_id: int) -> str | None:
-    """Ставит выделение фактов. ``None`` — очереди нет, вызывающий делает работу сам.
+    """Ставит выделение фактов. ``None`` — очереди нет, вызывающий запускает фон.
 
     В аргументах только id. Текст файла в Redis не кладётся.
     """

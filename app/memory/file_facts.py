@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
@@ -24,7 +25,12 @@ from app.infra.settings import get_settings
 from app.llm.assist_ai import AssistAIClient
 from app.llm.errors import AssistAIError
 from app.memory.embeddings import MemoryEmbeddings
-from app.memory.extractor import parse_fact_ops, write_fact_op
+from app.memory.extractor import (
+    choice_text,
+    parse_fact_ops,
+    token_pair,
+    write_fact_op,
+)
 from app.memory.file_storage import FileStore, current_file_store
 from app.memory.notices import watch_file_facts
 from app.memory.storage import FactStore, StoredFact
@@ -44,6 +50,7 @@ FILE_FACTS_SYSTEM = (
 
 _CHAT_PATH = "chat/completions"
 Complete = Callable[[str, Sequence[StoredFact]], Awaitable[str]]
+_BACKGROUND: set[asyncio.Task[None]] = set()
 
 
 def facts_notice(filename: str, *, status: str, added: int) -> str:
@@ -56,6 +63,7 @@ def select_even_chunks(chunks: Sequence[str], limit: int) -> list[str]:
     """Равномерный шаг по документу, с первым и последним фрагментом.
 
     Длинный файл не должен отдавать экстрактору только начало.
+    Один слот не удерживает оба края, поэтому берётся середина.
     """
     usable = [chunk.strip() for chunk in chunks if chunk.strip()]
     count = len(usable)
@@ -63,6 +71,8 @@ def select_even_chunks(chunks: Sequence[str], limit: int) -> list[str]:
         return []
     if count <= limit:
         return usable
+    if limit == 1:
+        return [usable[count // 2]]
     last = count - 1
     indexes: list[int] = []
     for slot in range(limit):
@@ -106,7 +116,10 @@ async def request_file_facts(
     assistant: AssistAIClient | None,
     chat_id: int,
 ) -> str:
-    """Ответ на кнопку. Чужой файл и выключенный флаг базу фактов не меняют."""
+    """Ответ на кнопку. Работа идёт в очереди или в фоне, обработчик её не ждёт.
+
+    Чужой файл и выключенный флаг базу фактов не меняют.
+    """
     settings = get_settings()
     if not settings.memory_enabled or not settings.memory_file_facts_enabled:
         return "Выделение фактов выключено."
@@ -139,24 +152,23 @@ async def request_file_facts(
         await _finish_quiet(store, user_id, file_id, status="failed", count=0)
         note_memory_file_facts_job("failed")
         return facts_notice(row.filename, status="failed", added=0)
-    if job_id is not None:
-        watch_file_facts(chat_id, user_id, file_id)
+    if job_id is None:
+        if assistant is None:
+            await _finish_quiet(store, user_id, file_id, status="failed", count=0)
+            note_memory_file_facts_job("failed")
+            return facts_notice(row.filename, status="failed", added=0)
+        _start_background(
+            files=store,
+            facts=facts,
+            assistant=assistant,
+            file_id=file_id,
+            user_id=user_id,
+        )
+        logger.info("memory_file_facts_background", file_id=file_id)
+    else:
         logger.info("memory_file_facts_queued", file_id=file_id)
-        return "Выделяю факты…"
-    if assistant is None:
-        await _finish_quiet(store, user_id, file_id, status="failed", count=0)
-        note_memory_file_facts_job("failed")
-        return facts_notice(row.filename, status="failed", added=0)
-    result = await run_file_facts(
-        files=store,
-        facts=facts,
-        assistant=assistant,
-        file_id=file_id,
-        user_id=user_id,
-    )
-    return facts_notice(
-        row.filename, status=str(result["status"]), added=int(result["added"])
-    )
+    watch_file_facts(chat_id, user_id, file_id)
+    return "Выделяю факты…"
 
 
 async def run_file_facts(
@@ -276,7 +288,6 @@ async def _one_window(
 ) -> tuple[int, int, bool]:
     """Новые add, все записи и признак, что лимит обрезал окно."""
     settings = get_settings()
-    await _reserve_window(user_id, len(window))
     query = await embedder.embed([window], user_id=user_id)
     if len(query) != 1:
         note_memory_file_facts("invalid")
@@ -323,21 +334,6 @@ async def _one_window(
     return adds, made, capped
 
 
-async def _reserve_window(user_id: int, chars: int) -> None:
-    """Оценка окна отпускается сразу. Факт списывают эмбеддинг и экстрактор."""
-    estimated, _, _ = chat_cost_usd(
-        usage=None,
-        provider=None,
-        rub_per_usd=get_settings().cost_rub_per_usd,
-        input_chars=chars,
-        output_chars=400,
-    )
-    if estimated <= 0:
-        return
-    async with isolated_budget_reservation():
-        await cost_tracker.check_budget(user_id, estimated=estimated)
-
-
 def _default_embedder(assistant: AssistAIClient | None) -> MemoryEmbeddings | None:
     if assistant is None:
         return None
@@ -378,11 +374,9 @@ async def _file_complete(
             },
             provider=provider,
         )
-        from app.memory.extractor import _choice_text, _token_pair
-
-        content = _choice_text(data)
+        content = choice_text(data)
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else None
-        prompt_tokens, completion_tokens = _token_pair(usage)
+        prompt_tokens, completion_tokens = token_pair(usage)
         amount, source, cost_rub = chat_cost_usd(
             usage=usage,
             provider=provider,
@@ -422,6 +416,63 @@ def _default_complete_user(assistant: AssistAIClient, user_id: int) -> Complete:
         return await _file_complete(assistant, window, known, user_id=user_id)
 
     return _ask
+
+
+def _start_background(
+    *,
+    files: FileStore,
+    facts: FactStore,
+    assistant: AssistAIClient,
+    file_id: str,
+    user_id: int,
+) -> None:
+    """Очереди нет. Задача живёт в наборе, пока колбэк её не отпустит."""
+    task = asyncio.create_task(
+        _background_facts(
+            files=files,
+            facts=facts,
+            assistant=assistant,
+            file_id=file_id,
+            user_id=user_id,
+        )
+    )
+    _BACKGROUND.add(task)
+    task.add_done_callback(_BACKGROUND.discard)
+
+
+async def _background_facts(
+    *,
+    files: FileStore,
+    facts: FactStore,
+    assistant: AssistAIClient,
+    file_id: str,
+    user_id: int,
+) -> None:
+    try:
+        await run_file_facts(
+            files=files,
+            facts=facts,
+            assistant=assistant,
+            file_id=file_id,
+            user_id=user_id,
+        )
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        logger.warning(
+            "memory_file_facts_background_failed",
+            file_id=file_id,
+            error=type(exc).__name__,
+        )
+
+
+async def drain_file_facts() -> None:
+    """Отменяет фон до закрытия пула, чтобы не писать в закрытую БД."""
+    tasks = set(_BACKGROUND)
+    for task in tasks:
+        task.cancel()
+    if tasks:
+        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def _enqueue(file_id: str, user_id: int) -> str | None:

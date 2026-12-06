@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from collections.abc import Sequence
 
@@ -15,12 +16,15 @@ from app.infra.cost_tracker import (
 )
 from app.llm.assist_ai import AssistAIClient
 from app.memory.file_facts import (
+    _BACKGROUND,
     FILE_FACTS_SYSTEM,
     extract_file_facts_task,
+    request_file_facts,
     run_file_facts,
     select_even_chunks,
 )
 from app.memory.file_storage import FakeFileStorage, NewChunk, NewMemoryFile
+from app.memory.notices import reset_notices
 from app.memory.retrieve import render_fact_block
 from app.memory.storage import FakeMemoryStorage, StoredFact
 
@@ -157,6 +161,37 @@ async def test_file_ops_are_injected_and_orders_are_not_stored(
 def test_even_chunks_cover_the_whole_document() -> None:
     chunks = [f"C{index:02d}" for index in range(9)]
     assert select_even_chunks(chunks, 3) == ["C00", "C04", "C08"]
+    assert select_even_chunks(chunks, 1) == ["C04"]
+    assert select_even_chunks(["a", "b"], 1) == ["b"]
+    assert select_even_chunks(["only"], 1) == ["only"]
+
+
+@pytest.mark.asyncio
+async def test_max_chunks_one_samples_the_middle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_EMBEDDING_DIM", "3")
+    monkeypatch.setenv("MEMORY_FILE_FACTS_MAX_CHUNKS", "1")
+    chunks = [f"C{index:02d}-" + ("а" * 20) for index in range(9)]
+    files = FakeFileStorage(dim=3)
+    facts = FakeMemoryStorage(dim=3)
+    file_id = await _ready_file(files, 1, chunks)
+    assert await files.claim_facts(1, file_id) is True
+    model = _Model([_ADD.format(fact="Пользователь помнит середину документа")])
+    result = await run_file_facts(
+        files=files,
+        facts=facts,
+        assistant=None,
+        file_id=file_id,
+        user_id=1,
+        embedder=_Embed(),
+        complete=model,
+    )
+    assert result["status"] == "done"
+    assert result["added"] == 1
+    assert len(model.windows) == 1
+    assert model.windows[0].startswith("C04")
 
 
 @pytest.mark.asyncio
@@ -398,3 +433,80 @@ async def test_task_payload_is_only_ids(
     assert seen["user_id"] == 4
     assert "window" not in seen
     assert "content" not in seen
+
+
+@pytest.mark.asyncio
+async def test_without_queue_button_does_not_wait_for_the_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_EMBEDDING_DIM", "3")
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def _no_queue(file_id: str, user_id: int) -> None:
+        del file_id, user_id
+        return None
+
+    async def _slow(**kwargs: object) -> dict[str, object]:
+        entered.set()
+        await release.wait()
+        return {"file_id": kwargs["file_id"], "status": "done", "added": 0}
+
+    monkeypatch.setattr("app.memory.file_facts._enqueue", _no_queue)
+    monkeypatch.setattr("app.memory.file_facts.run_file_facts", _slow)
+    files = FakeFileStorage(dim=3)
+    facts = FakeMemoryStorage(dim=3)
+    file_id = await _ready_file(files, 1, ["текст"])
+    reset_notices()
+    try:
+        text = await asyncio.wait_for(
+            request_file_facts(
+                1,
+                file_id,
+                files=files,
+                facts=facts,
+                assistant=object(),  # type: ignore[arg-type]
+                chat_id=70,
+            ),
+            timeout=1,
+        )
+        assert text == "Выделяю факты…"
+        await asyncio.wait_for(entered.wait(), timeout=1)
+        row = await files.get(1, file_id)
+        assert row is not None and row.facts_status == "queued"
+    finally:
+        release.set()
+        pending = tuple(_BACKGROUND)
+        if pending:
+            await asyncio.wait_for(asyncio.gather(*pending), timeout=1)
+        reset_notices()
+
+
+@pytest.mark.asyncio
+async def test_without_queue_and_model_marks_failed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_EMBEDDING_DIM", "3")
+
+    async def _no_queue(file_id: str, user_id: int) -> None:
+        del file_id, user_id
+        return None
+
+    monkeypatch.setattr("app.memory.file_facts._enqueue", _no_queue)
+    files = FakeFileStorage(dim=3)
+    facts = FakeMemoryStorage(dim=3)
+    file_id = await _ready_file(files, 1, ["текст"])
+    text = await request_file_facts(
+        1,
+        file_id,
+        files=files,
+        facts=facts,
+        assistant=None,
+        chat_id=70,
+    )
+    assert text == "Не удалось выделить факты из «brief.docx»"
+    row = await files.get(1, file_id)
+    assert row is not None and row.facts_status == "failed"
+    assert _BACKGROUND == set()

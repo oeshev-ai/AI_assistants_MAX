@@ -512,6 +512,7 @@ async def on_shutdown(dispatcher: Dispatcher) -> None:
     if isinstance(pending, PendingMediaStorage):
         await pending.close()
     from app.memory.extract_jobs import bind_fact_store, drain_memory_extract
+    from app.memory.file_facts import drain_file_facts
     from app.memory.file_storage import bind_file_store
     from app.memory.retrieve import drain_memory_touches
     from app.memory.storage import MemoryFactStorage
@@ -525,6 +526,7 @@ async def on_shutdown(dispatcher: Dispatcher) -> None:
             pass
     await drain_memory_touches()
     await drain_memory_extract()
+    await drain_file_facts()
     bind_fact_store(None)
     bind_file_store(None)
     memory_store = dispatcher.workflow_data.get("memory_store")

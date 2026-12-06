@@ -428,9 +428,9 @@ async def _complete(
             },
             provider=provider,
         )
-        content = _choice_text(data)
+        content = choice_text(data)
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else None
-        prompt_tokens, completion_tokens = _token_pair(usage)
+        prompt_tokens, completion_tokens = token_pair(usage)
         amount, source, cost_rub = chat_cost_usd(
             usage=usage,
             provider=provider,
@@ -470,7 +470,8 @@ def _extractor_user(
     return "\n".join(lines)
 
 
-def _choice_text(data: dict[str, Any]) -> str:
+def choice_text(data: dict[str, Any]) -> str:
+    """Текст первого choice. Пустой или кривой ответ — ``ValueError``."""
     choices = data.get("choices")
     if not isinstance(choices, list) or not choices:
         raise ValueError("guard_extractor_choice")
@@ -485,7 +486,8 @@ def _choice_text(data: dict[str, Any]) -> str:
     raise ValueError("guard_extractor_choice")
 
 
-def _token_pair(usage: dict[str, Any] | None) -> tuple[int | None, int | None]:
+def token_pair(usage: dict[str, Any] | None) -> tuple[int | None, int | None]:
+    """``prompt_tokens`` и ``completion_tokens``. Нет пары — ``(None, None)``."""
     if not usage:
         return None, None
     prompt = usage.get("prompt_tokens")
