@@ -359,6 +359,14 @@ async def test_large_video_passes_budget_until_real_duration(
 
     monkeypatch.setenv("LLM_DAILY_BUDGET_USD", "1.5")
     monkeypatch.setenv("LLM_USER_DAILY_BUDGET_USD", "1.5")
+    # Расход других тестов в общем счётчике не должен съедать этот потолок.
+    day = cost_tracker._day_key()
+    day_key = f"cost:day:{day}"
+    user_key = f"cost:user:{user_id}:day:{day}"
+    before_day = cost_tracker._memory.get(day_key, 0.0)
+    before_user = cost_tracker._memory.get(user_key, 0.0)
+    cost_tracker._memory[day_key] = 0.0
+    cost_tracker._memory[user_key] = 0.0
     token = cost_tracker_mod._budget_holds.set(())
     try:
         await runtime._process_s3_upload_session(
@@ -376,6 +384,8 @@ async def test_large_video_passes_budget_until_real_duration(
         assert cost_tracker_mod._reserved_amount() == pytest.approx(0.0)
     finally:
         await cost_tracker.release_reservation(user_id)
+        cost_tracker._memory[day_key] = before_day
+        cost_tracker._memory[user_key] = before_user
         cost_tracker_mod._budget_holds.reset(token)
 
 
