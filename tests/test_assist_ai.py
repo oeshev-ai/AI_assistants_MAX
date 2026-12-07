@@ -620,9 +620,7 @@ async def test_post_json_default_keeps_client_timeout(
         return await original(url, **kwargs)
 
     http.post = wrapped  # type: ignore[method-assign]
-    respx_mock.post(CHAT_URL).mock(
-        return_value=httpx.Response(200, json={"ok": True})
-    )
+    respx_mock.post(CHAT_URL).mock(return_value=httpx.Response(200, json={"ok": True}))
     await assist_client.post_json(
         "chat/completions", {"model": "openai/gpt-4o", "messages": []}
     )
