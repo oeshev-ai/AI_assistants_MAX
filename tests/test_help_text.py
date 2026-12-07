@@ -7,27 +7,91 @@ from typing import Any
 
 import pytest
 
-from app.bot.constants import HELP_TEXT, WELCOME
+from app.bot.constants import help_text, welcome_text
 from app.bot.handlers.commands import cmd_help, cmd_start
 from app.bot.handlers.register import _register_handlers
+from app.bot.max_text import MAX_TEXT_SAFE
+from app.bot.screens.memory import _EMPTY
+from app.infra.settings import get_settings
 
 
 def test_welcome_and_help_are_different_texts() -> None:
-    assert WELCOME != HELP_TEXT
-    assert len(WELCOME) < 700
-    assert len(HELP_TEXT) < 4096
-    assert "/cancel" in HELP_TEXT
-    assert "/help" in WELCOME
-    assert "/menu" in WELCOME
-    assert "Главное меню" in WELCOME
-    assert "Главное меню" in HELP_TEXT
-    assert "/settings" not in WELCOME
-    assert "/settings" not in HELP_TEXT
-    assert "/assistants" not in HELP_TEXT
-    assert "5/час" not in HELP_TEXT
-    assert "до 15 за раз" in HELP_TEXT
-    assert "одновременно до 3" in HELP_TEXT
-    assert "напишите „продолжи“" in HELP_TEXT
+    welcome = welcome_text(search_enabled=False)
+    help_body = help_text(False, False, False)
+    assert welcome != help_body
+    assert len(welcome) < 700
+    assert len(help_body) < 4096
+    assert "/cancel" in help_body
+    assert "/help" in welcome
+    assert "/menu" in welcome
+    assert "Главное меню" in welcome
+    assert "Главное меню" in help_body
+    assert "/settings" not in welcome
+    assert "/settings" not in help_body
+    assert "/assistants" not in help_body
+    assert "5/час" not in help_body
+    assert "до 15 за раз" in help_body
+    assert "одновременно до 3" in help_body
+    assert "напишите „продолжи“" in help_body
+    assert "Команды учить не надо" in help_body
+    assert "DOCX" in help_body
+    assert "сканы" in help_body
+
+
+def test_help_omits_memory_and_search_when_disabled() -> None:
+    welcome = welcome_text(search_enabled=False)
+    body = help_text(False, False, False)
+    assert "🧠 Память" not in body
+    assert "🔎 Поиск" not in body
+    assert "Выделить факты" not in body
+    assert "Найди свежие новости" not in body
+    assert "/remember" not in body
+    assert "/memory" not in body
+    assert "ищу в интернете" not in welcome
+    assert "• Память:" not in body
+
+
+def test_help_includes_memory_limits_from_settings() -> None:
+    settings = get_settings()
+    body = help_text(True, False, True)
+    assert "🧠 Память" in body
+    assert "Настройки → Память" in body
+    assert "🧠 «Память» — факты, файлы и сводка" in body
+    assert "«Запомни»" in body
+    assert "«Добавить файл»" in body
+    assert "«Выделить факты»" in body
+    assert "Сводка" in body
+    assert f"до {settings.memory_files_limit} файлов" in body
+    assert f"≤{settings.memory_file_max_mb} МБ" in body
+    assert f"до {settings.memory_facts_limit} активных фактов" in body
+    assert "Запомни, что мой проект на Postgres" in body
+    assert "/remember" not in body
+    assert "/memory" not in body
+
+
+def test_help_includes_search_example() -> None:
+    body = help_text(False, True, False)
+    welcome = welcome_text(search_enabled=True)
+    assert "🔎 Поиск — ищу в интернете свежие сведения." in body
+    assert "Найди свежие новости о …" in body
+    assert "ищу в интернете" in welcome
+    assert "🧠 Память" not in body
+
+
+def test_help_hides_file_facts_button() -> None:
+    body = help_text(True, False, False)
+    assert "🧠 Память" in body
+    assert "Выделить факты" not in body
+
+
+def test_full_help_fits_max_text() -> None:
+    body = help_text(True, True, True)
+    assert len(body) + 200 <= MAX_TEXT_SAFE
+
+
+def test_empty_memory_hint_is_button_only() -> None:
+    assert "/remember" not in _EMPTY
+    assert "«Запомни»" in _EMPTY
 
 
 def test_help_command_is_not_wired_to_start() -> None:
@@ -65,13 +129,15 @@ async def test_cmd_help_answers_help_without_new_topic(
             sent["text"] = text
             sent["markup"] = reply_markup
 
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    monkeypatch.delenv("MEMORY_ENABLED", raising=False)
     monkeypatch.setattr("app.bot.handlers.commands.R._menu_for", menu)
     await cmd_help(
         _Message(),  # type: ignore[arg-type]
         assistant_storage=None,  # type: ignore[arg-type]
         topic_storage=None,  # type: ignore[arg-type]
     )
-    assert sent["text"] == HELP_TEXT
+    assert sent["text"] == help_text(False, False, False)
     assert sent["markup"] is None
     assert sent["ensure_topic"] is False
     assert sent["menu_args"][0] == 4
@@ -94,6 +160,7 @@ async def test_cmd_start_answers_welcome(monkeypatch: pytest.MonkeyPatch) -> Non
         async def answer(self, text: str, reply_markup: object = None) -> None:
             sent["text"] = text
 
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
     monkeypatch.setattr("app.bot.handlers.commands.R._menu_for", menu)
     monkeypatch.setattr("app.bot.handlers.commands.R._reset_flow", reset)
     await cmd_start(
@@ -102,7 +169,7 @@ async def test_cmd_start_answers_welcome(monkeypatch: pytest.MonkeyPatch) -> Non
         assistant_storage=None,  # type: ignore[arg-type]
         topic_storage=None,  # type: ignore[arg-type]
     )
-    assert sent["text"] == WELCOME
-    assert sent["text"] != HELP_TEXT
+    assert sent["text"] == welcome_text(False)
+    assert sent["text"] != help_text(False, False, False)
     assert sent["ensure_topic"] is True
     assert sent["reset"] is True
