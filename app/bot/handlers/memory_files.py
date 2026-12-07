@@ -421,10 +421,18 @@ async def accept_memory_upload(
     if document is None or bot is None or memory_files is None:
         await message.answer(_BAD_FILE)
         return
+    limit = get_settings().memory_file_max_mb * 1024 * 1024
+    if document.file_size is not None and document.file_size > limit:
+        await message.answer(f"Файл больше {get_settings().memory_file_max_mb} МБ.")
+        await _leave_file_step(message, state, memory_files)
+        return
     try:
-        data = await download_telegram_file(bot, document.file_id)
-    except VisionError:
-        await message.answer("Не удалось загрузить файл")
+        data = await download_telegram_file(
+            bot, document.file_id, max_bytes=limit
+        )
+    except VisionError as exc:
+        await message.answer(exc.message)
+        await _leave_file_step(message, state, memory_files)
         return
     filename = document.file_name or "document"
     mime = document.mime_type or ""
@@ -468,15 +476,27 @@ async def accept_memory_photos(
     if not photos or bot is None or memory_files is None:
         await message.answer(_BAD_FILE)
         return
+    limit = get_settings().memory_file_max_mb * 1024 * 1024
     finished = False
+    failed = False
     for photo in photos:
+        if photo.size > limit:
+            await message.answer(
+                f"Файл больше {get_settings().memory_file_max_mb} МБ."
+            )
+            failed = True
+            continue
         try:
-            data = await download_telegram_file(bot, photo.file_id)
-        except VisionError:
-            await message.answer("Не удалось загрузить файл")
+            data = await download_telegram_file(
+                bot, photo.file_id, max_bytes=limit
+            )
+        except VisionError as exc:
+            await message.answer(exc.message)
+            failed = True
             continue
         if not data:
             await message.answer("Пустой файл.")
+            failed = True
             continue
         await _commit_memory_bytes(
             message,
@@ -491,7 +511,7 @@ async def accept_memory_photos(
             reset=False,
         )
         finished = True
-    if finished:
+    if finished or failed:
         await _leave_file_step(message, state, memory_files)
 
 

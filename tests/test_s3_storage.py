@@ -318,6 +318,57 @@ async def test_transcript_lifecycle_lets_programming_errors_through() -> None:
     assert client.put is None
 
 
+class _Cors:
+    def __init__(
+        self,
+        rules: list[dict[str, Any]] | None = None,
+        get_error: BaseException | None = None,
+    ) -> None:
+        self._rules = list(rules or [])
+        self._get_error = get_error
+        self.gets = 0
+        self.put: dict[str, Any] | None = None
+
+    def get_bucket_cors(self, **_kwargs: Any) -> dict[str, Any]:
+        self.gets += 1
+        if self._get_error is not None:
+            raise self._get_error
+        return {"CORSRules": self._rules}
+
+    def put_bucket_cors(self, **kwargs: Any) -> None:
+        self.put = kwargs
+        rules = kwargs["CORSConfiguration"]["CORSRules"]
+        self._rules = list(rules)
+
+
+@pytest.mark.asyncio
+async def test_upload_cors_is_created_and_keeps_other_rules() -> None:
+    foreign = {
+        "ID": "site",
+        "AllowedOrigins": ["https://other.example"],
+        "AllowedMethods": ["GET"],
+        "AllowedHeaders": ["*"],
+    }
+    client = _Cors(rules=[foreign])
+    storage = _storage(client)
+    await storage.ensure_upload_cors("https://bot.example/upload/x?t=1")
+    assert client.put is not None
+    rules = client.put["CORSConfiguration"]["CORSRules"]
+    assert rules[0] == foreign
+    assert rules[1] == {
+        "ID": "assist-max-upload",
+        "AllowedOrigins": ["https://bot.example"],
+        "AllowedMethods": ["PUT", "HEAD", "GET"],
+        "AllowedHeaders": ["*"],
+        "ExposeHeaders": ["ETag"],
+        "MaxAgeSeconds": 3600,
+    }
+    client.put = None
+    storage._upload_cors_origin = None
+    await storage.ensure_upload_cors("https://bot.example")
+    assert client.put is None
+
+
 @pytest.mark.asyncio
 async def test_download_file_over_limit_removes_partial(tmp_path: Path) -> None:
     client = _Get(b"abcdefghij", content_length=0)

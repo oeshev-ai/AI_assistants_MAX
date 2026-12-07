@@ -153,6 +153,23 @@ def test_size_fields(size: str, expected: dict[str, str]) -> None:
     assert "image_resolution" not in fields
 
 
+def test_flare_snaps_5_7_to_catalog() -> None:
+    """736x1024 ближе к 5:7, но у flare этого значения нет — ближайшее 3:4."""
+    fields = polza_request_fields(_MODEL, "736x1024", quality="high")
+    assert fields["aspect_ratio"] == "3:4"
+    assert fields["size"] == "736x1024"
+    assert fields["image_resolution"] is None
+    named = polza_request_fields(_MODEL, "5:7")
+    assert named["aspect_ratio"] == "3:4"
+    assert "5:7" not in {fields["aspect_ratio"], named["aspect_ratio"]}
+
+
+def test_flux_keeps_5_7() -> None:
+    fields = polza_request_fields("black-forest-labs/flux-3-image", "736x1024")
+    assert fields["aspect_ratio"] == "5:7"
+    assert fields["size"] is None
+
+
 def test_image_resolution_tiers_documented_only() -> None:
     assert image_resolution_tier(768, 768) == "768"
     assert image_resolution_tier(1024, 1024) == "1K"

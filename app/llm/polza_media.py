@@ -49,11 +49,10 @@ _MEDIA_PATH = "/v1/media"
 _MAX_USER_LEN = 256
 _MAX_POLL_ERRORS = 2
 
-# Соотношения, которые отдаём Polza. Расширено относительно набора FLUX
-# (``_snap_aspect_ratio`` в ``assist_ai``), но только значениями, которые
-# документация перечисляет явно; экзотику (``3:1``) снапим к ближайшему.
-# Каталог FLUX 3 Image + flare: снапим неизвестные пропорции к ближайшему.
-POLZA_ASPECTS: tuple[tuple[int, int], ...] = (
+# Каталоги ``aspect_ratio`` с ``GET /api/v1/models`` (без ``auto``).
+# Общий список слать нельзя: ``5:7`` / ``7:5`` есть у FLUX 3 и нет у flare,
+# ``9:21`` нет у flare, ``3:1`` / ``1:3`` есть у flare и нет у FLUX.
+_FLARE_ASPECTS: tuple[tuple[int, int], ...] = (
     (1, 1),
     (5, 4),
     (4, 5),
@@ -61,15 +60,69 @@ POLZA_ASPECTS: tuple[tuple[int, int], ...] = (
     (3, 4),
     (3, 2),
     (2, 3),
-    (7, 5),
-    (5, 7),
     (16, 9),
     (9, 16),
     (2, 1),
     (1, 2),
+    (3, 1),
+    (1, 3),
+    (21, 9),
+)
+_FLUX_ASPECTS: tuple[tuple[int, int], ...] = (
+    (21, 9),
+    (2, 1),
+    (16, 9),
+    (3, 2),
+    (7, 5),
+    (4, 3),
+    (5, 4),
+    (1, 1),
+    (4, 5),
+    (3, 4),
+    (5, 7),
+    (2, 3),
+    (9, 16),
+    (1, 2),
+    (9, 21),
+)
+_KLEIN_ASPECTS: tuple[tuple[int, int], ...] = (
+    (1, 1),
+    (4, 3),
+    (3, 4),
+    (3, 2),
+    (2, 3),
+    (16, 9),
+    (9, 16),
     (21, 9),
     (9, 21),
 )
+_QWEN_ASPECTS: tuple[tuple[int, int], ...] = (
+    (1, 1),
+    (4, 3),
+    (3, 4),
+    (3, 2),
+    (2, 3),
+    (16, 9),
+    (9, 16),
+)
+_BANANA_ASPECTS: tuple[tuple[int, int], ...] = (
+    (1, 1),
+    (2, 3),
+    (3, 2),
+    (3, 4),
+    (4, 3),
+    (4, 5),
+    (5, 4),
+    (9, 16),
+    (16, 9),
+    (21, 9),
+    (1, 4),
+    (4, 1),
+    (1, 8),
+    (8, 1),
+)
+# Совместимость: прежний общий набор. Запросы идут через каталог модели.
+POLZA_ASPECTS: tuple[tuple[int, int], ...] = _FLUX_ASPECTS
 _FLUX_RESOLUTIONS = frozenset({"768", "1K", "1.5K", "2K", "4K"})
 _PIXEL_SIZE = re.compile(r"^(\d+)\s*[xX×]\s*(\d+)$")
 _ASPECT_RATIO = re.compile(r"^(\d+)\s*:\s*(\d+)$")
@@ -190,13 +243,22 @@ class MediaResult:
         return response
 
 
-def snap_aspect_ratio(width: int, height: int) -> str:
-    """Ближайшее соотношение сторон из набора Polza."""
-    if width <= 0 or height <= 0:
+def snap_aspect_ratio(
+    width: int,
+    height: int,
+    aspects: tuple[tuple[int, int], ...] | None = None,
+) -> str:
+    """Ближайшее соотношение сторон из каталога модели.
+
+    Без каталога — ``POLZA_ASPECTS`` (FLUX 3). Для flare передавайте
+    ``_FLARE_ASPECTS``: ``5:7`` там нет и даёт HTTP 400.
+    """
+    catalog = aspects or POLZA_ASPECTS
+    if width <= 0 or height <= 0 or not catalog:
         return "1:1"
     target = width / height
     numer, denom = min(
-        POLZA_ASPECTS,
+        catalog,
         key=lambda item: abs((item[0] / item[1]) - target),
     )
     return f"{numer}:{denom}"
@@ -240,6 +302,7 @@ class PolzaMediaProfile:
     pin_upstream: bool
     send_max_price: bool
     allow_aspect_auto: bool
+    aspects: tuple[tuple[int, int], ...] = _FLARE_ASPECTS
     unsupported: bool = False
 
 
@@ -275,6 +338,7 @@ def polza_media_profile(model: str) -> PolzaMediaProfile:
             pin_upstream=False,
             send_max_price=False,
             allow_aspect_auto=True,
+            aspects=_BANANA_ASPECTS,
         )
     if mid.startswith("openai/") or "gpt-image" in mid:
         # Token pricing: ``max_price.image`` → 400 «цена не определена».
@@ -287,6 +351,7 @@ def polza_media_profile(model: str) -> PolzaMediaProfile:
             pin_upstream=True,
             send_max_price=False,
             allow_aspect_auto=True,
+            aspects=_FLARE_ASPECTS,
         )
     if "klein" in mid:
         # ``unitParam=max_images``: max_price с image_resolution даёт 400.
@@ -299,6 +364,7 @@ def polza_media_profile(model: str) -> PolzaMediaProfile:
             pin_upstream=False,
             send_max_price=False,
             allow_aspect_auto=False,
+            aspects=_KLEIN_ASPECTS,
         )
     if "flux" in mid or "black-forest" in mid:
         return PolzaMediaProfile(
@@ -310,6 +376,7 @@ def polza_media_profile(model: str) -> PolzaMediaProfile:
             pin_upstream=False,
             send_max_price=True,
             allow_aspect_auto=True,
+            aspects=_FLUX_ASPECTS,
         )
     if mid.startswith("qwen/") or "qwen-image" in mid:
         return PolzaMediaProfile(
@@ -321,6 +388,7 @@ def polza_media_profile(model: str) -> PolzaMediaProfile:
             pin_upstream=False,
             send_max_price=True,
             allow_aspect_auto=False,
+            aspects=_QWEN_ASPECTS,
         )
     return PolzaMediaProfile(
         model_id=resolved,
@@ -354,13 +422,17 @@ def _snap_resolution(raw: str, allowed: frozenset[str]) -> str:
     )
 
 
-def polza_size_fields(size: str | None) -> dict[str, str]:
+def polza_size_fields(
+    size: str | None,
+    aspects: tuple[tuple[int, int], ...] | None = None,
+) -> dict[str, str]:
     """Размер из ``fit_image_size`` / аргумента → поля ``aspect_ratio`` и ``size``.
 
     Пиксели сохраняются в ``size`` (``WIDTHxHEIGHT``), ``aspect_ratio`` — ближайший
-    из ``POLZA_ASPECTS``. ``auto`` → ``aspect_ratio: auto`` без размера.
-    Для OpenAI-моделей на Polza; FLUX/Qwen — через ``polza_request_fields``.
+    из каталога модели (для flare — без ``5:7``). ``auto`` → ``aspect_ratio: auto``
+    без размера. Для OpenAI-моделей на Polza; FLUX/Qwen — через ``polza_request_fields``.
     """
+    catalog = aspects or _FLARE_ASPECTS
     cleaned = (size or "").strip()
     if not cleaned or cleaned.casefold() in {"auto", "adaptive"}:
         return {"aspect_ratio": "auto"}
@@ -368,14 +440,16 @@ def polza_size_fields(size: str | None) -> dict[str, str]:
     if pixel is not None:
         width, height = int(pixel.group(1)), int(pixel.group(2))
         return {
-            "aspect_ratio": snap_aspect_ratio(width, height),
+            "aspect_ratio": snap_aspect_ratio(width, height, catalog),
             "size": f"{width}x{height}",
         }
     aspect = _ASPECT_RATIO.fullmatch(cleaned)
     if aspect is not None:
         return {
             "aspect_ratio": snap_aspect_ratio(
-                int(aspect.group(1)) * 1000, int(aspect.group(2)) * 1000
+                int(aspect.group(1)) * 1000,
+                int(aspect.group(2)) * 1000,
+                catalog,
             )
         }
     tier = _TIER_SIZE.fullmatch(cleaned)
@@ -409,7 +483,7 @@ def polza_request_fields(
         }
 
     if profile.mode == "openai_pixels":
-        fields = polza_size_fields(size)
+        fields = polza_size_fields(size, profile.aspects)
         return {
             "model": profile.model_id,
             **fields,
@@ -430,7 +504,7 @@ def polza_request_fields(
         pixel = _PIXEL_SIZE.fullmatch(cleaned)
         if pixel is not None:
             width, height = int(pixel.group(1)), int(pixel.group(2))
-            aspect = snap_aspect_ratio(width, height)
+            aspect = snap_aspect_ratio(width, height, profile.aspects)
             resolution = _snap_resolution(
                 image_resolution_tier(width, height), profile.resolutions
             )
@@ -438,7 +512,9 @@ def polza_request_fields(
             ratio = _ASPECT_RATIO.fullmatch(cleaned)
             if ratio is not None:
                 aspect = snap_aspect_ratio(
-                    int(ratio.group(1)) * 1000, int(ratio.group(2)) * 1000
+                    int(ratio.group(1)) * 1000,
+                    int(ratio.group(2)) * 1000,
+                    profile.aspects,
                 )
             else:
                 tier = _TIER_SIZE.fullmatch(cleaned)

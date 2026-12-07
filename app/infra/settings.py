@@ -636,6 +636,8 @@ class Settings:
 
     @property
     def upload_legacy_presign(self) -> bool:
+        """Старый флаг. Маршруты presign больше не отключает: страница сама
+        пробует прямой PUT, а ``/file`` остаётся запасным путём."""
         return _strict_flag("UPLOAD_LEGACY_PRESIGN", False)
 
     @property
@@ -764,7 +766,12 @@ class Settings:
 
     @property
     def memory_file_max_mb(self) -> int:
-        return _int_between("MEMORY_FILE_MAX_MB", 50, 1, 200)
+        """Потолок байтов файла памяти. Верх диапазона совпадает с ``UPLOAD_MAX_MB``.
+
+        Дефолт меньше: вложение качается в память процесса, а не стримится на диск,
+        как файл по одноразовой ссылке.
+        """
+        return _int_between("MEMORY_FILE_MAX_MB", 50, 1, 512)
 
     @property
     def memory_files_limit(self) -> int:

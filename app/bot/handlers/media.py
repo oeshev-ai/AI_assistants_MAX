@@ -218,6 +218,17 @@ def _pull_limit_bytes() -> int:
     return get_settings().upload_max_mb * 1024 * 1024
 
 
+def chat_document_limit(mime: str) -> int:
+    """Потолок документа в чате.
+
+    Картинка остаётся на лимите vision. PDF, DOCX и текст — на лимите
+    файла памяти: 20 МБ здесь было потолком скачивания картинки, не лимитом MAX.
+    """
+    if (mime or "").strip().casefold().startswith("image/"):
+        return MAX_IMAGE_SIZE_MB * 1024 * 1024
+    return get_settings().memory_file_max_mb * 1024 * 1024
+
+
 async def handle_photo(
     message: Message,
     assistant: AssistAIClient,
@@ -379,14 +390,16 @@ async def handle_document(
         if is_docx_document(docx_mime, docx_name):
             from app.memory.save_offer import offer_file_message
 
-            cap = get_settings().memory_file_max_mb * 1024 * 1024
+            cap = chat_document_limit(docx_mime)
             if document.file_size is not None and document.file_size > cap:
                 await message.answer(
                     f"Файл больше {get_settings().memory_file_max_mb} МБ."
                 )
                 return
             try:
-                docx_data = await download_telegram_file(bot, document.file_id)
+                docx_data = await download_telegram_file(
+                    bot, document.file_id, max_bytes=cap
+                )
             except VisionError as exc:
                 await message.answer(exc.message)
                 return
@@ -409,14 +422,14 @@ async def handle_document(
         await message.answer(extracted)
         return
     file_id, mime, file_name = extracted
+    doc_cap = chat_document_limit(mime)
     if (
         document is not None
         and document.file_size is not None
-        and document.file_size > MAX_IMAGE_SIZE_MB * 1024 * 1024
+        and document.file_size > doc_cap
     ):
-        await message.answer(
-            f"Файл слишком большой. Максимум — {MAX_IMAGE_SIZE_MB} МБ."
-        )
+        limit_mb = max(1, doc_cap // (1024 * 1024))
+        await message.answer(f"Файл слишком большой. Максимум — {limit_mb} МБ.")
         return
     if document is not None and get_settings().memory_enabled:
         from app.memory.parse import is_text_document
@@ -425,8 +438,19 @@ async def handle_document(
         text_name = document.file_name or "notes.txt"
         text_mime = (document.mime_type or "").strip()
         if is_text_document(text_mime, text_name):
+            text_cap = chat_document_limit(text_mime)
+            if (
+                document.file_size is not None
+                and document.file_size > text_cap
+            ):
+                await message.answer(
+                    f"Файл больше {get_settings().memory_file_max_mb} МБ."
+                )
+                return
             try:
-                text_data = await download_telegram_file(bot, document.file_id)
+                text_data = await download_telegram_file(
+                    bot, document.file_id, max_bytes=text_cap
+                )
             except VisionError as exc:
                 await message.answer(exc.message)
                 return
@@ -446,8 +470,9 @@ async def handle_document(
     user_media: list[UserMedia] | None = None
     pdf_bytes: bytes | None = None
     try:
-        data = await download_telegram_file(bot, file_id)
-        ensure_within_size_limit(data, label="Файл")
+        data = await download_telegram_file(bot, file_id, max_bytes=doc_cap)
+        if mime.startswith("image/"):
+            ensure_within_size_limit(data, label="Файл")
         caption = message.caption or ""
         if mime == "application/pdf":
             from app.bot.photo_routing import _photo_intent

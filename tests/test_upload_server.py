@@ -99,6 +99,8 @@ async def test_same_origin_file_upload_flow() -> None:
         assert "t=" not in str(page.url)
         text = await page.text()
         assert "/api/uploads/" in text
+        assert "/presign" in text
+        assert "uploadViaServer" in text
         assert "FormData" in text
         assert "TOKEN" not in text
         assert session.token not in text
@@ -333,7 +335,7 @@ def test_forwarded_proto_requires_trust_proxy(monkeypatch: pytest.MonkeyPatch) -
     assert _request_is_https(req) is True  # type: ignore[arg-type]
 
 
-def test_legacy_presign_routes_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_presign_routes_are_always_registered(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("UPLOAD_LEGACY_PRESIGN", "0")
     store = UploadSessionStore(redis=None)
     app = web.Application()
@@ -349,9 +351,9 @@ def test_legacy_presign_routes_off_by_default(monkeypatch: pytest.MonkeyPatch) -
         formatter = info.get("formatter") or info.get("path") or ""
         paths.append(str(formatter))
     joined = " ".join(paths)
-    assert "{upload_id}/file" in joined or "/file" in joined
-    assert "presign" not in joined
-    assert "complete" not in joined
+    assert "/file" in joined
+    assert "presign" in joined
+    assert "complete" in joined
 
 
 @pytest.mark.asyncio

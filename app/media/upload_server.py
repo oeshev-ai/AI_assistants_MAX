@@ -143,12 +143,6 @@ def _trust_proxy() -> bool:
     return get_settings().trust_proxy
 
 
-def _legacy_presign_enabled() -> bool:
-    from app.infra.settings import get_settings
-
-    return get_settings().upload_legacy_presign
-
-
 def _request_is_https(request: web.Request) -> bool:
     """HTTPS for Secure cookies. Trust X-Forwarded-Proto only if TRUST_PROXY=1."""
     if request.secure:
@@ -353,40 +347,126 @@ def _page_html(upload_id: str, max_mb: int) -> str:
       fill.style.width = '0%';
       setStatus('Получаю ссылку для загрузки…');
 
-      try {{
-        // Файл идёт на наш домен (same-origin), сервер сам кладёт в S3 —
-        // так не нужен браузерный CORS к storage.yandexcloud.net (Telegram WebView).
-        // Auth: HttpOnly cookie set by /upload redirect (no token in JS/query).
-        setStatus('Загружаю файл…');
-        const form = new FormData();
-        form.append('file', file, file.name);
-        const uploadUrl = '/api/uploads/' + UPLOAD_ID + '/file';
-
-        await new Promise((resolve, reject) => {{
+      function xhrSend(options) {{
+        return new Promise((resolve, reject) => {{
           const xhr = new XMLHttpRequest();
-          xhr.open('POST', uploadUrl);
-          xhr.withCredentials = true;
+          xhr.open(options.method, options.url);
           xhr.timeout = 60 * 60 * 1000;
-          xhr.upload.onprogress = (e) => {{
-            if (e.lengthComputable) fill.style.width = Math.round(e.loaded / e.total * 100) + '%';
-          }};
+          if (options.credentials) xhr.withCredentials = true;
+          if (options.contentType) xhr.setRequestHeader('Content-Type', options.contentType);
+          if (options.onProgress) {{
+            xhr.upload.onprogress = (event) => {{
+              if (event.lengthComputable) options.onProgress(event.loaded, event.total);
+            }};
+          }}
           xhr.onload = () => {{
             let payload = null;
-            try {{ payload = JSON.parse(xhr.responseText || '{{}}'); }} catch (_e) {{}}
-            if (xhr.status >= 200 && xhr.status < 300) resolve(payload);
-            else if (xhr.status === 413) {{
-              reject(new Error((payload && payload.error) || 'Файл слишком большой'));
-            }} else {{
-              reject(new Error((payload && payload.error) || ('Ошибка загрузки (' + xhr.status + ')')));
+            const raw = xhr.responseText || '';
+            if (raw && raw.charAt(0) === '{{') {{
+              try {{ payload = JSON.parse(raw); }} catch (_e) {{}}
+            }}
+            const message = (payload && payload.error)
+              || (xhr.status === 413 ? 'Файл слишком большой' : ('Ошибка загрузки (' + xhr.status + ')'));
+            if (xhr.status >= 200 && xhr.status < 300) resolve({{status: xhr.status, payload: payload}});
+            else {{
+              const error = new Error(message);
+              error.status = xhr.status;
+              reject(error);
             }}
           }};
-          xhr.ontimeout = () => reject(new Error('Таймаут загрузки. Проверьте proxy_read_timeout в nginx.'));
-          xhr.onerror = () => reject(new Error(
-            'Обрыв соединения с сервером.'
-          ));
-          xhr.send(form);
+          xhr.ontimeout = () => reject(new Error('Таймаут загрузки'));
+          xhr.onerror = () => reject(new Error('Обрыв соединения'));
+          xhr.send(options.body);
         }});
+      }}
 
+      function showProgress(loaded, total) {{
+        fill.style.width = Math.round(loaded / total * 100) + '%';
+      }}
+
+      async function uploadDirect(file) {{
+        let presign;
+        try {{
+          presign = await xhrSend({{
+            method: 'POST',
+            url: '/api/uploads/' + UPLOAD_ID + '/presign',
+            credentials: true,
+            contentType: 'application/json',
+            body: JSON.stringify({{
+              fileName: file.name,
+              fileType: file.type || '',
+              fileSize: file.size,
+            }}),
+          }});
+        }} catch (err) {{
+          if (err.status === 400 || err.status === 409 || err.status === 413 || err.status === 429) throw err;
+          err.fallback = true;
+          throw err;
+        }}
+        const signed = presign.payload && presign.payload.signedUrl;
+        const objectKey = presign.payload && presign.payload.objectKey;
+        const contentType = (presign.payload && presign.payload.contentType)
+          || file.type
+          || 'application/octet-stream';
+        if (!signed || !objectKey) {{
+          const missing = new Error('Нет ссылки на облако');
+          missing.fallback = true;
+          throw missing;
+        }}
+        setStatus('Загружаю файл в облако…');
+        try {{
+          await xhrSend({{
+            method: 'PUT',
+            url: signed,
+            contentType: contentType,
+            body: file,
+            onProgress: showProgress,
+          }});
+        }} catch (err) {{
+          err.fallback = true;
+          throw err;
+        }}
+        setStatus('Проверяю файл…');
+        try {{
+          await xhrSend({{
+            method: 'POST',
+            url: '/api/uploads/' + UPLOAD_ID + '/complete',
+            credentials: true,
+            contentType: 'application/json',
+            body: JSON.stringify({{
+              objectKey: objectKey,
+              fileName: file.name,
+              fileType: contentType,
+            }}),
+          }});
+        }} catch (err) {{
+          if (err.status === 409 || err.status === 413 || err.status === 429) throw err;
+          err.fallback = true;
+          throw err;
+        }}
+      }}
+
+      async function uploadViaServer(file) {{
+        const form = new FormData();
+        form.append('file', file, file.name);
+        await xhrSend({{
+          method: 'POST',
+          url: '/api/uploads/' + UPLOAD_ID + '/file',
+          credentials: true,
+          body: form,
+          onProgress: showProgress,
+        }});
+      }}
+
+      try {{
+        try {{
+          await uploadDirect(file);
+        }} catch (err) {{
+          if (!err.fallback) throw err;
+          setStatus('Прямая загрузка не удалась, отправляю через сервер…');
+          fill.style.width = '0%';
+          await uploadViaServer(file);
+        }}
         fill.style.width = '100%';
         setStatus('Готово. Можно вернуться в чат — бот начал обработку.', 'ok');
       }} catch (err) {{
@@ -792,11 +872,9 @@ def setup_upload_routes(
 
     app.router.add_get("/upload/{upload_id}", page)
     app.router.add_post("/api/uploads/{upload_id}/file", upload_file)
-    if _legacy_presign_enabled():
-        app.router.add_post("/api/uploads/{upload_id}/presign", presign)
-        app.router.add_post("/api/uploads/{upload_id}/complete", complete)
-        logger.info("upload_legacy_presign_enabled")
-    logger.info("upload_routes_registered", legacy_presign=_legacy_presign_enabled())
+    app.router.add_post("/api/uploads/{upload_id}/presign", presign)
+    app.router.add_post("/api/uploads/{upload_id}/complete", complete)
+    logger.info("upload_routes_registered")
 
 
 def _guess_mime(filename: str) -> str:

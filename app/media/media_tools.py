@@ -29,6 +29,7 @@ from app.llm.tooling import BaseTool, _error_json, _exception_text
 from app.llm.video_settings import current_video_settings
 from app.media.media_utils import (
     MediaProcessingError,
+    audio_duration_seconds,
     close_stt_chunks,
     iter_stt_chunk_bytes,
     prepare_audio_for_stt,
@@ -601,10 +602,13 @@ class TranscribeMediaTool(BaseTool):
             return _error_json(
                 f"Слишком много медиа-запросов. Подождите {int(retry_after) or 60} секунд."
             )
-        # Rough duration from payload size (~4 KB/s compressed audio).
-        estimated = cost_tracker.estimate_stt_cost(max(15.0, len(source.data) / 4000.0))
+        # До извлечения дорожки длительность неизвестна. 15 с отсекают
+        # уже пустой бюджет и не превращают видео в оценку «байты / 4 КБ/с»:
+        # ~330 МБ контейнера выглядели как сутки аудио и упирались в дневной потолок.
+        floor_seconds = 15.0
+        floor = cost_tracker.estimate_stt_cost(floor_seconds)
         try:
-            await cost_tracker.check_budget(estimated=estimated)
+            await cost_tracker.check_budget(estimated=floor)
         except BudgetExceededError as exc:
             return _error_json(exc.message)
         chunks = None
@@ -613,6 +617,20 @@ class TranscribeMediaTool(BaseTool):
                 source.data,
                 filename=source.filename,
                 is_video=source.kind == "video",
+            )
+            duration = await audio_duration_seconds(chunks)
+            estimated = cost_tracker.estimate_stt_cost(max(floor_seconds, duration))
+            extra = estimated - floor
+            if extra > 0:
+                try:
+                    await cost_tracker.check_budget(estimated=extra)
+                except BudgetExceededError as exc:
+                    return _error_json(exc.message)
+            logger.info(
+                "transcribe_stt_estimate",
+                bytes=len(source.data),
+                duration_seconds=round(duration, 3),
+                estimated_usd=round(estimated, 6),
             )
             parts: list[str] = []
             facts: list[tuple[float | None, str | None, float | None]] = []

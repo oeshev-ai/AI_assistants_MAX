@@ -255,3 +255,78 @@ async def test_handle_document_offers_docx_save(
     )
     assert seen["kind"] == "docx"
     assert seen["filename"] == "brief.docx"
+
+
+@pytest.mark.asyncio
+async def test_chat_pdf_uses_memory_file_cap_not_20mb(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.bot.handlers.media import chat_document_limit, handle_document
+
+    assert chat_document_limit("application/pdf") == 50 * 1024 * 1024
+    assert chat_document_limit("image/png") == 20 * 1024 * 1024
+    seen: dict[str, object] = {}
+
+    async def download(_bot: object, _file_id: str, **kwargs: object) -> bytes:
+        seen["max_bytes"] = kwargs.get("max_bytes")
+        return b"%PDF-1.4"
+
+    async def not_busy(message: object, state: object) -> bool:
+        del message, state
+        return False
+
+    async def allow(user_id: int) -> bool:
+        del user_id
+        return True
+
+    async def vision(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr("app.bot.handlers.media.R._reject_if_busy", not_busy)
+    monkeypatch.setattr("app.bot.handlers.media.rate_limiter.check_text_limit", allow)
+    monkeypatch.setattr("app.bot.handlers.media.download_telegram_file", download)
+    monkeypatch.setattr("app.bot.handlers.media.process_pdf", lambda _data: [b"png"])
+    monkeypatch.setattr("app.bot.handlers.media.R._process_vision_message", vision)
+    monkeypatch.setattr(
+        "app.memory.save_offer.offer_pdf_memory",
+        lambda *_args, **_kwargs: _async_true(),
+    )
+
+    class _User:
+        id = 7
+
+    class _Chat:
+        id = 70
+
+    class _Document:
+        mime_type = "application/pdf"
+        file_name = "long.pdf"
+        file_size = 25 * 1024 * 1024
+        file_id = "f-pdf"
+
+    replies: list[str] = []
+
+    class _Message:
+        document = _Document()
+        bot = object()
+        from_user = _User()
+        chat = _Chat()
+        caption = ""
+        photo = None
+
+        async def answer(self, text: str, **_kwargs: object) -> None:
+            replies.append(text)
+
+    await handle_document(
+        _Message(),  # type: ignore[arg-type]
+        None,  # type: ignore[arg-type]
+        None,  # type: ignore[arg-type]
+        None,  # type: ignore[arg-type]
+        None,  # type: ignore[arg-type]
+    )
+    assert seen["max_bytes"] == 50 * 1024 * 1024
+    assert replies == []
+
+
+async def _async_true() -> bool:
+    return True

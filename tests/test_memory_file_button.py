@@ -319,3 +319,57 @@ async def test_saved_photo_stops_waiting_for_a_file(
     assert await state.get_state() is None
     assert opened == [1]
     assert sent == ["Сохранено: 1 фрагментов"]
+
+
+@pytest.mark.asyncio
+async def test_failed_memory_upload_leaves_the_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.llm.vision import VisionError
+
+    state = FSMContext(MemoryStorage(), 70, 1)
+    await state.set_state(MemoryFileSG.upload)
+    seen: dict[str, object] = {}
+
+    async def download(*_args: object, **kwargs: object) -> bytes:
+        seen["max_bytes"] = kwargs.get("max_bytes")
+        raise VisionError("Файл слишком большой. Максимум — 50 МБ.")
+
+    opened: list[int] = []
+
+    async def files_screen(*_args: object, **_kwargs: object) -> None:
+        opened.append(1)
+
+    monkeypatch.setattr("app.bot.constants.download_telegram_file", download)
+    monkeypatch.setattr("app.bot.handlers.memory_files.open_files", files_screen)
+    sent: list[str] = []
+
+    async def answer(text: str, **_kwargs: object) -> None:
+        sent.append(text)
+
+    from app.bot.handlers.memory_files import accept_memory_upload
+
+    message = Message(
+        message_id="u2",
+        chat=Chat(id=70),
+        from_user=User(id=1),
+        document=File(
+            "https://example/doc.pdf",
+            file_name="doc.pdf",
+            mime_type="application/pdf",
+            file_size=30 * 1024 * 1024,
+        ),
+    )
+    message.bot = object()  # type: ignore[assignment]
+    message.answer = answer  # type: ignore[method-assign]
+    await accept_memory_upload(
+        message,
+        state,
+        None,
+        object(),
+        FakeFileStorage(dim=3),
+    )
+    assert seen["max_bytes"] == 50 * 1024 * 1024
+    assert sent == ["Файл слишком большой. Максимум — 50 МБ."]
+    assert await state.get_state() is None
+    assert opened == [1]

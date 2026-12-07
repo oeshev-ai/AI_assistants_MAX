@@ -17,6 +17,77 @@ from app.media.media_tools import (
 
 
 @pytest.mark.asyncio
+async def test_transcribe_media_budgets_duration_not_container_size(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Сырой контейнер не должен резервировать STT как аудио по 4 КБ/с."""
+    from app.infra.cost_tracker import cost_tracker
+    from app.llm.media_api import TranscriptionResult
+
+    monkeypatch.setenv("LLM_USER_DAILY_BUDGET_USD", "3")
+    monkeypatch.setenv("COST_STT_PER_MINUTE", "6")
+    from app.infra.settings import reset_settings_cache
+
+    reset_settings_cache()
+
+    async def fake_prepare(data, *, filename, is_video):
+        return [(b"track", "track.mp3")]
+
+    async def fake_duration(_chunks):
+        return 20.0
+
+    async def fake_transcribe(*_args, **_kwargs):
+        return TranscriptionResult(text="короткий текст")
+
+    monkeypatch.setattr("app.media.media_tools.prepare_audio_for_stt", fake_prepare)
+    monkeypatch.setattr("app.media.media_tools.audio_duration_seconds", fake_duration)
+    monkeypatch.setattr("app.infra.job_queue.transcribe_audio", fake_transcribe)
+
+    from app.infra.cost_tracker import set_billing_user
+
+    set_billing_user(12120039)
+    reserved: list[float] = []
+    real_check = cost_tracker.check_budget
+
+    async def spy_check(*args, **kwargs):
+        estimated = kwargs["estimated"] if "estimated" in kwargs else args[-1]
+        reserved.append(float(estimated))
+        return await real_check(*args, **kwargs)
+
+    monkeypatch.setattr(cost_tracker, "check_budget", spy_check)
+
+    payload = b"x" * (4000 * 40)
+    tool = TranscribeMediaTool(object())  # type: ignore[arg-type]
+    token = set_user_media(
+        [
+            UserMedia(
+                kind="video",
+                filename="clip.mp4",
+                mime_type="video/mp4",
+                data=payload,
+            )
+        ]
+    )
+    try:
+        raw = await tool.execute()
+    finally:
+        from app.media.media_tools import reset_user_media
+
+        reset_user_media(token)
+        set_billing_user(None)
+
+    body = json.loads(raw)
+    assert body["status"] == "success"
+    size_based = cost_tracker.estimate_stt_cost(len(payload) / 4000.0)
+    duration_based = cost_tracker.estimate_stt_cost(20.0)
+    assert size_based > 3
+    assert duration_based < 3
+    assert reserved
+    assert sum(reserved) == pytest.approx(duration_based)
+    assert all(item < size_based for item in reserved)
+
+
+@pytest.mark.asyncio
 async def test_transcribe_media_sends_transcript_file(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

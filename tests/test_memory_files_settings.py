@@ -34,11 +34,20 @@ def test_file_memory_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.memory_search_max_tokens == 3000
 
 
+def test_memory_file_max_mb_accepts_upload_ceiling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.infra.settings import get_settings
+
+    monkeypatch.setenv("MEMORY_FILE_MAX_MB", "512")
+    assert get_settings().memory_file_max_mb == 512
+
+
 @pytest.mark.parametrize(
     ("name", "raw", "attr"),
     [
         ("MEMORY_FILE_MAX_MB", "0", "memory_file_max_mb"),
-        ("MEMORY_FILE_MAX_MB", "201", "memory_file_max_mb"),
+        ("MEMORY_FILE_MAX_MB", "513", "memory_file_max_mb"),
         ("MEMORY_FILES_LIMIT", "0", "memory_files_limit"),
         ("MEMORY_INGEST_MAX_CONCURRENT", "0", "memory_ingest_max_concurrent"),
         ("MEMORY_SEARCH_TOP_K", "51", "memory_search_top_k"),

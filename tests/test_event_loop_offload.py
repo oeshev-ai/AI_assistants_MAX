@@ -37,7 +37,7 @@ async def test_pdf_render_runs_off_the_event_loop(
     async def allow(user_id: int) -> bool:
         return True
 
-    async def download(bot: object, file_id: str) -> bytes:
+    async def download(bot: object, file_id: str, **_kwargs: object) -> bytes:
         return b"%PDF"
 
     async def vision(*args: object, **kwargs: object) -> None:
