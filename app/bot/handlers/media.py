@@ -439,10 +439,7 @@ async def handle_document(
         text_mime = (document.mime_type or "").strip()
         if is_text_document(text_mime, text_name):
             text_cap = chat_document_limit(text_mime)
-            if (
-                document.file_size is not None
-                and document.file_size > text_cap
-            ):
+            if document.file_size is not None and document.file_size > text_cap:
                 await message.answer(
                     f"Файл больше {get_settings().memory_file_max_mb} МБ."
                 )

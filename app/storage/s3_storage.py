@@ -345,16 +345,12 @@ class S3Storage:
             current = self._cors_rules()
             wanted = _upload_cors_rule(origin)
             existing = [
-                rule
-                for rule in current
-                if str(rule.get("ID") or "") == _UPLOAD_CORS_ID
+                rule for rule in current if str(rule.get("ID") or "") == _UPLOAD_CORS_ID
             ]
             if len(existing) == 1 and _cors_rule_matches(existing[0], wanted):
                 return
             others = [
-                rule
-                for rule in current
-                if str(rule.get("ID") or "") != _UPLOAD_CORS_ID
+                rule for rule in current if str(rule.get("ID") or "") != _UPLOAD_CORS_ID
             ]
             self._client.put_bucket_cors(
                 Bucket=self.config.bucket,

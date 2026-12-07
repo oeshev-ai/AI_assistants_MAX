@@ -427,9 +427,7 @@ async def accept_memory_upload(
         await _leave_file_step(message, state, memory_files)
         return
     try:
-        data = await download_telegram_file(
-            bot, document.file_id, max_bytes=limit
-        )
+        data = await download_telegram_file(bot, document.file_id, max_bytes=limit)
     except VisionError as exc:
         await message.answer(exc.message)
         await _leave_file_step(message, state, memory_files)
@@ -481,15 +479,11 @@ async def accept_memory_photos(
     failed = False
     for photo in photos:
         if photo.size > limit:
-            await message.answer(
-                f"Файл больше {get_settings().memory_file_max_mb} МБ."
-            )
+            await message.answer(f"Файл больше {get_settings().memory_file_max_mb} МБ.")
             failed = True
             continue
         try:
-            data = await download_telegram_file(
-                bot, photo.file_id, max_bytes=limit
-            )
+            data = await download_telegram_file(bot, photo.file_id, max_bytes=limit)
         except VisionError as exc:
             await message.answer(exc.message)
             failed = True
