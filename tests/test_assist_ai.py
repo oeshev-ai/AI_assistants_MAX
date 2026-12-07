@@ -605,6 +605,39 @@ async def test_http_timeout_handling(
 
 
 @pytest.mark.asyncio
+async def test_post_json_default_keeps_client_timeout(
+    assist_client: AssistAIClient,
+    respx_mock: MockRouter,
+) -> None:
+    """Без явного timeout в httpx не уходит None — иначе лимит клиента снимается."""
+    provider = assist_client._endpoint("text")
+    http = assist_client._client_for(provider)
+    passed_timeout: list[object | None] = []
+    original = http.post
+
+    async def wrapped(url: str, **kwargs: Any) -> httpx.Response:
+        passed_timeout.append(kwargs.get("timeout", "CLIENT_DEFAULT"))
+        return await original(url, **kwargs)
+
+    http.post = wrapped  # type: ignore[method-assign]
+    respx_mock.post(CHAT_URL).mock(
+        return_value=httpx.Response(200, json={"ok": True})
+    )
+    await assist_client.post_json(
+        "chat/completions", {"model": "openai/gpt-4o", "messages": []}
+    )
+    assert passed_timeout == ["CLIENT_DEFAULT"]
+
+    custom = httpx.Timeout(12.0)
+    await assist_client.post_json(
+        "chat/completions",
+        {"model": "openai/gpt-4o", "messages": []},
+        timeout=custom,
+    )
+    assert passed_timeout[1] is custom
+
+
+@pytest.mark.asyncio
 async def test_max_tool_iterations_limit(
     assist_client: AssistAIClient,
     respx_mock: MockRouter,

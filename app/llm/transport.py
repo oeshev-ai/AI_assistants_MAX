@@ -420,7 +420,12 @@ class ProviderTransportMixin:
         provider: ProviderConfig | None = None,
         operation: str = "text",
     ) -> dict[str, Any]:
-        """POST JSON. Память ходит сюда, не в ``_post_json``."""
+        """POST JSON. Память ходит сюда, не в ``_post_json``.
+
+        ``timeout=None`` — лимит клиента (``config.timeout``). В httpx голый
+        ``None`` снимает таймаут совсем, поэтому ниже подставляется
+        ``USE_CLIENT_DEFAULT``, а не ``timeout=None``.
+        """
         return await self._post_json(
             path,
             payload,
@@ -511,10 +516,13 @@ class ProviderTransportMixin:
         label = _provider_label(target)
         url = f"{_request_base(target, path)}/{path.lstrip('/')}"
         logger.info("proxy_api_post", url=url, path=path, provider=target.id)
+        # ``timeout=None`` в httpx = без лимита. Параметр не передаём —
+        # тогда действует ``config.timeout`` клиента.
+        post_kwargs: dict[str, Any] = {"url": url, "json": payload}
+        if timeout is not None:
+            post_kwargs["timeout"] = timeout
         try:
-            response = await self._client_for(target).post(
-                url, json=payload, timeout=timeout
-            )
+            response = await self._client_for(target).post(**post_kwargs)
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             detail = _response_error_text(exc.response)

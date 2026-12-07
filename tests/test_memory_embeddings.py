@@ -196,3 +196,30 @@ async def test_non_finite_vector_is_guard(
         )
         with pytest.raises(ValueError, match="guard_embedding_value"):
             await MemoryEmbeddings(client).embed(["текст"])
+
+
+async def test_embed_post_keeps_client_timeout(
+    multi_client_factory: Callable[..., AssistAIClient],
+    _dim4: None,
+) -> None:
+    """Эмбеддинги не передают timeout=None в httpx — иначе чат может зависнуть."""
+    client = _client(multi_client_factory)
+    provider = client.get_provider("polza")
+    http = client._client_for(provider)
+    seen: list[object] = []
+    original = http.post
+
+    async def wrapped(url: str, **kwargs: object) -> httpx.Response:
+        seen.append(kwargs.get("timeout", "CLIENT_DEFAULT"))
+        return await original(url, **kwargs)
+
+    http.post = wrapped  # type: ignore[method-assign]
+    with respx.mock(assert_all_called=False) as router:
+        router.post(_POLZA).mock(
+            return_value=httpx.Response(
+                200,
+                json=_body([[1.0, 0.0, 0.0, 0.0]], {"prompt_tokens": 3}),
+            )
+        )
+        await MemoryEmbeddings(client).embed(["текст"], user_id=1)
+    assert seen == ["CLIENT_DEFAULT"]
