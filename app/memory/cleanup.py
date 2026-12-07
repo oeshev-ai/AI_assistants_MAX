@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
@@ -15,13 +16,14 @@ import structlog
 
 from app.infra.metrics import note_memory_cleanup
 from app.infra.settings import get_settings
-from app.memory.file_storage import FileStore
+from app.memory.file_storage import FileStore, StoredFile
 from app.memory.storage import FactStore
 
 logger = structlog.get_logger("memory.cleanup")
 
 _LAST_KEY = "memory:last_cleanup_at"
 _ORPHAN_AGE = timedelta(hours=24)
+_STALE_MARGIN = timedelta(minutes=2)
 _last_cleanup_at: datetime | None = None
 
 
@@ -157,6 +159,115 @@ async def _drop_orphans(
             continue
         removed += 1
     return removed
+
+
+def stale_limit() -> timedelta:
+    """Дольше живой задачи: cron не снимает ингест, который ещё идёт."""
+    return timedelta(seconds=get_settings().arq_job_timeout) + _STALE_MARGIN
+
+
+def _stale_before(now: datetime) -> datetime:
+    return now - stale_limit()
+
+
+async def recover_stale_processing(
+    files: FileStore,
+    *,
+    now: datetime | None = None,
+    enqueue_ingest: Callable[[StoredFile], Awaitable[bool]],
+    enqueue_facts: Callable[[StoredFile], Awaitable[bool]],
+) -> dict[str, int]:
+    """Снимает зависший processing и возвращает в очередь старый queued.
+
+    Уже начатый разбор в очередь не ставим: скан мог уйти в vision.
+    ``MEMORY_DECAY_ENABLED`` здесь ни при чём — это не затухание.
+    """
+    if not get_settings().memory_enabled:
+        return {}
+    moment = now or datetime.now(UTC)
+    before = _stale_before(moment)
+    interrupted = await files.fail_stale_processing(before)
+    facts_failed = await files.fail_stale_facts(before)
+    requeued = await _requeue(
+        await files.stale_queued(before),
+        enqueue_ingest,
+        files.note_ingest_requeued,
+        moment,
+    )
+    facts_requeued = await _requeue(
+        await files.stale_facts_queued(before),
+        enqueue_facts,
+        files.note_facts_requeued,
+        moment,
+    )
+    counts = {
+        "interrupted": interrupted,
+        "facts_failed": facts_failed,
+        "requeued": requeued,
+        "facts_requeued": facts_requeued,
+    }
+    logger.info("memory_stale_recovered", **counts)
+    return counts
+
+
+async def _requeue(
+    rows: list[StoredFile],
+    enqueue: Callable[[StoredFile], Awaitable[bool]],
+    note: Callable[[int, str, datetime], Awaitable[None]],
+    moment: datetime,
+) -> int:
+    done = 0
+    for row in rows:
+        try:
+            accepted = await enqueue(row)
+        except Exception as exc:
+            logger.warning(
+                "memory_stale_enqueue_failed",
+                file_id=row.id,
+                error=type(exc).__name__,
+            )
+            continue
+        if not accepted:
+            continue
+        await note(row.user_id, row.id, moment)
+        done += 1
+    return done
+
+
+async def memory_stale_task(ctx: dict[str, Any]) -> dict[str, int]:
+    """Раз в час. Очередь — Redis воркера, не пул процесса бота."""
+    if not get_settings().memory_enabled:
+        return {}
+    files = ctx.get("memory_files")
+    if files is None:
+        logger.info("memory_stale_skipped", reason="unconfigured")
+        return {}
+    redis = ctx.get("redis")
+
+    async def enqueue_ingest(row: StoredFile) -> bool:
+        if redis is None:
+            return False
+        job = await redis.enqueue_job(
+            "ingest_file_task",
+            row.id,
+            row.user_id,
+            row.s3_key,
+            row.kind,
+            row.filename,
+        )
+        return job is not None
+
+    async def enqueue_facts(row: StoredFile) -> bool:
+        if redis is None:
+            return False
+        job = await redis.enqueue_job("extract_file_facts_task", row.id, row.user_id)
+        return job is not None
+
+    return await recover_stale_processing(
+        files,
+        enqueue_ingest=enqueue_ingest,
+        enqueue_facts=enqueue_facts,
+    )
 
 
 async def memory_cleanup_task(ctx: dict[str, Any]) -> dict[str, int]:

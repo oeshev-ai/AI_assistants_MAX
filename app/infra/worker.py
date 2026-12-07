@@ -318,7 +318,7 @@ def _worker_settings_class() -> type:
     require_valid_settings()
     scheduled: list[object] = []
     if get_settings().memory_enabled:
-        from app.memory.cleanup import memory_cleanup_task
+        from app.memory.cleanup import memory_cleanup_task, memory_stale_task
 
         scheduled.append(
             cron(
@@ -327,6 +327,7 @@ def _worker_settings_class() -> type:
                 minute=0,
             )
         )
+        scheduled.append(cron(memory_stale_task, minute=0))
 
     class WorkerSettings:
         """Settings consumed by ``arq worker.WorkerSettings``."""

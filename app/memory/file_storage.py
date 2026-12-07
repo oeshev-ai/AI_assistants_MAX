@@ -69,6 +69,8 @@ class StoredFile:
     ready_at: datetime | None
     facts_status: str = "none"
     facts_count: int = 0
+    processing_at: datetime | None = None
+    facts_processing_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,6 +129,22 @@ class FileStore(Protocol):
     async def summary(self, user_id: int) -> tuple[dict[str, int], int, int]: ...
 
     async def delete_failed_before(self, before: datetime) -> list[str]: ...
+
+    async def fail_stale_processing(self, before: datetime) -> int: ...
+
+    async def fail_stale_facts(self, before: datetime) -> int: ...
+
+    async def stale_queued(self, before: datetime) -> list[StoredFile]: ...
+
+    async def stale_facts_queued(self, before: datetime) -> list[StoredFile]: ...
+
+    async def note_ingest_requeued(
+        self, user_id: int, file_id: str, at: datetime
+    ) -> None: ...
+
+    async def note_facts_requeued(
+        self, user_id: int, file_id: str, at: datetime
+    ) -> None: ...
 
     async def s3_keys_among(self, keys: Sequence[str]) -> set[str]: ...
 
@@ -242,7 +260,9 @@ class FakeFileStorage:
         row = self._files.get(file_id)
         if row is None or row.user_id != user_id or row.status != "queued":
             return False
-        self._files[file_id] = _replace(row, status="processing")
+        self._files[file_id] = _replace(
+            row, status="processing", processing_at=self._clock()
+        )
         return True
 
     async def mark_failed(self, user_id: int, file_id: str, error_code: str) -> None:
@@ -296,14 +316,18 @@ class FakeFileStorage:
             or row.facts_status not in {"none", "done", "failed"}
         ):
             return False
-        self._files[file_id] = _replace(row, facts_status="queued")
+        self._files[file_id] = _replace(
+            row, facts_status="queued", facts_processing_at=self._clock()
+        )
         return True
 
     async def mark_facts_processing(self, user_id: int, file_id: str) -> bool:
         row = self._files.get(file_id)
         if row is None or row.user_id != user_id or row.facts_status != "queued":
             return False
-        self._files[file_id] = _replace(row, facts_status="processing")
+        self._files[file_id] = _replace(
+            row, facts_status="processing", facts_processing_at=self._clock()
+        )
         return True
 
     async def finish_facts(
@@ -402,6 +426,62 @@ class FakeFileStorage:
             _publish(self)
         return keys
 
+    async def fail_stale_processing(self, before: datetime) -> int:
+        changed = 0
+        for file_id, row in list(self._files.items()):
+            if row.status != "processing" or not _started_before(
+                row.processing_at, before
+            ):
+                continue
+            self._files[file_id] = _replace(
+                row, status="failed", error_code="interrupted"
+            )
+            changed += 1
+        return changed
+
+    async def fail_stale_facts(self, before: datetime) -> int:
+        changed = 0
+        for file_id, row in list(self._files.items()):
+            if row.facts_status != "processing" or not _started_before(
+                row.facts_processing_at, before
+            ):
+                continue
+            self._files[file_id] = _replace(row, facts_status="failed")
+            changed += 1
+        return changed
+
+    async def stale_queued(self, before: datetime) -> list[StoredFile]:
+        return [
+            row
+            for row in self._files.values()
+            if row.status == "queued"
+            and _older(row.processing_at, row.created_at, before)
+        ]
+
+    async def stale_facts_queued(self, before: datetime) -> list[StoredFile]:
+        return [
+            row
+            for row in self._files.values()
+            if row.facts_status == "queued"
+            and _started_before(row.facts_processing_at, before)
+        ]
+
+    async def note_ingest_requeued(
+        self, user_id: int, file_id: str, at: datetime
+    ) -> None:
+        row = self._files.get(file_id)
+        if row is None or row.user_id != user_id or row.status != "queued":
+            return
+        self._files[file_id] = _replace(row, processing_at=at)
+
+    async def note_facts_requeued(
+        self, user_id: int, file_id: str, at: datetime
+    ) -> None:
+        row = self._files.get(file_id)
+        if row is None or row.user_id != user_id or row.facts_status != "queued":
+            return
+        self._files[file_id] = _replace(row, facts_processing_at=at)
+
     async def s3_keys_among(self, keys: Sequence[str]) -> set[str]:
         known = {row.s3_key for row in self._files.values()}
         return {key for key in keys if key in known}
@@ -424,6 +504,15 @@ class FakeFileStorage:
             content=item.content,
             filename=file_row.filename,
         )
+
+
+def _started_before(stamp: datetime | None, before: datetime) -> bool:
+    """Пустой штамп — строка зависла до миграции, её уже пора снимать."""
+    return stamp is None or stamp < before
+
+
+def _older(stamp: datetime | None, fallback: datetime, before: datetime) -> bool:
+    return (fallback if stamp is None else stamp) < before
 
 
 def _replace(row: StoredFile, **changes: Any) -> StoredFile:
@@ -449,7 +538,8 @@ def _set_gauges(files: int, chunks: int) -> None:
 
 _FILE_COLUMNS = """
 id::text AS id, user_id, filename, mime, size_bytes, sha256, s3_key, kind,
-status, error_code, chunks_count, created_at, ready_at, facts_status, facts_count
+status, error_code, chunks_count, created_at, ready_at, facts_status, facts_count,
+processing_at, facts_processing_at
 """
 
 
@@ -532,7 +622,8 @@ class PostgresFileStorage:
         async with self._pool.acquire() as conn:
             status = await conn.execute(
                 """
-                UPDATE memory_files SET status = 'processing'
+                UPDATE memory_files
+                SET status = 'processing', processing_at = now()
                 WHERE id = $1::uuid AND user_id = $2 AND status = 'queued'
                 """,
                 uuid.UUID(file_id),
@@ -640,7 +731,8 @@ class PostgresFileStorage:
         async with self._pool.acquire() as conn:
             status = await conn.execute(
                 """
-                UPDATE memory_files SET facts_status = 'queued'
+                UPDATE memory_files
+                SET facts_status = 'queued', facts_processing_at = now()
                 WHERE id = $1::uuid AND user_id = $2 AND status = 'ready'
                   AND facts_status IN ('none', 'done', 'failed')
                 """,
@@ -657,7 +749,8 @@ class PostgresFileStorage:
         async with self._pool.acquire() as conn:
             status = await conn.execute(
                 """
-                UPDATE memory_files SET facts_status = 'processing'
+                UPDATE memory_files
+                SET facts_status = 'processing', facts_processing_at = now()
                 WHERE id = $1::uuid AND user_id = $2 AND facts_status = 'queued'
                 """,
                 file_uuid,
@@ -815,6 +908,85 @@ class PostgresFileStorage:
         await self.publish_counts()
         return [str(row["s3_key"]) for row in rows]
 
+    async def fail_stale_processing(self, before: datetime) -> int:
+        async with self._pool.acquire() as conn:
+            status = await conn.execute(
+                """
+                UPDATE memory_files
+                SET status = 'failed', error_code = 'interrupted'
+                WHERE status = 'processing'
+                  AND (processing_at IS NULL OR processing_at < $1)
+                """,
+                before,
+            )
+        return _rowcount(status)
+
+    async def fail_stale_facts(self, before: datetime) -> int:
+        async with self._pool.acquire() as conn:
+            status = await conn.execute(
+                """
+                UPDATE memory_files SET facts_status = 'failed'
+                WHERE facts_status = 'processing'
+                  AND (facts_processing_at IS NULL OR facts_processing_at < $1)
+                """,
+                before,
+            )
+        return _rowcount(status)
+
+    async def stale_queued(self, before: datetime) -> list[StoredFile]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                _select_file(
+                    "WHERE status = 'queued' "
+                    "AND COALESCE(processing_at, created_at) < $1"
+                ),
+                before,
+            )
+        return [_file_from_row(row) for row in rows]
+
+    async def stale_facts_queued(self, before: datetime) -> list[StoredFile]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                _select_file(
+                    "WHERE facts_status = 'queued' "
+                    "AND (facts_processing_at IS NULL OR facts_processing_at < $1)"
+                ),
+                before,
+            )
+        return [_file_from_row(row) for row in rows]
+
+    async def note_ingest_requeued(
+        self, user_id: int, file_id: str, at: datetime
+    ) -> None:
+        async with self._pool.acquire() as conn:
+            await conn.execute(
+                """
+                UPDATE memory_files SET processing_at = $3
+                WHERE id = $1::uuid AND user_id = $2 AND status = 'queued'
+                """,
+                uuid.UUID(file_id),
+                user_id,
+                at,
+            )
+
+    async def note_facts_requeued(
+        self, user_id: int, file_id: str, at: datetime
+    ) -> None:
+        try:
+            file_uuid = uuid.UUID(file_id)
+        except ValueError:
+            return
+        async with self._pool.acquire() as conn:
+            await conn.execute(
+                """
+                UPDATE memory_files SET facts_processing_at = $3
+                WHERE id = $1::uuid AND user_id = $2 AND facts_status = 'queued'
+                """,
+                file_uuid,
+                user_id,
+                at,
+            )
+
     async def s3_keys_among(self, keys: Sequence[str]) -> set[str]:
         """Какие из переданных ключей есть в базе. Полный список файлов не читается."""
         if not keys:
@@ -871,6 +1043,8 @@ def _file_from_row(row: Any) -> StoredFile:
         ready_at=ready,
         facts_status=str(row["facts_status"]),
         facts_count=int(row["facts_count"]),
+        processing_at=row["processing_at"],
+        facts_processing_at=row["facts_processing_at"],
     )
 
 

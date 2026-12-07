@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from time import monotonic
 
 import structlog
 
+from app.memory.cleanup import stale_limit
 from app.memory.file_errors import failure_text
 from app.memory.file_storage import current_file_store
 
@@ -22,6 +24,7 @@ class _Pending:
     chat_id: int
     user_id: int
     file_id: str
+    queued_at: float
 
 
 _pending: list[_Pending] = []
@@ -34,11 +37,29 @@ def reset_notices() -> None:
 
 
 def watch_ingest(chat_id: int, user_id: int, file_id: str) -> None:
-    _pending.append(_Pending(chat_id=chat_id, user_id=user_id, file_id=file_id))
+    _pending.append(
+        _Pending(
+            chat_id=chat_id,
+            user_id=user_id,
+            file_id=file_id,
+            queued_at=monotonic(),
+        )
+    )
 
 
 def watch_file_facts(chat_id: int, user_id: int, file_id: str) -> None:
-    _facts_pending.append(_Pending(chat_id=chat_id, user_id=user_id, file_id=file_id))
+    _facts_pending.append(
+        _Pending(
+            chat_id=chat_id,
+            user_id=user_id,
+            file_id=file_id,
+            queued_at=monotonic(),
+        )
+    )
+
+
+def _expired(item: _Pending) -> bool:
+    return monotonic() - item.queued_at >= stale_limit().total_seconds()
 
 
 async def deliver_ingest_notices(bot: object) -> None:
@@ -47,6 +68,9 @@ async def deliver_ingest_notices(bot: object) -> None:
         return
     still: list[_Pending] = []
     for item in list(_pending):
+        if _expired(item):
+            logger.info("memory_notice_expired", file_id=item.file_id)
+            continue
         try:
             row = await store.get(item.user_id, item.file_id)
         except Exception as exc:
@@ -80,6 +104,9 @@ async def _deliver_fact_notices(bot: object, store: object) -> None:
 
     still: list[_Pending] = []
     for item in list(_facts_pending):
+        if _expired(item):
+            logger.info("memory_notice_expired", file_id=item.file_id)
+            continue
         try:
             row = await store.get(item.user_id, item.file_id)  # type: ignore[attr-defined]
         except Exception as exc:
