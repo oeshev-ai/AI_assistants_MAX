@@ -1,6 +1,6 @@
 # AI Assistants
 
-Бот MAX с несколькими персонами и темами. Диалог стримится, модель сама вызывает инструменты: погода, валюты, картинки, видео, расшифровка и озвучка. Основной провайдер — Polza.ai, запасной — ProxyAPI, ровно один раз на запрос.
+Бот MAX с несколькими персонами и темами. Диалог стримится, модель сама вызывает инструменты: погода, валюты, веб-поиск, картинки, видео, расшифровка и озвучка. Основной провайдер — Polza.ai, запасной — ProxyAPI, ровно один раз на запрос.
 
 Стек: Python 3.11, Bot API MAX (`platform-api2.max.ru`), Redis 7, httpx, arq, Prometheus, Sentry, Docker Compose. Апдейты: long polling (`MAX_UPDATE_MODE=polling`, удобно локально) или webhook (`webhook`, рекомендация MAX для prod) на `POST /max/webhook` через тот же HTTPS, что и загрузка файлов.
 
@@ -14,7 +14,7 @@
 - Фото и PDF разбирает Vision. Альбом сначала смотрит дешёвый роутер и решает: правка, новая картинка, разбор или один уточняющий вопрос.
 - Генерация и правка картинок, короткий ролик, расшифровка аудио и видео файлом `transcript.txt`.
 - Файл больше лимита прямой обработки уходит по одноразовой HTTPS-ссылке в Object Storage, затем бот сам делает STT.
-- Погода и курсы валют модель не выдумывает: для них есть отдельные инструменты.
+- Погода, курсы валют и свежие факты из интернета модель не выдумывает: для них есть отдельные инструменты.
 
 Команды: `/start`, `/help`, `/menu` (Главное меню), `/cancel`. «Персоны», «Темы» и «Настройки» — кнопки главного меню. Остальное — inline-кнопки.
 
@@ -86,9 +86,11 @@ SpeechKit (`TTS_PROVIDER=speechkit`) ходит в Yandex TTS v3 и в эту с
 
 Валюты (нужен `EXCHANGERATE_API_KEY`): `convert_currency`.
 
+Веб-поиск (нужен `TAVILY_API_KEY`): `web_search` через Tavily. Без ключа инструмент не регистрируется, модель о нём не знает. Если `api.tavily.com` отдаёт HTML 403 вместо JSON, это блок сети, не проблема ключа — бот отвечает «Поиск временно недоступен».
+
 Медиа: `generate_image`, `edit_image`, `generate_video`, `transcribe_media`, `synthesize_speech`, `request_large_media_upload`.
 
-Без ключа погоды или валют соответствующий инструмент не регистрируется. Без `YC_*` и `UPLOAD_PUBLIC_BASE_URL` ссылка на большую загрузку не выдаётся, остальной бот работает.
+Без ключа погоды, валют или Tavily соответствующий инструмент не регистрируется. Без `YC_*` и `UPLOAD_PUBLIC_BASE_URL` ссылка на большую загрузку не выдаётся, остальной бот работает.
 
 Загрузка больших файлов: одноразовая страница на health-порту, токен в HttpOnly-cookie, MIME проверяется и по расширению, и по сигнатуре. Браузер сначала кладёт файл прямым PUT в Yandex Object Storage (`YC_BUCKET_NAME`, ключи, `YC_S3_ENDPOINT`). При старте бот добавляет в бакет CORS для origin `UPLOAD_PUBLIC_BASE_URL`, чужие правила не стирает. Если прямой PUT не прошёл, страница повторяет загрузку на сервер, и уже он кладёт файл в бакет. После загрузки бот стримит объект на диск и делает STT, не держа файл вторым экземпляром в памяти. Параллельно не больше `UPLOAD_MAX_CONCURRENT` (2) таких задач. Лимит тела — `UPLOAD_MAX_MB` (512). За nginx с TLS нужен `TRUST_PROXY=1` (в Compose уже стоит). Лимит upload опирается на IP из последнего hop `X-Forwarded-For` (текущая схема: один nginx). Если перед nginx появится CDN/дополнительный прокси, edge должен нормализовать XFF, иначе разные пользователи могут попасть в один bucket rate-limit.
 
@@ -181,7 +183,7 @@ docker compose up -d --build
 docker compose --profile arq up -d --build
 ```
 
-Воркер — `arq worker.WorkerSettings`. Он выполняет `generate_image_task`, `edit_image_task`, `synthesize_speech_task`, `transcribe_audio_task`, `ingest_file_task`. При `MEMORY_ENABLED=1` раз в сутки в `MEMORY_CLEANUP_CRON_HOUR` (UTC) запускается `memory_cleanup_task`. Без воркера очистка не идёт. `MEMORY_DECAY_ENABLED=0` оставляет задачу пустой: явные факты и готовые файлы она не удаляет в любом случае. `ARQ_JOB_TIMEOUT` не может быть меньше `180 + POLZA_TOTAL_WAIT + 30` (создание и опрос картинки), иначе воркер не стартует. По умолчанию таймаут задачи 450 с, одна попытка на задачу, одновременно до `ARQ_MAX_JOBS` (10). Healthcheck compose: `arq worker.WorkerSettings --check` (sentinel в Redis, `health_check_interval=30`).
+Воркер — `arq worker.WorkerSettings`. Он выполняет `generate_image_task`, `edit_image_task`, `synthesize_speech_task`, `transcribe_audio_task`, `ingest_file_task`, `extract_file_facts_task`. При `MEMORY_ENABLED=1` два cron: раз в час `memory_stale_task` (застрявшие `processing` → interrupted или повторный enqueue) и раз в сутки в `MEMORY_CLEANUP_CRON_HOUR` (UTC) `memory_cleanup_task` (decay/cleanup). Без воркера эти задачи не идут. `MEMORY_DECAY_ENABLED=0` оставляет суточную задачу пустой: явные факты и готовые файлы она не удаляет в любом случае. `ARQ_JOB_TIMEOUT` не может быть меньше `180 + POLZA_TOTAL_WAIT + 30` (создание и опрос картинки), иначе воркер не стартует. По умолчанию таймаут задачи 450 с, одна попытка на задачу, одновременно до `ARQ_MAX_JOBS` (10). Healthcheck compose: `arq worker.WorkerSettings --check` (sentinel в Redis, `health_check_interval=30`).
 
 Снимок Redis (профиль `backup`, файлы в `./backups/redis`, хранятся 7 дней):
 
