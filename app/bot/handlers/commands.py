@@ -109,6 +109,10 @@ async def cmd_cancel(
             user_id=user_id,
         )
         had_pending = False
+    from app.bot.held_av import drop_held_av
+
+    if drop_held_av(message.chat.id, user_id):
+        had_pending = True
     current = await state.get_state()
     if current is None and not had_album and not had_pending:
         await message.answer("Нечего отменять.")

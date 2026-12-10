@@ -222,6 +222,19 @@ async def _process_user_message_locked(
                 assistant_id=profile.id,
                 topic_id=topic_id,
             )
+            from app.bot.held_av import carry_av
+
+            carried, user_text = await carry_av(
+                chat_id=chat_id,
+                user_id=user_id,
+                assistant_id=profile.id,
+                user_media=list(user_media or []),
+                user_text=user_text,
+                bot=message.bot,
+            )
+            reset_user_media(media_token)
+            user_media = carried
+            media_token = set_user_media(user_media)
             history_copy = await _prepare_messages(
                 chat_id,
                 profile.id,

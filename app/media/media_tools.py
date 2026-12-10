@@ -57,6 +57,8 @@ class UserMedia:
     filename: str
     mime_type: str
     data: bytes
+    # URL вложения MAX. Пустой — файл нельзя повторить на следующем ходе.
+    file_id: str = ""
 
 
 @dataclass

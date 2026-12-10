@@ -147,6 +147,7 @@ async def handle_audio(
         filename=filename,
         mime_type=mime,
         kind="audio",
+        file_id=audio.file_id or "",
     )
 
 
@@ -208,6 +209,7 @@ async def handle_video_file(
         filename=filename,
         mime_type=mime,
         kind="video",
+        file_id=getattr(video, "file_id", None) or "",
     )
 
 
@@ -379,6 +381,7 @@ async def handle_document(
                 mime_type=mime
                 or ("video/mp4" if media_kind == "video" else "audio/mpeg"),
                 kind=media_kind,
+                file_id=document.file_id or "",
             )
             return
 

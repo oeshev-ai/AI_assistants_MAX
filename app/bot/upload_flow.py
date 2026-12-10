@@ -574,6 +574,7 @@ async def _process_attached_media(
     filename: str,
     mime_type: str,
     kind: str,
+    file_id: str = "",
 ) -> None:
     """Передаёт аудио/видео персоне: tools сами решают (STT и т.д.)."""
     caption = (message.caption or "").strip()
@@ -584,7 +585,13 @@ async def _process_attached_media(
             "вызови transcribe_media."
         )
         media = [
-            UserMedia(kind="audio", filename=filename, mime_type=mime_type, data=data)
+            UserMedia(
+                kind="audio",
+                filename=filename,
+                mime_type=mime_type,
+                data=data,
+                file_id=file_id,
+            )
         ]
     else:
         placeholder = f"[Видеофайл: {filename}]"
@@ -593,7 +600,13 @@ async def _process_attached_media(
             "вызови transcribe_media (аудио извлекается автоматически)."
         )
         media = [
-            UserMedia(kind="video", filename=filename, mime_type=mime_type, data=data)
+            UserMedia(
+                kind="video",
+                filename=filename,
+                mime_type=mime_type,
+                data=data,
+                file_id=file_id,
+            )
         ]
     user_text = caption if caption else f"{placeholder}\n{default_ask}"
     status = await message.answer("Обрабатываю файл…")
