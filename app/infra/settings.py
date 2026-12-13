@@ -718,7 +718,7 @@ class Settings:
 
     @property
     def memory_embedding_model(self) -> str:
-        return _model("MEMORY_EMBEDDING_MODEL", "baai/bge-m3")
+        return _model("MEMORY_EMBEDDING_MODEL", "openai/text-embedding-3-small")
 
     @property
     def memory_embedding_dim(self) -> int:

@@ -29,7 +29,7 @@ def test_memory_defaults_are_off_and_bounded(monkeypatch: pytest.MonkeyPatch) ->
     settings = get_settings()
     assert settings.memory_enabled is False
     assert settings.memory_db_url == ""
-    assert settings.memory_embedding_model == "baai/bge-m3"
+    assert settings.memory_embedding_model == "openai/text-embedding-3-small"
     assert settings.memory_embedding_dim == 1024
     assert settings.memory_embedding_upstream_only == ()
     assert settings.memory_extractor_model == "deepseek/deepseek-v4.1-flash-1017"

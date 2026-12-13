@@ -90,7 +90,7 @@ async def test_polza_contract_reorders_by_index(
     sent = route.calls[0].request
     body = sent.read().decode()
     assert '"model":"baai/bge-m3"' in body or '"model": "baai/bge-m3"' in body
-    assert "dimensions" not in body
+    assert '"dimensions":4' in body or '"dimensions": 4' in body
     assert "provider" not in body
     assert _sample("cost_rub") == pytest.approx(before + 30.4 / 304.0)
 
@@ -177,7 +177,7 @@ async def test_upstream_pin_and_no_proxy_fallback(
     sent = polza.calls[0].request.read().decode()
     assert "BAAI" in sent
     assert _MODEL in sent
-    assert "dimensions" not in sent
+    assert '"dimensions":4' in sent or '"dimensions": 4' in sent
 
 
 async def test_non_finite_vector_is_guard(

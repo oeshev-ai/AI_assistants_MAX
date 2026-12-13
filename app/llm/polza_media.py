@@ -946,6 +946,9 @@ async def generate(
     # Successful create accepted by Polza — further poll/parse failures must not
     # trigger a second paid job on the fallback provider (same as generate_video).
     known_media_id: str | None = None
+    # Статус failed уже окончательный. Иначе доставка обещает ждать файл
+    # до 7 дней, а следующий опрос присылает «Картинка не получилась».
+    terminal_failure = False
     try:
         try:
             payload = response.json()
@@ -983,6 +986,7 @@ async def generate(
             status = str(payload.get("status") or "").casefold()
 
         if status in _FAILED_STATUSES or (payload.get("error") and not _items(payload)):
+            terminal_failure = status in _FAILED_STATUSES
             raise map_media_error(
                 payload,
                 status_code=None,
@@ -1008,6 +1012,7 @@ async def generate(
         code = (exc.error_code or "").upper()
         if (
             known_media_id
+            and not terminal_failure
             and not exc.pending_job_id
             and code
             in {

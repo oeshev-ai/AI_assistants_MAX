@@ -240,7 +240,7 @@ async def remember_explicit(
     return "added"
 
 
-# bge-m3 держит около 8K токенов. Склейка длиннее молча даёт invalid.
+# text-embedding-3-small держит 8191 токен. Склейка длиннее молча даёт invalid.
 _EMBED_DIALOGUE_CHARS = 6000
 
 

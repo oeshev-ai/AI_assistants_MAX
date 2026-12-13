@@ -127,8 +127,33 @@ async def test_failed_status_maps_error(
             with pytest.raises(AssistAIError) as info:
                 await generate(client, make_polza_provider(), model=_MODEL, prompt="x")
     assert info.value.error_code == "BAD_REQUEST"
+    assert info.value.pending_job_id is None
     assert "xyz" not in info.value.message
     assert fallback_reason(info.value) is None
+
+
+@pytest.mark.asyncio
+async def test_failed_unavailable_does_not_schedule_delivery(
+    polza_fixture: Callable[[str], dict[str, Any]], sleeps: list[float]
+) -> None:
+    """Отказ со статусом failed не обещает доставку файла в течение 7 дней."""
+    pending = polza_fixture("async_pending")
+    failed = {
+        "id": pending["id"],
+        "status": "failed",
+        "error": {"code": "SERVICE_UNAVAILABLE"},
+    }
+    with respx.mock(assert_all_called=False) as router:
+        router.post(_MEDIA_URL).mock(return_value=httpx.Response(200, json=pending))
+        router.get(f"{_BASE}/v1/media/{pending['id']}").mock(
+            return_value=httpx.Response(200, json=failed)
+        )
+        async with httpx.AsyncClient() as client:
+            with pytest.raises(AssistAIError) as info:
+                await generate(client, make_polza_provider(), model=_MODEL, prompt="x")
+    assert info.value.error_code == "SERVICE_UNAVAILABLE"
+    assert info.value.pending_job_id is None
+    assert info.value.job_committed is True
 
 
 @pytest.mark.asyncio
