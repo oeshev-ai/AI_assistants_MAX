@@ -9,7 +9,8 @@
 # При провале nginx -t откатывает symlink (и предыдущий available, если был).
 set -euo pipefail
 
-DOMAIN=assist-max.mrischool.ru
+DOMAIN=assist-max.miobot.ru
+OLD_DOMAIN=assist-max.mrischool.ru
 REPO_NGINX=/home/deploy/AI_assistants_MAX/deploy/nginx
 SRC_FULL="$REPO_NGINX/${DOMAIN}.conf"
 SRC_BOOTSTRAP="$REPO_NGINX/${DOMAIN}.bootstrap.conf"
@@ -115,7 +116,18 @@ issue_cert_if_needed() {
   fi
 }
 
+install_legacy_redirect() {
+  # Зона limit_req объявлена в новом vhost. Старый конфиг с той же зоной
+  # валит nginx -t, поэтому редирект ставится до полного сайта miobot.ru.
+  local src="$REPO_NGINX/${OLD_DOMAIN}.conf"
+  local available="/etc/nginx/sites-available/${OLD_DOMAIN}.conf"
+  local enabled="/etc/nginx/sites-enabled/${OLD_DOMAIN}.conf"
+  sudo cp "$src" "$available"
+  sudo ln -sf "$available" "$enabled"
+}
+
 issue_cert_if_needed
 ensure_ssl_snippets
+install_legacy_redirect
 enable_config "$SRC_FULL"
 echo "OK: https://${DOMAIN} -> 127.0.0.1:8085"
