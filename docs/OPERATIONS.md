@@ -1,0 +1,68 @@
+# Эксплуатация
+
+> Бэкапы, восстановление и разбор инцидентов. Обзор — в [README](../README.md), деплой — в [DEPLOY.md](DEPLOY.md), метрики — в [OBSERVABILITY.md](OBSERVABILITY.md).
+
+## Отличия по площадкам
+
+| Параметр | Telegram | MAX | VK |
+| --- | --- | --- | --- |
+| Health / метрики | 8082 / 8083 | 8082 локально, 8085 на VPS / 8083 | 8086 / 8087 |
+| Webhook | — | `POST /max/webhook`, секрет в `X-Max-Bot-Api-Secret` | `POST /vk/webhook`, `secret` и `group_id` в теле |
+| Access-лог nginx | — | `/var/log/nginx/max-webhook.access.log` | `/var/log/nginx/vk-webhook.access.log` |
+| Каталог на VPS | `/home/deploy/AI_assistans` | `/home/deploy/AI_assistants_MAX` | ⟨каталог⟩ |
+| Образ | `ghcr.io/oeshev-ai/ai_assistans` | `ghcr.io/oeshev-ai/ai_assistants_max` | ⟨имя образа⟩ |
+
+## Бэкапы
+
+Профиль `backup`, срок хранения — 7 дней.
+
+```bash
+# Redis (состояние: темы, персоны, FSM, бюджеты, лимиты)
+docker compose --profile backup run --rm redis-backup      # ./backups/redis
+
+# Postgres (память: факты и файлы)
+docker compose --profile memory --profile backup run --rm pg-backup   # ./backups/postgres/memory-*.dump
+```
+
+Бэкап Postgres имеет смысл только при поднятом профиле `memory`. Порт Postgres наружу не публикуется.
+
+## Восстановление памяти
+
+Контейнер `postgres` должен быть запущен. Флаг `--clean --if-exists` удаляет текущие объекты — сначала снимите свежий дамп.
+
+```bash
+docker compose --profile memory exec -T postgres \
+  pg_restore -U postgres -d memory --clean --if-exists \
+  < ./backups/postgres/memory-STAMP.dump
+```
+
+Redis восстанавливается из AOF: оба инстанса пишут AOF, у состояния политика `volatile-ttl`, у очереди — `noeviction`.
+
+## Инциденты
+
+| Симптом | Проверка | Действие |
+| --- | --- | --- |
+| Процесс не стартует (`SystemExit`) | allowlist пуст; оба дневных бюджета 0; Redis не отвечает; `MEMORY_ENABLED=1` без пароля в `MEMORY_DB_URL`; `ARQ_ENABLED=1` без пула очереди | Это fail-fast, а не баг. Заполнить `.env` и поднять зависимости |
+| Файл висит в `processing` | Запущен ли воркер; `ARQ_JOB_TIMEOUT` ≥ `180 + POLZA_TOTAL_WAIT + 30` | Часовой `memory_stale_task` помечает такой файл `interrupted` и возвращает просроченный `queued` в очередь. Без воркера задача не идёт — поднять `--profile arq` |
+| Потерялась уже оплаченная картинка | `redis_memory_bytes{role="queue"} / redis_maxmemory_bytes{role="queue"}` | На очереди `noeviction`; результат задачи живёт 60 с (картинки — 180 с). Поднять потолок памяти очереди, а не менять политику |
+| Выселяются ключи состояния | `delta(redis_evicted_keys{role="state"}[5m]) > 0`, лог `redis_keys_evicted` | Потолок режет лимиты и темы. Поднять `REDIS_MAXMEMORY` или сократить `TOPIC_TTL_DAYS` |
+| Задача не принята в очередь | `increase(arq_enqueue_failed_total[5m]) > 0` | Память очереди заполнена; enqueue отклоняется **до** платного вызова — деньги не потрачены. Разгрузить воркер |
+| Webhook отдаёт 503 | `awk '$9==503 \|\| /limit=REJECTED/' /var/log/nginx/⟨max\|vk⟩-webhook.access.log` | Отсев `limit_req` (50 r/s, burst 100) идёт **до** приложения, метрики бота его не видят. Рост 503 → риск ретраев площадки и снятия подписки |
+| Дрейф оценок стоимости | доля `source="table\|flat"` против `cost_rub` > 0.35 при объёме > 5 USD/ч | Калибровка расхода устарела: проверить `RUB_PER_USD` и `POLZA_COST_MULTIPLIER` |
+| Нужно откатить релиз | текущий `APP_IMAGE` в `.env` | Поставить SHA предыдущего зелёного деплоя и `docker compose up -d`. Оборванный pull прежний `APP_IMAGE` не меняет |
+
+## Плановые работы
+
+- **Ежедневно (cron, автоматически):** `memory_cleanup_task` в `MEMORY_CLEANUP_CRON_HOUR` (UTC) — протухшие и замещённые факты, failed-файлы, сироты в бакете старше суток. При `MEMORY_DECAY_ENABLED=0` задача пустая. Явные факты и готовые файлы не удаляются никогда, кроме «Забудь всё».
+- **Ежечасно (cron):** `memory_stale_task`.
+- **Еженедельно:** убедиться, что в `./backups/` появились свежие дампы обоих хранилищ.
+- **Ежемесячно:** тестовое восстановление дампа в отдельную базу.
+- **При смене ключей:** перевыпустить ключ у провайдера, обновить `.env`, перезапустить стек. Пароль Redis в URL — в percent-encoding; пустой пароль ломает AUTH у arq.
+
+## Ресурсы хоста
+
+Потолки контейнеров: Redis состояния 768 МБ, Redis очереди 1280 МБ, бот 1536 МБ, воркер 1024 МБ, Postgres 512 МБ. Сумма 5120 МБ, своп отключён (`memswap_limit` = `mem_limit`). Хосту нужно **не меньше 6 ГБ RAM**: потолки могут заполниться одновременно, плюс ОС и nginx. Postgres учитывается только с профилем `memory`.
+
+## Чего нет в git
+
+`.env` в `.gitignore`. Поведение, от которого зависит запуск, описано в этой документации и в комментариях `.env.example`.
