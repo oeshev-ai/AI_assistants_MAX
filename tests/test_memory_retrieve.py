@@ -103,6 +103,19 @@ class _Embed:
         return ((1.0, 0.0, 0.0),)
 
 
+class _SidewaysEmbed:
+    """Запрос ортогонален факту: cosine 0, ниже прежнего порога 0.35."""
+
+    def __init__(self, assistant: object) -> None:
+        del assistant
+
+    async def embed(
+        self, texts: Sequence[str], *, user_id: int | None = None
+    ) -> tuple[tuple[float, ...], ...]:
+        del texts, user_id
+        return ((0.0, 1.0, 0.0),)
+
+
 class _Down:
     async def embed(
         self, texts: Sequence[str], *, user_id: int | None = None
@@ -176,3 +189,62 @@ async def test_prepare_injects_block_outside_saved_history(
     assert all("Известные факты" not in str(item.get("content")) for item in saved)
     touched = next(row for row in store._rows.values() if row.user_id == 7)
     assert touched.last_used_at == datetime(2026, 6, 1, tzinfo=UTC)
+
+
+async def test_new_topic_gets_facts_even_when_query_is_a_weak_match(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Новая тема без истории опирается только на блок памяти."""
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setattr("app.memory.retrieve.MemoryEmbeddings", _SidewaysEmbed)
+    store = FakeMemoryStorage(dim=3)
+    await store.add(
+        NewFact(
+            user_id=7,
+            fact="Пользователь — вегетарианец и живёт в Казани.",
+            embedding=(1.0, 0.0, 0.0),
+            embedding_model="openai/text-embedding-3-small",
+            source_kind="dialogue",
+        ),
+        facts_limit=10,
+    )
+    bind_fact_store(store)
+    set_billing_user(7)
+    profile: AssistantProfile = _profile()
+    storage = InMemoryTopicStorage(max_length=20)
+    topic = await storage.create_topic(7, profile.id, "Ужин")
+    await storage.set_active_topic(7, profile.id, topic)
+    try:
+        prepared = await _prepare_messages(
+            7,
+            profile.id,
+            "Скажи куда мне сегодня пойти поужинать и как погода на улице?",
+            topic,
+            storage,
+            profile,
+            assistant=object(),  # type: ignore[arg-type]
+        )
+        await asyncio.sleep(0)
+    finally:
+        set_billing_user(None)
+        bind_fact_store(None)
+    system = str(prepared[0]["content"])
+    assert "Пользователь — вегетарианец и живёт в Казани." in system
+    assert len(prepared) == 2
+
+
+async def test_select_block_keeps_weak_match_within_top_k() -> None:
+    store = FakeMemoryStorage(dim=3)
+    await store.add(
+        NewFact(
+            user_id=1,
+            fact="Пользователя зовут Олег.",
+            embedding=(1.0, 0.0, 0.0),
+            embedding_model="openai/text-embedding-3-small",
+            source_kind="dialogue",
+        ),
+        facts_limit=10,
+    )
+    block, ids = await _select_block(_SidewaysEmbed(None), store, 1, "погода на улице")
+    assert "Пользователя зовут Олег." in block
+    assert len(ids) == 1
