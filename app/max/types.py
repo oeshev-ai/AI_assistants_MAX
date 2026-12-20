@@ -10,6 +10,7 @@ import structlog
 
 from app.max.client import MaxClient
 from app.max.errors import MaxBadRequest, MaxNetworkError
+from app.max.formatting import prepare_outgoing_text
 
 logger = structlog.get_logger("max.types")
 
@@ -147,6 +148,15 @@ def _callback_intent(style: str | None) -> str | None:
     if not style:
         return None
     return _STYLE_TO_INTENT.get(style.strip().lower())
+
+
+def _text_body(text: str) -> dict[str, Any]:
+    """Текст сообщения и ``format``, если в нём есть разметка MAX."""
+    prepared, fmt = prepare_outgoing_text(text)
+    body: dict[str, Any] = {"text": prepared}
+    if fmt:
+        body["format"] = fmt
+    return body
 
 
 def keyboard_attachment(markup: object | None) -> dict[str, Any] | None:
@@ -385,7 +395,7 @@ class Bot:
             return Message(
                 message_id="", chat=Chat(id=int(chat_id)), text=text, bot=self
             )
-        body: dict[str, Any] = {"text": text}
+        body = _text_body(text)
         attachment = keyboard_attachment(reply_markup)
         if attachment is not None:
             body["attachments"] = [attachment]
@@ -400,7 +410,7 @@ class Bot:
         message_id: str | int,
         reply_markup: object = _UNSET,
     ) -> Message:
-        body: dict[str, Any] = {"text": text}
+        body = _text_body(text)
         if reply_markup is not _UNSET:
             attachment = keyboard_attachment(reply_markup)
             body["attachments"] = [attachment] if attachment else []
@@ -574,7 +584,7 @@ class Bot:
                 attachments.append(keyboard)
         body: dict[str, Any] = {"attachments": attachments}
         if caption:
-            body["text"] = caption
+            body.update(_text_body(caption))
         raw = await _send_when_ready(self.client, int(chat_id), body)
         return message_from_api(raw, self)
 

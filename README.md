@@ -8,7 +8,7 @@
 
 **Демо:** ⟨ссылка на бота в MAX⟩ · **Telegram-версия:** [AI_assistants](https://github.com/oeshev-ai/AI_assistants) · **VK-версия:** [AI_assistants_VK](https://github.com/oeshev-ai/AI_assistants_VK)
 
-![демо](docs/screenshots/demo.gif)
+![демо](docs/screenshots/demo.gif)  ![память](docs/screenshots/memory.gif)
 
 ## Задача
 
