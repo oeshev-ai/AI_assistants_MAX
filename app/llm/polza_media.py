@@ -131,6 +131,14 @@ _TIER_SIZE = re.compile(r"^(\d+(?:\.\d+)?)\s*[Kk]$")
 _PENDING_STATUSES = frozenset({"pending", "processing", "queued", "in_progress"})
 _FAILED_STATUSES = frozenset({"failed", "cancelled", "canceled", "error"})
 
+
+def _terminal_media_failure(status: str, payload: dict[str, Any]) -> bool:
+    """Polza закрыла задачу без файла: оплаты нет, повторный poll ничего не вернёт."""
+    if status in _FAILED_STATUSES:
+        return True
+    return bool(payload.get("error") and not _items(payload))
+
+
 _STATUS_CODES: dict[int, str] = {
     400: "BAD_REQUEST",
     401: "UNAUTHORIZED",
@@ -644,6 +652,11 @@ def _error_parts(body: Any) -> tuple[str | None, str | None, dict[str, Any]]:
     )
 
 
+def public_media_error_text(code: str, *, medium: str = "image") -> str:
+    """Пользовательский текст по коду: без HTTP-деталей и имени запасного хоста."""
+    return _user_message(code, medium=medium)
+
+
 def _user_message(code: str, *, medium: str = "image") -> str:
     upper = code.upper()
     if upper.startswith("GUARD_"):
@@ -943,11 +956,10 @@ async def generate(
         # Без id статус не проверить; idempotency у Polza нет — create не ретраим.
         raise _network_error(exc, "create") from exc
     _raise_for_response(response, provider.id)
-    # Successful create accepted by Polza — further poll/parse failures must not
-    # trigger a second paid job on the fallback provider (same as generate_video).
+    # Create принят: poll/download без терминального failed могут ещё отдать файл.
+    # Тогда fallback запрещён, чтобы не платить дважды. Статус failed окончательный:
+    # Polza за ошибку не списывает, файла не будет — fallback и учёт как у отказа create.
     known_media_id: str | None = None
-    # Статус failed уже окончательный. Иначе доставка обещает ждать файл
-    # до 7 дней, а следующий опрос присылает «Картинка не получилась».
     terminal_failure = False
     try:
         try:
@@ -985,13 +997,13 @@ async def generate(
                 raise
             status = str(payload.get("status") or "").casefold()
 
-        if status in _FAILED_STATUSES or (payload.get("error") and not _items(payload)):
-            terminal_failure = status in _FAILED_STATUSES
+        if _terminal_media_failure(status, payload):
+            terminal_failure = True
             raise map_media_error(
                 payload,
                 status_code=None,
                 provider_id=provider.id,
-                job_committed=True,
+                job_committed=False,
             )
 
         result = parse_media_payload(payload)
@@ -1006,13 +1018,19 @@ async def generate(
                 job_committed=True,
             )
     except AssistAIError as exc:
+        if terminal_failure:
+            # Не обещаем доставку 7 дней и не блокируем fallback/учёт.
+            exc.job_committed = False
+            exc.pending_job_id = None
+            exc.pending_provider = None
+            exc.pending_kind = None
+            raise
         exc.job_committed = True
         # Poll уже вызывает _remember_polza_job. Здесь — обрыв после id
         # (пустой completed, битый JSON уже без id): доставка без второй оплаты.
         code = (exc.error_code or "").upper()
         if (
             known_media_id
-            and not terminal_failure
             and not exc.pending_job_id
             and code
             in {
@@ -1106,8 +1124,8 @@ async def generate_video(
     except httpx.RequestError as exc:
         raise _network_error(exc, "video_create", medium="video") from exc
     _raise_for_response(response, provider.id, medium="video")
-    # Successful create accepted by Polza — further poll/parse failures must not
-    # trigger a second paid job on the fallback provider.
+    # Как у картинок: poll/download после accept без fallback; failed — без оплаты.
+    terminal_failure = False
     try:
         try:
             payload = response.json()
@@ -1148,13 +1166,14 @@ async def generate_video(
                 raise
             status = str(payload.get("status") or "").casefold()
 
-        if status in _FAILED_STATUSES or (payload.get("error") and not _items(payload)):
+        if _terminal_media_failure(status, payload):
+            terminal_failure = True
             raise map_media_error(
                 payload,
                 status_code=None,
                 provider_id=provider.id,
                 medium="video",
-                job_committed=True,
+                job_committed=False,
             )
 
         result = parse_media_payload(payload)
@@ -1167,6 +1186,12 @@ async def generate_video(
                 job_committed=True,
             )
     except AssistAIError as exc:
+        if terminal_failure:
+            exc.job_committed = False
+            exc.pending_job_id = None
+            exc.pending_provider = None
+            exc.pending_kind = None
+            raise
         exc.job_committed = True
         raise
     logger.info(

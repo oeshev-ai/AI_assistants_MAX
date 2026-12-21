@@ -22,7 +22,7 @@ def _limits(width: int, height: int) -> None:
 
 @pytest.mark.parametrize(
     ("width", "height"),
-    [(4000, 3000), (1024, 1024), (3000, 1000), (100, 100)],
+    [(4000, 3000), (1024, 1024), (3000, 1000), (100, 100), (944, 688), (800, 600)],
 )
 def test_fit_image_size_stays_inside_gpt_limits(width: int, height: int) -> None:
     fitted = fit_image_size(width, height)
@@ -30,6 +30,14 @@ def test_fit_image_size_stays_inside_gpt_limits(width: int, height: int) -> None
     _limits(out_w, out_h)
     source_ratio = min(3.0, max(1 / 3, width / height))
     assert abs((out_w / out_h) - source_ratio) / source_ratio <= 0.02
+
+
+def test_fit_image_size_near_min_area_does_not_round_back() -> None:
+    """944x688 уже кратно 16, но площадь ниже минимума GPT Image."""
+    fitted = fit_image_size(944, 688)
+    width, height = (int(part) for part in fitted.split("x"))
+    assert fitted != "944x688"
+    _limits(width, height)
 
 
 @pytest.mark.asyncio
@@ -182,3 +190,31 @@ async def test_flare_persona_size_must_not_override_source_on_edit(
     body = route.calls[0].request.content.decode("latin1")
     assert "1536x1024" in body
     assert "1024x1536" not in body
+
+
+@pytest.mark.asyncio
+async def test_source_below_gpt_min_area_is_upscaled_for_proxyapi(
+    assist_client: AssistAIClient, respx_mock: MockRouter
+) -> None:
+    """ProxyAPI отвергает 944x688: после fit площадь должна пройти минимум."""
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (944, 688), (4, 5, 6)).save(buffer, format="PNG")
+    route = respx_mock.post("https://api.proxyapi.ru/v1/images/edits").mock(
+        return_value=httpx.Response(
+            200, json={"data": [{"url": "https://cdn.example/edited.png"}]}
+        )
+    )
+    assist_client.config = assist_client.config.model_copy(
+        update={"image_edit_size_mode": "source"}
+    )
+    await assist_client.edit_images(
+        [(buffer.getvalue(), "base.png", "image/png")],
+        "замени фон",
+        model="openai/gpt-image-2.6-flare",
+    )
+    body = route.calls[0].request.content.decode("latin1")
+    assert "944x688" not in body
+    fitted = fit_image_size(944, 688)
+    assert fitted in body

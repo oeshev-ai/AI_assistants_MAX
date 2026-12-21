@@ -72,3 +72,71 @@ async def test_poll_timeout_records_image_spend(
     after = float(cost_tracker._memory.get(f"cost:user:11:day:{day}", 0.0))
     assert after > before
     assert sleeps
+
+
+@pytest.mark.asyncio
+async def test_terminal_failed_does_not_record_image_spend(
+    multi_client_factory: Callable[..., AssistAIClient],
+    polza_fixture: Callable[[str], dict[str, Any]],
+    sleeps: list[float],
+) -> None:
+    """Polza закрыла задачу ошибкой: файла нет, расход пользователю не пишем."""
+    pending = polza_fixture("async_pending")
+    failed = {
+        "id": pending["id"],
+        "status": "failed",
+        "error": {"code": "SERVICE_UNAVAILABLE"},
+    }
+    client = multi_client_factory(fallback="")
+    set_billing_user(11)
+    day = cost_tracker._day_key()
+    before = float(cost_tracker._memory.get(f"cost:user:11:day:{day}", 0.0))
+
+    with respx.mock(assert_all_called=False) as router:
+        router.post(_MEDIA_URL).mock(return_value=httpx.Response(200, json=pending))
+        router.get(f"{_BASE}/v1/media/{pending['id']}").mock(
+            return_value=httpx.Response(200, json=failed)
+        )
+        with pytest.raises(AssistAIError) as info:
+            await client.generate_image("постер", model=_MODEL, size="1024x1024")
+
+    assert info.value.job_committed is False
+    after = float(cost_tracker._memory.get(f"cost:user:11:day:{day}", 0.0))
+    assert after == before
+    assert sleeps
+
+
+@pytest.mark.asyncio
+async def test_terminal_failed_fallback_records_only_proxy_spend(
+    multi_client_factory: Callable[..., AssistAIClient],
+    polza_fixture: Callable[[str], dict[str, Any]],
+    sleeps: list[float],
+) -> None:
+    pending = polza_fixture("async_pending")
+    failed = {
+        "id": pending["id"],
+        "status": "failed",
+        "error": {"code": "SERVICE_UNAVAILABLE"},
+    }
+    client = multi_client_factory()
+    set_billing_user(11)
+    day = cost_tracker._day_key()
+    before = float(cost_tracker._memory.get(f"cost:user:11:day:{day}", 0.0))
+
+    with respx.mock(assert_all_called=False) as router:
+        router.post(_MEDIA_URL).mock(return_value=httpx.Response(200, json=pending))
+        router.get(f"{_BASE}/v1/media/{pending['id']}").mock(
+            return_value=httpx.Response(200, json=failed)
+        )
+        proxy = router.post("https://api.proxyapi.ru/v1/images/generations").mock(
+            return_value=httpx.Response(
+                200, json={"data": [{"url": "https://cdn.example/fallback.png"}]}
+            )
+        )
+        images = await client.generate_image("постер", model=_MODEL, size="1024x1024")
+
+    assert images == ["https://cdn.example/fallback.png"]
+    after = float(cost_tracker._memory.get(f"cost:user:11:day:{day}", 0.0))
+    assert after > before
+    assert len(proxy.calls) == 1
+    assert sleeps

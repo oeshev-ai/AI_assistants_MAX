@@ -401,6 +401,58 @@ async def test_generate_video_poll_timeout_no_fallback(
 
 
 @pytest.mark.asyncio
+async def test_generate_video_failed_unavailable_falls_back(
+    multi_client_factory: Callable[..., AssistAIClient],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Терминальный failed после pending: файла не будет, ProxyAPI можно звать."""
+
+    async def fake_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr("app.llm.polza_media._sleep", fake_sleep)
+    client = multi_client_factory(
+        routes={"video": "polza", "image": "polza"},
+        video_fallback="proxyapi",
+        polza_total_wait=8.0,
+        polza_poll_interval=0.01,
+    )
+    with respx.mock(assert_all_called=False) as router:
+        polza = router.post(_POLZA_MEDIA).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "id": "vid_fail",
+                    "status": "pending",
+                    "object": "media.generation",
+                },
+            )
+        )
+        router.get(f"{_POLZA_MEDIA}/vid_fail").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "id": "vid_fail",
+                    "status": "failed",
+                    "error": {"code": "SERVICE_UNAVAILABLE"},
+                },
+            )
+        )
+        create = router.post(_PROXY_VIDEOS).mock(
+            return_value=httpx.Response(
+                200, json={"id": "job_fb", "status": "completed"}
+            )
+        )
+        router.get(f"{_PROXY_VIDEOS}/job_fb/content").mock(
+            return_value=httpx.Response(200, content=b"proxy-mp4")
+        )
+        video = await client.generate_video("сцена")
+    assert video.data == b"proxy-mp4"
+    assert len(polza.calls) == 1
+    assert len(create.calls) == 1
+
+
+@pytest.mark.asyncio
 async def test_proxyapi_poll_survives_connection_blip(
     multi_client_factory: Callable[..., AssistAIClient],
     monkeypatch: pytest.MonkeyPatch,

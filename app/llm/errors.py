@@ -54,8 +54,9 @@ class AssistAIError(Exception):
 
     ``error_code`` — нормализованный код (``SERVICE_UNAVAILABLE``, ``TIMEOUT``,
     ``CIRCUIT_OPEN`` …), ``retry_after`` — пауза из заголовка ``Retry-After``.
-    ``job_committed`` — задача уже принята провайдером (poll/download); fallback
-    на другого провайдера запрещён, чтобы не платить дважды.
+    ``job_committed`` — задача принята и ещё может отдать файл (poll/download);
+    fallback на другого провайдера запрещён, чтобы не платить дважды.
+    Терминальный ``failed`` без файла сюда не относится: оплаты нет.
     """
 
     def __init__(

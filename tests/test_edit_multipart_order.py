@@ -49,9 +49,12 @@ async def test_content_policy_text_is_passed_through(
             json={"error": {"message": "content_policy_violation: rejected"}},
         )
     )
-    with pytest.raises(AssistAIError, match="content_policy_violation: rejected"):
+    with pytest.raises(AssistAIError, match="политикой безопасности") as info:
         await assist_client.edit_images(
             [(b"base-bytes", "base.png", "image/png")],
             "правка",
             model="openai/gpt-image-2.6-flare",
         )
+    assert "content_policy_violation" not in info.value.message
+    assert "ProxyAPI" not in info.value.message
+    assert "HTTP 400" not in info.value.message

@@ -128,6 +128,7 @@ async def test_failed_status_maps_error(
                 await generate(client, make_polza_provider(), model=_MODEL, prompt="x")
     assert info.value.error_code == "BAD_REQUEST"
     assert info.value.pending_job_id is None
+    assert info.value.job_committed is False
     assert "xyz" not in info.value.message
     assert fallback_reason(info.value) is None
 
@@ -153,7 +154,8 @@ async def test_failed_unavailable_does_not_schedule_delivery(
                 await generate(client, make_polza_provider(), model=_MODEL, prompt="x")
     assert info.value.error_code == "SERVICE_UNAVAILABLE"
     assert info.value.pending_job_id is None
-    assert info.value.job_committed is True
+    assert info.value.job_committed is False
+    assert fallback_reason(info.value, paid_side_effect=True) == "service_unavailable"
 
 
 @pytest.mark.asyncio
@@ -274,3 +276,74 @@ async def test_create_sends_async_true_and_poll_network_keeps_job(
     assert info.value.pending_job_id == pending["id"]
     assert info.value.pending_provider == "polza"
     assert fallback_reason(info.value, paid_side_effect=True) is None
+
+
+@pytest.mark.asyncio
+async def test_failed_unavailable_falls_back_to_proxyapi(
+    multi_client_factory: Callable[..., AssistAIClient],
+    polza_fixture: Callable[[str], dict[str, Any]],
+    sleeps: list[float],
+) -> None:
+    """Терминальный failed после pending: файла не будет, ProxyAPI можно звать."""
+    pending = polza_fixture("async_pending")
+    failed = {
+        "id": pending["id"],
+        "status": "failed",
+        "error": {
+            "code": "SERVICE_UNAVAILABLE",
+            "message": "Внешний провайдер отклонил доступ.",
+        },
+    }
+    client = multi_client_factory()
+    with respx.mock(assert_all_called=False) as router:
+        polza = router.post(_MEDIA_URL).mock(
+            return_value=httpx.Response(200, json=pending)
+        )
+        router.get(f"{_BASE}/v1/media/{pending['id']}").mock(
+            return_value=httpx.Response(200, json=failed)
+        )
+        proxy = router.post(_PROXY_IMAGES).mock(
+            return_value=httpx.Response(
+                200, json={"data": [{"url": "https://cdn.example/fallback.png"}]}
+            )
+        )
+        images = await client.generate_image("постер", model=_MODEL, size="1024x1024")
+    assert images == ["https://cdn.example/fallback.png"]
+    assert len(polza.calls) == 1
+    assert len(proxy.calls) == 1
+    assert sleeps
+
+
+@pytest.mark.asyncio
+async def test_failed_unavailable_edit_falls_back_to_proxyapi(
+    multi_client_factory: Callable[..., AssistAIClient],
+    polza_fixture: Callable[[str], dict[str, Any]],
+    sleeps: list[float],
+) -> None:
+    import io
+
+    from PIL import Image
+
+    pending = polza_fixture("async_pending")
+    failed = {
+        "id": pending["id"],
+        "status": "failed",
+        "error": {"code": "SERVICE_UNAVAILABLE"},
+    }
+    buffer = io.BytesIO()
+    Image.new("RGB", (64, 48), (9, 9, 9)).save(buffer, format="PNG")
+    client = multi_client_factory()
+    with respx.mock(assert_all_called=False) as router:
+        router.post(_MEDIA_URL).mock(return_value=httpx.Response(200, json=pending))
+        router.get(f"{_BASE}/v1/media/{pending['id']}").mock(
+            return_value=httpx.Response(200, json=failed)
+        )
+        edits = router.post("https://api.proxyapi.ru/v1/images/edits").mock(
+            return_value=httpx.Response(
+                200, json={"data": [{"url": "https://cdn.example/edit.png"}]}
+            )
+        )
+        images = await client.edit_image(buffer.getvalue(), "светлее", model=_MODEL)
+    assert images == ["https://cdn.example/edit.png"]
+    assert len(edits.calls) == 1
+    assert sleeps

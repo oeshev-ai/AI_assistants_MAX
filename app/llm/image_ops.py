@@ -61,6 +61,68 @@ from app.llm.transport import (
 
 logger = structlog.get_logger("AssistAI.image")
 
+_HTTP_STATUS_CODES: dict[int, str] = {
+    400: "BAD_REQUEST",
+    401: "UNAUTHORIZED",
+    402: "INSUFFICIENT_BALANCE",
+    403: "FORBIDDEN",
+    404: "NOT_FOUND",
+    408: "REQUEST_TIMEOUT",
+    413: "PAYLOAD_TOO_LARGE",
+    429: "TOO_MANY_REQUESTS",
+    502: "BAD_GATEWAY",
+    503: "SERVICE_UNAVAILABLE",
+}
+
+
+def _public_image_error(exc: AssistAIError) -> AssistAIError:
+    """Прячет сырой ответ ProxyAPI: в чат не должны попадать HTTP и size."""
+    raw = exc.message
+    internal = (
+        "вернул HTTP" in raw
+        or "Сетевая ошибка при обращении" in raw
+        or "Превышено время ожидания ответа" in raw
+        or "вернул ответ не в формате JSON" in raw
+        or "вернул неожиданный формат ответа" in raw
+    )
+    if not internal:
+        return exc
+    code = (exc.error_code or "").strip().upper()
+    if not code and exc.status_code is not None:
+        if exc.status_code in _HTTP_STATUS_CODES:
+            code = _HTTP_STATUS_CODES[exc.status_code]
+        elif exc.status_code >= 500:
+            code = "INTERNAL_ERROR"
+        else:
+            code = "BAD_REQUEST"
+    if "content_policy" in raw.casefold() or "safety" in raw.casefold():
+        code = "GUARD_POLICY"
+    if not code:
+        if "TIMEOUT" in raw.upper() or "ожидания" in raw:
+            code = "TIMEOUT"
+        elif "Сетевая" in raw:
+            code = "NETWORK_ERROR"
+        else:
+            code = "BAD_GATEWAY"
+    logger.error(
+        "image_provider_error",
+        status_code=exc.status_code,
+        error_code=code,
+        detail=raw[:300],
+    )
+    return AssistAIError(
+        polza_media.public_media_error_text(code),
+        status_code=exc.status_code,
+        error_code=code,
+        retry_after=exc.retry_after,
+        job_committed=exc.job_committed,
+        pending_url=exc.pending_url,
+        pending_provider=exc.pending_provider,
+        pending_job_id=exc.pending_job_id,
+        pending_kind=exc.pending_kind,
+    )
+
+
 __all__ = [
     "IMAGE_BACKGROUNDS",
     "GenerateImageTool",
@@ -169,18 +231,21 @@ class ImageOpsMixin(ProviderTransportMixin):
             )
         except AssistAIError as exc:
             if not _image_params_rejected(exc, payload):
-                raise
+                raise _public_image_error(exc) from exc
             logger.warning(
                 "image_params_rejected",
                 model=payload.get("model"),
                 status_code=exc.status_code,
             )
-            return await self._post_json(
-                _IMAGES_PATH,
-                _without_image_params(payload),
-                timeout=timeout,
-                provider=target,
-            )
+            try:
+                return await self._post_json(
+                    _IMAGES_PATH,
+                    _without_image_params(payload),
+                    timeout=timeout,
+                    provider=target,
+                )
+            except AssistAIError as retry_exc:
+                raise _public_image_error(retry_exc) from retry_exc
 
     async def _post_image_edit(
         self,
@@ -195,15 +260,18 @@ class ImageOpsMixin(ProviderTransportMixin):
             return await self._post_edit_once(form, files, target)
         except AssistAIError as exc:
             if not _image_params_rejected(exc, form):
-                raise
+                raise _public_image_error(exc) from exc
             logger.warning(
                 "image_params_rejected",
                 model=form.get("model"),
                 status_code=exc.status_code,
             )
-            return await self._post_edit_once(
-                _without_image_params(form), files, target
-            )
+            try:
+                return await self._post_edit_once(
+                    _without_image_params(form), files, target
+                )
+            except AssistAIError as retry_exc:
+                raise _public_image_error(retry_exc) from retry_exc
 
     async def _post_edit_once(
         self,

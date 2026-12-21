@@ -50,10 +50,13 @@ async def test_unrelated_400_is_not_retried(
             400, json={"error": {"message": "content_policy_violation"}}
         )
     )
-    with pytest.raises(AssistAIError):
+    with pytest.raises(AssistAIError) as info:
         await assist_client.generate_image(
             "постер",
             model="openai/gpt-image-2.6-flare",
             size="1024x1024",
         )
     assert len(route.calls) == 1
+    assert "ProxyAPI" not in info.value.message
+    assert "HTTP 400" not in info.value.message
+    assert "content_policy_violation" not in info.value.message

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import re
 import shutil
 import tempfile
@@ -129,6 +130,11 @@ def _align16(value: int) -> int:
     return max(16, aligned)
 
 
+def _align16_up(value: int) -> int:
+    raw = max(16, int(value))
+    return ((raw + 15) // 16) * 16
+
+
 def _align16_down(value: int) -> int:
     return max(16, (int(value) // 16) * 16)
 
@@ -152,11 +158,24 @@ def _constrain_image_size(width: int, height: int) -> tuple[int, int]:
             tall = _align16_down(int(tall * scale))
             continue
         if area < _MIN_IMAGE_AREA:
+            # round-to-16 после крошечного апскейла возвращает исходные стороны
+            # (944x688 → снова 944x688). Для нижней границы округляем вверх.
             scale = (_MIN_IMAGE_AREA / area) ** 0.5
-            wide = _align16(int(wide * scale))
-            tall = _align16(int(tall * scale))
+            next_wide = _align16_up(math.ceil(wide * scale))
+            next_tall = _align16_up(math.ceil(tall * scale))
+            if next_wide == wide and next_tall == tall:
+                if wide <= tall:
+                    next_wide = wide + 16
+                else:
+                    next_tall = tall + 16
+            wide, tall = next_wide, next_tall
             continue
         return wide, tall
+    while wide * tall < _MIN_IMAGE_AREA and max(wide, tall) + 16 <= _MAX_IMAGE_SIDE:
+        if wide <= tall:
+            wide += 16
+        else:
+            tall += 16
     return wide, tall
 
 
