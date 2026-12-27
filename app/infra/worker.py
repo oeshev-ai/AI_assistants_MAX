@@ -98,6 +98,9 @@ def _prepare_worker_process() -> None:
     """``.env`` и JSON-логи — при старте воркера, не при импорте модуля."""
     load_project_dotenv()
     configure_logging()
+    from app.infra.settings import bind_core
+
+    bind_core()
 
 
 async def startup(ctx: dict[str, Any]) -> None:

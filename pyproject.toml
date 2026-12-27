@@ -54,6 +54,12 @@ ignore = [
 "app/memory/parse.py" = ["F401", "F403", "I001", "RUF022"]
 "app/memory/turn_budget.py" = ["F401", "F403", "I001", "RUF022"]
 "app/storage/redis_await.py" = ["F401", "F403", "I001", "RUF022"]
+"app/bot/album.py" = ["F401", "F403", "I001", "RUF022"]
+"app/infra/envparse.py" = ["F401", "F403", "I001", "RUF022"]
+"app/infra/metrics.py" = ["F401", "F403", "I001", "RUF022"]
+"app/llm/models_config.py" = ["F401", "F403", "I001", "RUF022"]
+"app/llm/providers.py" = ["F401", "F403", "I001", "RUF022"]
+"app/llm/speechkit_tts.py" = ["F401", "F403", "I001", "RUF022"]
 
 [tool.mypy]
 python_version = "3.11"

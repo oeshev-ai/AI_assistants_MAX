@@ -728,6 +728,9 @@ async def main() -> None:
     """Точка входа: ``MAX_UPDATE_MODE=polling`` или ``webhook``."""
     load_project_dotenv()
     configure_logging()
+    from app.infra.settings import bind_core
+
+    bind_core()
     require_valid_settings()
     require_redis_password()
     init_sentry()
