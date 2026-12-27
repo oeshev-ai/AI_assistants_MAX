@@ -64,6 +64,9 @@ jobs:
           lint-imports
           python scripts/check_leak_ratchet.py
 
+      - name: assistant-core runtime deps subset of lock
+        run: python scripts/check_core_deps.py
+
       - name: Prod requirements install smoke
         run: |
           python -m venv /tmp/prod-venv

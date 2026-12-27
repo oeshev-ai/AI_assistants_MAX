@@ -63,6 +63,12 @@ def main() -> int:
     if len(edges) > BOUND:
         print("BROKEN: leak count exceeded the frozen bound", file=sys.stderr)
         return 1
+    if len(edges) < BOUND:
+        print(
+            "BROKEN: leak count dropped below the frozen bound; update the baseline",
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 
