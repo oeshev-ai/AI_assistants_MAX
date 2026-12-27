@@ -1,9 +1,0 @@
---- tg/app/bot/states.py
-+++ max/app/bot/states.py
-@@ -3,5 +3,5 @@
- from __future__ import annotations
- 
--from aiogram.fsm.state import State, StatesGroup
-+from app.max.fsm import State, StatesGroup
- 
- 

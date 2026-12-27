@@ -1,9 +1,0 @@
---- tg/app/bot/screens/topics.py
-+++ max/app/bot/screens/topics.py
-@@ -79,5 +79,5 @@
-         [
-             InlineKeyboardButton(
--                text="Готово", callback_data="topic:done", style="success"
-+                text="🟢Готово", callback_data="topic:done", style="success"
-             )
-         ]

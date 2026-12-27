@@ -1,9 +1,0 @@
---- max/app/bot/states.py
-+++ vk/app/bot/states.py
-@@ -3,5 +3,5 @@
- from __future__ import annotations
- 
--from app.max.fsm import State, StatesGroup
-+from app.vk.fsm import State, StatesGroup
- 
- 
