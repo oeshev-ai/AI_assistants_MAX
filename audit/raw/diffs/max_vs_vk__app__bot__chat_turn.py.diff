@@ -1,0 +1,65 @@
+--- max/app/bot/chat_turn.py
++++ vk/app/bot/chat_turn.py
+@@ -10,5 +10,4 @@
+     _KEEP_OUTGOING,
+     MSG_INTERNAL,
+-    STREAM_EDIT_INTERVAL,
+     Any,
+     AssistAIClient,
+@@ -41,4 +40,5 @@
+     set_upload_request_context,
+     set_user_media,
++    stream_edit_interval,
+     time,
+ )
+@@ -52,8 +52,4 @@
+     _reply_history_error,
+     _reply_profile_error,
+-)
+-from app.bot.max_text import (
+-    MAX_TEXT_SAFE,
+-    clip_max_text,
+ )
+ from app.bot.models import (  # noqa: F401
+@@ -99,4 +95,8 @@
+ )
+ from app.bot.ui_chrome import _append_chrome, _delete_bot_message, _release_outgoing
++from app.bot.vk_text import (
++    MAX_TEXT_SAFE,
++    clip_max_text,
++)
+ from app.llm.video_settings import VideoSettingsScope, video_settings_from
+ 
+@@ -200,4 +200,7 @@
+     # Intentionally omit MAX user/chat IDs from Sentry (send_default_pii=False).
+     media_token = set_user_media(user_media or [])
++    from app.media.media_tools import remember_recent_media
++
++    remember_recent_media(chat_id, user_id, user_media or [])
+     upload_ctx_token = set_upload_request_context(
+         UploadRequestContext(chat_id=chat_id, user_id=user_id)
+@@ -223,17 +226,4 @@
+                 topic_id=topic_id,
+             )
+-            from app.bot.held_av import carry_av
+-
+-            carried, user_text = await carry_av(
+-                chat_id=chat_id,
+-                user_id=user_id,
+-                assistant_id=profile.id,
+-                user_media=list(user_media or []),
+-                user_text=user_text,
+-                bot=message.bot,
+-            )
+-            reset_user_media(media_token)
+-            user_media = carried
+-            media_token = set_user_media(user_media)
+             history_copy = await _prepare_messages(
+                 chat_id,
+@@ -314,5 +304,5 @@
+                         parts.append(delta.text)
+                         now = asyncio.get_running_loop().time()
+-                        if now - last_edit < STREAM_EDIT_INTERVAL:
++                        if now - last_edit < stream_edit_interval():
+                             continue
+                         shown = await _edit_stream(

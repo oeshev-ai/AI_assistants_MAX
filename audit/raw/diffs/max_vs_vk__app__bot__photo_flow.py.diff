@@ -1,0 +1,39 @@
+--- max/app/bot/photo_flow.py
++++ vk/app/bot/photo_flow.py
+@@ -10,4 +10,5 @@
+ from app.bot import runtime as R
+ from app.bot.photo_router import PhotoDecision, asks_for_video, decide
++from app.bot.upload_flow import download_attachment
+ from app.infra.cost_tracker import (
+     BudgetExceededError,
+@@ -28,5 +29,4 @@
+     VisionError,
+     build_multimodal_content,
+-    download_telegram_file,
+     ensure_within_size_limit,
+ )
+@@ -236,8 +236,8 @@
+ 
+     Короткий flood ждётся внутри отправки. Длинный кладёт уже скачанные байты
+-    в бакет и не обрывает остальные кадры. Сюда ``MaxRetryAfter`` доходит,
++    в бакет и не обрывает остальные кадры. Сюда ``VkRetryAfter`` доходит,
+     только если бакет кадр не принял.
+     """
+-    from app.max.errors import MaxRetryAfter
++    from app.vk.errors import VkRetryAfter
+ 
+     kept: str | None = None
+@@ -245,5 +245,5 @@
+         try:
+             sent = await R._send_generated_image(message, image, index, as_file=as_file)
+-        except MaxRetryAfter:
++        except VkRetryAfter:
+             logger.warning(
+                 "telegram_photo_retry_exhausted",
+@@ -1067,5 +1067,5 @@
+     try:
+         for item in media.items:
+-            data = await download_telegram_file(bot, item.file_id)
++            data = await download_attachment(bot, item.file_id)
+             ensure_within_size_limit(data, label="Фото")
+             loaded.append(

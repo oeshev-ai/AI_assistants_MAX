@@ -1,0 +1,95 @@
+--- max/app/memory/save_offer.py
++++ vk/app/memory/save_offer.py
+@@ -10,5 +10,5 @@
+ import secrets
+ import time
+-from collections.abc import Awaitable, Callable
++from collections.abc import Awaitable, Callable, Sequence
+ from dataclasses import dataclass
+ 
+@@ -95,4 +95,6 @@
+ 
+ Send = Callable[..., Awaitable[object]]
++# Пары (подпись, callback). Клавиатуру собирает слой бота: память не знает VK.
++MarkupFactory = Callable[[Sequence[tuple[str, str]]], object]
+ 
+ 
+@@ -109,8 +111,8 @@
+     size_bytes: int | None = None,
+     label: str = "💾 Сохранить в память",
++    markup_for: MarkupFactory,
+ ) -> bool:
+     """Сообщение с кнопкой. ``MEMORY_ENABLED=0`` выходит до базы и S3."""
+     from app.infra.settings import get_settings
+-    from app.max.types import InlineKeyboardButton, InlineKeyboardMarkup
+     from app.memory.file_storage import current_file_store
+ 
+@@ -140,14 +142,5 @@
+         s3_key=s3_key,
+     )
+-    markup = InlineKeyboardMarkup(
+-        inline_keyboard=[
+-            [
+-                InlineKeyboardButton(
+-                    text=label,
+-                    callback_data=f"mem:save:{offer.token}",
+-                )
+-            ]
+-        ]
+-    )
++    markup = markup_for([(label, f"mem:save:{offer.token}")])
+     try:
+         await send("Можно сохранить файл в память.", reply_markup=markup)
+@@ -164,8 +157,8 @@
+     chat_id: int,
+     images: list[tuple[str, str, bytes]],
++    markup_for: MarkupFactory,
+ ) -> bool:
+     """Кнопка на каждое фото. Пока память выключена, сообщение не отправляется."""
+     from app.infra.settings import get_settings
+-    from app.max.types import InlineKeyboardButton, InlineKeyboardMarkup
+     from app.memory.file_storage import current_file_store
+ 
+@@ -199,5 +192,5 @@
+     if not offers:
+         return False
+-    rows = []
++    buttons: list[tuple[str, str]] = []
+     for index, offer in enumerate(offers, start=1):
+         text = (
+@@ -206,16 +199,9 @@
+             else f"💾 Сохранить фото {index}"
+         )
+-        rows.append(
+-            [
+-                InlineKeyboardButton(
+-                    text=text,
+-                    callback_data=f"mem:save:{offer.token}",
+-                )
+-            ]
+-        )
++        buttons.append((text, f"mem:save:{offer.token}"))
+     try:
+         await send(
+             "Можно сохранить фото в память.",
+-            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
++            reply_markup=markup_for(buttons),
+         )
+     except Exception as exc:
+@@ -232,4 +218,5 @@
+     filename: str,
+     data: bytes,
++    markup_for: MarkupFactory,
+ ) -> None:
+     """Текстовый PDF — как раньше. Скан — описание страниц, сверх лимита отказ."""
+@@ -252,4 +239,5 @@
+             kind="pdf",
+             data=data,
++            markup_for=markup_for,
+         )
+         return
+@@ -273,3 +261,4 @@
+         data=data,
+         label="Сохранить описание страниц",
++        markup_for=markup_for,
+     )

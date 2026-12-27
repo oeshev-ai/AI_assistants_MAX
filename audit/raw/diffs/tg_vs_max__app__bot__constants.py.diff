@@ -1,0 +1,297 @@
+--- tg/app/bot/constants.py
++++ max/app/bot/constants.py
+@@ -20,28 +20,4 @@
+ import sentry_sdk
+ import structlog
+-from aiogram import Bot, Dispatcher, F
+-from aiogram.client.session.aiohttp import AiohttpSession
+-from aiogram.dispatcher.middlewares.base import BaseMiddleware
+-from aiogram.exceptions import TelegramBadRequest
+-from aiogram.filters import Command, CommandStart
+-from aiogram.fsm.context import FSMContext
+-from aiogram.fsm.state import State, StatesGroup
+-from aiogram.fsm.storage.base import BaseStorage
+-from aiogram.fsm.storage.memory import MemoryStorage
+-from aiogram.methods import SendMessage
+-from aiogram.methods.base import TelegramMethod
+-from aiogram.types import (
+-    BotCommand,
+-    BufferedInputFile,
+-    CallbackQuery,
+-    FSInputFile,
+-    InlineKeyboardButton,
+-    InlineKeyboardMarkup,
+-    KeyboardButton,
+-    MenuButtonCommands,
+-    Message,
+-    ReplyKeyboardMarkup,
+-    TelegramObject,
+-)
+ from pydantic import ValidationError
+ from redis.asyncio import Redis
+@@ -50,5 +26,5 @@
+ 
+ import app.infra.job_queue as job_queue
+-from app.bot.telegram_text import TELEGRAM_TEXT_LIMIT, TELEGRAM_TEXT_SAFE
++from app.bot.max_text import MAX_TEXT_LIMIT, MAX_TEXT_SAFE
+ from app.infra.cost_tracker import BudgetExceededError, cost_tracker, set_billing_user
+ from app.infra.health_server import start_health_server
+@@ -60,4 +36,5 @@
+ from app.infra.rate_limiter import rate_limiter
+ from app.infra.security import security
++from app.infra.settings import get_settings
+ from app.llm.assist_ai import AssistAIClient, AssistAIConfig
+ from app.llm.errors import AssistAIError
+@@ -87,4 +64,19 @@
+     process_pdf,
+ )
++from app.max.dispatcher import BaseMiddleware, Dispatcher
++from app.max.errors import MaxBadRequest, SendMessage
++from app.max.filters import Command, CommandStart, F
++from app.max.fsm import FSMContext, MemoryStorage, State, StatesGroup
++from app.max.types import (
++    Bot,
++    BotCommand,
++    BufferedInputFile,
++    CallbackQuery,
++    InlineKeyboardButton,
++    InlineKeyboardMarkup,
++    MaxObject,
++    Message,
++    MessageId,
++)
+ from app.media.media_tools import (
+     MediaTurnScope,
+@@ -138,5 +130,5 @@
+ )
+ 
+-logger = structlog.get_logger("TelegramBot")
++logger = structlog.get_logger("MaxBot")
+ 
+ # editMessageText чаще одного раза в секунду на чат упирается в 429.
+@@ -145,93 +137,28 @@
+ STREAM_TYPING_INTERVAL = 4.0
+ PAGE_SIZE = 10
+-_VOICE_HELP = (
+-    "🎚 Озвучка ответа (задаётся в персоне): off — выключена, "
+-    "auto — только если вы прислали голос, always — всегда."
+-)
+-_LIMITS_HELP = (
+-    "📏 Лимиты\n"
+-    "• Сообщение — до 4000 символов, промпт картинки — до 3000.\n"
+-    "• Голосовое — до 10 минут и 20 МБ.\n"
+-    "• Альбом — до 5 фото и 20 МБ суммарно.\n"
+-    "• Файл больше ~20 МБ — пришлю одноразовую ссылку на загрузку в облако "
+-    "(до 512 МБ), затем сам расшифрую.\n"
+-    "• Картинки: до 15 за раз, запас восстанавливается ~1 каждые 2 мин; "
+-    "одновременно до 3 на пользователя.\n"
+-    "• Текст — 10/мин, аудио/видео — 10/час на пользователя."
+-)
+ 
+ 
+ def welcome_text(search_enabled: bool) -> str:
+-    """Короткое приветствие /start. Память сюда не входит."""
+-    data = "погоду и курсы валют"
++    """Короткое приветствие /start. Память не упоминается."""
++    closing = "показываю погоду и курсы валют"
+     if search_enabled:
+-        data = "погоду и курсы валют и ищу в интернете"
++        closing = "показываю погоду, курсы валют и ищу в интернете"
+     return (
+         "Привет! Я AI-персона: отвечаю на вопросы, рисую, делаю короткие видео, "
+-        f"расшифровываю аудио, озвучиваю, показываю {data}.\n\n"
++        f"расшифровываю аудио, озвучиваю, {closing}.\n\n"
+         "Просто напишите или пришлите файл — я сам пойму, что нужно.\n"
+-        "Внизу остаются кнопки «Персоны» и «Темы». Настройки — /settings.\n\n"
++        "Главное меню — /menu: персоны, темы и настройки.\n\n"
+         "Подробности — /help."
+     )
+ 
+ 
+-def _memory_help(file_facts_enabled: bool) -> str:
+-    files = (
++def _memory_files_line(file_facts_enabled: bool) -> str:
++    line = (
+         "• Файлы — сохраняются по кнопке под ответом или «Добавить файл»: "
+         "PDF, DOCX, текст, расшифровки, фото и сканы."
+     )
+     if file_facts_enabled:
+-        files += " Кнопка «Выделить факты» извлекает факты из готового файла."
+-    return (
+-        "🧠 Память\n"
+-        "Запоминаю важное о вас из диалога автоматически. "
+-        "Память общая для всех персон.\n"
+-        "Управление: Настройки → Память.\n"
+-        "• Факты — список, кнопка «Запомни» для явной фразы, "
+-        "удаление по одному, «Забудь всё».\n"
+-        f"{files}\n"
+-        "• Сводка — счётчики, объём, статус очистки.\n"
+-        "По сохранённым файлам ищу сам, когда вопрос про них."
+-    )
+-
+-
+-def _navigation_help(memory_enabled: bool) -> str:
+-    lines = [
+-        "🧭 Навигация",
+-        "Внизу остаются кнопки «Персоны» и «Темы». Настройки — /settings.",
+-        "🎭 «Персоны» — характер, модель и голос. Каталог готовых — в «Настройках».",
+-        "💬 «Темы» — отдельные диалоги со своей историей.",
+-        "⚙️ «Настройки» — параметры персоны.",
+-    ]
+-    if memory_enabled:
+-        lines.append("🧠 «Память» — факты, файлы и сводка (внутри «Настроек»).")
+-    lines.append("/start — приветствие, /cancel — отменить ввод или ожидающее фото.")
+-    return "\n".join(lines)
+-
+-
+-def _limits_help(memory_enabled: bool) -> str:
+-    if not memory_enabled:
+-        return _LIMITS_HELP
+-    from app.infra.settings import get_settings
+-
+-    settings = get_settings()
+-    tail = (
+-        f"• Память: до {settings.memory_files_limit} файлов "
+-        f"(≤{settings.memory_file_max_mb} МБ каждый), "
+-        f"до {settings.memory_facts_limit} активных фактов."
+-    )
+-    return f"{_LIMITS_HELP}\n{tail}"
+-
+-
+-def _examples_help(search_enabled: bool, memory_enabled: bool) -> str:
+-    text = (
+-        "Попробуйте: «Какая погода в Москве на выходные?» "
+-        "или «Переведи 200 евро в рубли»"
+-    )
+-    if search_enabled:
+-        text += ", «Найди свежие новости о …»"
+-    if memory_enabled:
+-        text += ", «Запомни, что мой проект на Postgres»"
+-    return text + "."
++        line += " Кнопка «Выделить факты» извлекает факты из готового файла."
++    return line
+ 
+ 
+@@ -241,5 +168,5 @@
+     file_facts_enabled: bool,
+ ) -> str:
+-    """Справка /help. Выключенный флаг не упоминается вовсе."""
++    """Справка /help. Блоки памяти и поиска есть только при включённых флагах."""
+     abilities = [
+         "📖 Что я умею",
+@@ -257,13 +184,77 @@
+     if search_enabled:
+         abilities.append("🔎 Поиск — ищу в интернете свежие сведения.")
+-    parts = ["\n".join(abilities)]
++
++    sections = ["\n".join(abilities)]
+     if memory_enabled:
+-        parts.append(_memory_help(file_facts_enabled))
+-    parts.append("Команды учить не надо: я сам выбираю нужное действие.")
+-    parts.append(_navigation_help(memory_enabled))
+-    parts.append(_VOICE_HELP)
+-    parts.append(_limits_help(memory_enabled))
+-    parts.append(_examples_help(search_enabled, memory_enabled))
+-    return "\n\n".join(parts)
++        sections.append(
++            "🧠 Память\n"
++            "Запоминаю важное о вас из диалога автоматически. "
++            "Память общая для всех персон.\n"
++            "Управление: Настройки → Память.\n"
++            "• Факты — список, кнопка «Запомни» для явной фразы, "
++            "удаление по одному, «Забудь всё».\n"
++            f"{_memory_files_line(file_facts_enabled)}\n"
++            "• Сводка — счётчики, объём, статус очистки.\n"
++            "По сохранённым файлам ищу сам, когда вопрос про них."
++        )
++    sections.append("Команды учить не надо: я сам выбираю нужное действие.")
++
++    navigation = [
++        "🧭 Навигация",
++        "Главное меню — /menu, в чате само не остаётся.",
++        "🎭 «Персоны» — характер, модель и голос. Каталог готовых — в «Настройках».",
++        "💬 «Темы» — отдельные диалоги со своей историей.",
++        "⚙️ «Настройки» — параметры персоны.",
++    ]
++    if memory_enabled:
++        navigation.append("🧠 «Память» — факты, файлы и сводка (внутри «Настроек»).")
++    navigation.append(
++        "/start — приветствие, /cancel — отменить ввод или ожидающее фото."
++    )
++    sections.append("\n".join(navigation))
++    sections.append(
++        "🎚 Озвучка ответа (задаётся в персоне): off — выключена, "
++        "auto — только если вы прислали голос, always — всегда."
++    )
++
++    limits = [
++        "📏 Лимиты",
++        "• Сообщение — до 4000 символов, промпт картинки — до 3000.",
++        "• Голосовое — до 10 минут и 20 МБ.",
++        "• Альбом — до 5 фото и 20 МБ суммарно.",
++        "• Файл больше лимита обработки — пришлю одноразовую ссылку "
++        "на загрузку в облако (до 512 МБ), затем сам расшифрую.",
++        "• Картинки: до 15 за раз, запас восстанавливается ~1 каждые 2 мин; "
++        "одновременно до 3 на пользователя.",
++        "• Текст — 10/мин, аудио/видео — 10/час на пользователя.",
++    ]
++    if memory_enabled:
++        settings = get_settings()
++        limits.append(
++            "• Память: до "
++            f"{settings.memory_files_limit} файлов "
++            f"(≤{settings.memory_file_max_mb} МБ каждый), "
++            f"до {settings.memory_facts_limit} активных фактов."
++        )
++    sections.append("\n".join(limits))
++
++    samples = [
++        "«Какая погода в Москве на выходные?»",
++        "«Переведи 200 евро в рубли»",
++    ]
++    if search_enabled:
++        samples.append("«Найди свежие новости о …»")
++    if memory_enabled:
++        samples.append("«Запомни, что мой проект на Postgres»")
++    if len(samples) == 2:
++        examples = f"Попробуйте: {samples[0]} или {samples[1]}."
++    else:
++        examples = (
++            f"Попробуйте: {samples[0]} или {samples[1]}, "
++            + ", ".join(samples[2:])
++            + "."
++        )
++    sections.append(examples)
++    return "\n\n".join(sections)
+ 
+ 
+@@ -271,11 +262,10 @@
+ MAX_VOICE_DURATION_SECONDS = 600
+ MAX_VOICE_SIZE_MB = 20
+-MAX_MEDIA_SIZE_MB = 20  # лимит Telegram Bot API getFile
+ SHOW_RECOGNIZED_TEXT = True
+ VOICE_RECOGNIZED_PREVIEW_LIMIT = 500
+ TTS_MAX_CHARS = 3500
+-TTS_VOICES: tuple[str, ...] = OPENAI_TTS_VOICES
+ _MENU_ASSISTANTS = "Персоны"
+ _MENU_TOPICS = "Темы"
++_MENU_SETTINGS = "Настройки"
+ _OPENAI_IMAGE_SIZES: tuple[str, ...] = ("1024x1024", "1024x1792", "1792x1024")
+ _TIER_IMAGE_SIZES: tuple[str, ...] = ("1K", "2K")
+@@ -311,7 +301,15 @@
+ _SCREEN_MEMORY = "screen_memory"
+ _MENU_ANCHOR = "menu_anchor"
++# Старые сообщения с кнопками «Персоны»/«Темы», пока их не удалось удалить.
++_MENU_STALE = "menu_stale"
+ _CHROME = "chrome_ids"
+-_CHROME_BUCKET: ContextVar[list[int] | None] = ContextVar("chrome_bucket", default=None)
++_CHROME_BUCKET: ContextVar[list[MessageId] | None] = ContextVar(
++    "chrome_bucket", default=None
++)
+ _KEEP_OUTGOING: ContextVar[bool] = ContextVar("keep_outgoing", default=False)
++# Строка выбора персоны и темы уже содержит имена — заголовок поверх не нужен.
++_SKIP_PERSONA_HEADER: ContextVar[bool] = ContextVar(
++    "skip_persona_header", default=False
++)
+ _SCREEN_KEYS = (
+     _SCREEN_ASSISTANTS,

@@ -1,0 +1,173 @@
+--- max/app/bot/upload_flow.py
++++ vk/app/bot/upload_flow.py
+@@ -20,5 +20,4 @@
+     InlineKeyboardMarkup,
+     Literal,
+-    MaxBadRequest,
+     MediaProcessingError,
+     Message,
+@@ -30,4 +29,5 @@
+     UploadSessionStore,
+     UserMedia,
++    VkBadRequest,
+     asyncio,
+     cost_tracker,
+@@ -41,8 +41,4 @@
+ )
+ from app.bot.history_prep import _active_profile, _active_topic
+-from app.bot.max_text import (
+-    MAX_TEXT_SAFE,
+-    split_max_text,
+-)
+ from app.bot.models import (  # noqa: F401
+     _chosen_model_line,
+@@ -81,13 +77,57 @@
+ )
+ from app.bot.ui_chrome import _append_chrome
++from app.bot.vk_text import (
++    MAX_TEXT_SAFE,
++    split_max_text,
++)
+ from app.infra.cost_tracker import prefer_cost_rub
+ from app.infra.settings import get_settings
+-from app.max.errors import MaxRetryAfter
+-from app.max.types import MessageId
++from app.llm.vision import MAX_IMAGE_SIZE_MB, VisionError
+ from app.media.media_utils import prepare_audio_file_for_stt
++from app.vk.errors import VkRetryAfter
++from app.vk.types import File, MessageId
++
++
++async def download_attachment(
++    bot: object,
++    source: str | bytes | File,
++    *,
++    max_bytes: int | None = None,
++) -> bytes:
++    """Скачивает вложение. В LLM уходят только байты.
++
++    ``bytes`` возвращаются как есть. Строка — URL. ``File`` несёт peer_id,
++    cmid и doc_ref, чтобы забрать файл, если VK отдал страницу просмотра.
++    """
++    if isinstance(source, bytes):
++        return source
++    limit = MAX_IMAGE_SIZE_MB * 1024 * 1024 if max_bytes is None else max_bytes
++    buffer = io.BytesIO()
++    download = getattr(bot, "download", None)
++    if download is None:
++        raise VisionError("Не удалось загрузить файл")
++    try:
++        await download(source, destination=buffer, max_bytes=limit)
++    except Exception as exc:
++        code = getattr(exc, "code", "")
++        if code == "attachment.too_large":
++            limit_mb = max(1, (limit + 1024 * 1024 - 1) // (1024 * 1024))
++            raise VisionError(
++                f"Файл слишком большой. Максимум — {limit_mb} МБ."
++            ) from exc
++        if code in {"attachment.html", "attachment.broken", "attachment.truncated"}:
++            raise VisionError(
++                getattr(exc, "message", "") or "Не удалось загрузить файл"
++            ) from exc
++        logger.exception("Не удалось скачать файл")
++        raise VisionError("Не удалось загрузить файл") from exc
++    data = buffer.getvalue()
++    if not data:
++        raise VisionError("Файл пустой.")
++    return data
+ 
+ 
+ async def _download_voice(message: Message) -> tuple[bytes, str]:
+-    """Скачивает голосовое сообщение Telegram в память.
++    """Скачивает голосовое сообщение в память.
+ 
+     Returns:
+@@ -130,5 +170,5 @@
+         try:
+             await bot.delete_message(chat_id=chat_id, message_id=message_id)
+-        except MaxBadRequest:
++        except VkBadRequest:
+             continue
+         except Exception:
+@@ -417,5 +457,5 @@
+             return
+ 
+-        from app.max.errors import MaxNetworkError
++        from app.vk.errors import VkNetworkError
+ 
+         transcript_bytes = transcript.encode("utf-8")
+@@ -434,5 +474,5 @@
+                 )
+             )
+-        except (MaxBadRequest, MaxNetworkError, MaxRetryAfter):
++        except (VkBadRequest, VkNetworkError, VkRetryAfter):
+             from app.bot.file_retry import TEXT_KEEP_TEXT, keep_paid_bytes
+ 
+@@ -477,18 +517,21 @@
+                 )
+ 
+-        from app.memory.save_offer import offer_file_message
+-
+-        async def _offer(text: str, reply_markup: object | None = None) -> None:
+-            await bot.send_message(chat_id, text, reply_markup=reply_markup)
+-
+-        await offer_file_message(
+-            _offer,
+-            user_id=user_id,
+-            chat_id=chat_id,
+-            filename="transcript.txt",
+-            mime="text/plain",
+-            kind="transcript",
+-            data=transcript_bytes,
+-        )
++        if kind != "audio":
++            from app.bot.screens.memory import save_offer_markup
++            from app.memory.save_offer import offer_file_message
++
++            async def _offer(text: str, reply_markup: object | None = None) -> None:
++                await bot.send_message(chat_id, text, reply_markup=reply_markup)
++
++            await offer_file_message(
++                _offer,
++                user_id=user_id,
++                chat_id=chat_id,
++                filename="transcript.txt",
++                mime="text/plain",
++                kind="transcript",
++                data=transcript_bytes,
++                markup_for=save_offer_markup,
++            )
+ 
+         # Короткая запись в историю активной темы — одним куском, под локом чата.
+@@ -575,5 +618,4 @@
+     mime_type: str,
+     kind: str,
+-    file_id: str = "",
+ ) -> None:
+     """Передаёт аудио/видео персоне: tools сами решают (STT и т.д.)."""
+@@ -586,11 +628,5 @@
+         )
+         media = [
+-            UserMedia(
+-                kind="audio",
+-                filename=filename,
+-                mime_type=mime_type,
+-                data=data,
+-                file_id=file_id,
+-            )
++            UserMedia(kind="audio", filename=filename, mime_type=mime_type, data=data)
+         ]
+     else:
+@@ -601,11 +637,5 @@
+         )
+         media = [
+-            UserMedia(
+-                kind="video",
+-                filename=filename,
+-                mime_type=mime_type,
+-                data=data,
+-                file_id=file_id,
+-            )
++            UserMedia(kind="video", filename=filename, mime_type=mime_type, data=data)
+         ]
+     user_text = caption if caption else f"{placeholder}\n{default_ask}"

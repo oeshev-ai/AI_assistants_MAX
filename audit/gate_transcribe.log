@@ -1,0 +1,44 @@
+GATE transcribe / fallback decision log
+Date: 2026-12-27
+Stand: MAX container ai_assistants_max-bot-1 and worker ai_assistants_max-worker-1
+Audio: wave11_speech.wav, 139578 bytes, language=ru, model=openai/whisper-large-v3
+Route: audio_primary=polza audio_fallback=proxyapi
+
+Direct AssistAIClient.transcribe_audio in the bot container:
+  breaker_before: polza=closed proxyapi=closed
+  Polza HTTP: 503
+  error_code: null
+  in FALLBACK_CODES: false
+  fallback_reason(paid_side_effect=True): http_5xx
+  fallback_reason(paid_side_effect=False): http_5xx
+  counts_toward_circuit: true
+  circuit_call_failed: circuit=polza_api failures=1 state=closed
+  provider_fallback: from=polza to=proxyapi reason=http_5xx
+  fallback attempt: proxyapi ok, text_len=27
+  breaker_after: polza=closed proxyapi=closed
+  outcome: ok provider_id=proxyapi text_len=27
+
+arq transcribe_audio_task on the worker:
+  job e9c787f0a8b6409e9ace8df1a7aeda7c
+  job_transcribe_audio bytes=139578 filename=smoke.wav
+  audio_http_error status_code=503 provider=polza path=audio/transcriptions
+  circuit_call_failed circuit=polza_api failures=1 state=closed
+  provider_fallback from=polza to=proxyapi reason=http_5xx
+  transcribe_audio: символов=27
+  arq result: text_len=27 provider=proxyapi model=openai/whisper-large-v3
+  arq_task_ok
+
+Comparison with pre-wave-1:
+  main:app/llm/errors.py FALLBACK_CODES, fallback_reason, counts_toward_circuit
+  are identical to assistant_core.llm.errors.
+  HTTP 503 still maps to http_5xx via status>=500, not via FALLBACK_CODES.
+  Paid audio still calls fallback_reason(..., paid_side_effect=True).
+  503 is not TIMEOUT/NETWORK, so paid_side_effect does not block fallback.
+  Wave 1.1 saw the same Polza 503 and the same fallback decision; ProxyAPI
+  then failed on the network. This run ProxyAPI answered, so fallback completed.
+  Classification did not diverge. Transfer regression: no.
+
+/ready with live ProxyAPI:
+  MAX GET http://127.0.0.1:8085/ready -> 200 healthy, proxy_api=ok, polza=ok
+  VK  GET http://127.0.0.1:8086/ready -> 200 healthy, proxy_api=ok, polza=ok
+  TG  GET http://127.0.0.1:8082/ready -> 200 healthy, proxy_api=ok, polza=ok

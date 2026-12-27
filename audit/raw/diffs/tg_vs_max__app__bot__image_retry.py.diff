@@ -1,0 +1,21 @@
+--- tg/app/bot/image_retry.py
++++ max/app/bot/image_retry.py
+@@ -8,9 +8,8 @@
+ 
+ import structlog
+-from aiogram import Bot
+-from aiogram.exceptions import TelegramBadRequest
+-from aiogram.types import BufferedInputFile
+ 
+ from app.llm.errors import AssistAIError
++from app.max.errors import MaxBadRequest
++from app.max.types import Bot, BufferedInputFile
+ from app.storage.image_delivery import (
+     ImageDelivery,
+@@ -405,5 +404,5 @@
+     try:
+         await send_photo_paced(chat_id, _send_photo)
+-    except TelegramBadRequest as exc:
++    except MaxBadRequest as exc:
+         if not telegram_photo_needs_document(exc):
+             raise

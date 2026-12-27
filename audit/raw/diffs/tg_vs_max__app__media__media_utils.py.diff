@@ -1,0 +1,183 @@
+--- tg/app/media/media_utils.py
++++ max/app/media/media_utils.py
+@@ -15,6 +15,6 @@
+ logger = structlog.get_logger("media_utils")
+ 
+-# Polza: «Размер аудиофайла не должен превышать 15 МБ». Запас на заголовки.
+-_MAX_CHUNK_BYTES = 14 * 1024 * 1024
++# Polza принимает аудио не больше 15 МБ (раньше ориентир был Whisper ~25 МБ).
++_MAX_CHUNK_BYTES = 15 * 1024 * 1024
+ _DEFAULT_CHUNK_SECONDS = 600
+ # Зависший ffmpeg иначе держит семафор загрузок до рестарта процесса.
+@@ -92,34 +92,4 @@
+             if oriented is not image:
+                 oriented.close()
+-
+-
+-def fit_image_size_to_ratio(width: int, height: int, numer: int, denom: int) -> str:
+-    """Ближайший размер GPT Image с точным соотношением ``numer:denom``.
+-
+-    Стороны кратны 16, лимиты те же, что у ``fit_image_size``. Если точная
+-    сетка в лимиты не помещается, остаётся ``fit_image_size``.
+-    """
+-    numer = max(int(numer), 1)
+-    denom = max(int(denom), 1)
+-    step_w = 16 // math.gcd(numer, 16)
+-    step_h = 16 // math.gcd(denom, 16)
+-    step = math.lcm(step_w, step_h)
+-    min_k = math.ceil(math.sqrt(_MIN_IMAGE_AREA / (numer * denom)))
+-    max_k = min(
+-        math.floor(math.sqrt(_MAX_IMAGE_AREA / (numer * denom))),
+-        _MAX_IMAGE_SIDE // max(numer, denom),
+-    )
+-    k = ((min_k + step - 1) // step) * step
+-    best: tuple[int, int, int] | None = None
+-    while k <= max_k:
+-        wide, tall = numer * k, denom * k
+-        if max(wide / tall, tall / wide) <= _MAX_IMAGE_RATIO:
+-            dist = (wide - width) ** 2 + (tall - height) ** 2
+-            if best is None or dist < best[0]:
+-                best = (dist, wide, tall)
+-        k += step
+-    if best is None:
+-        return fit_image_size(width, height)
+-    return f"{best[1]}x{best[2]}"
+ 
+ 
+@@ -428,27 +398,4 @@
+ 
+ 
+-async def _segment_audio(
+-    src: Path, pattern: str, seconds: int, *, copy: bool
+-) -> tuple[int, bytes]:
+-    ffmpeg = find_ffmpeg()
+-    encode = ["-c", "copy"] if copy else ["-acodec", "libmp3lame", "-q:a", "4"]
+-    proc = await asyncio.create_subprocess_exec(
+-        ffmpeg,
+-        "-y",
+-        "-i",
+-        str(src),
+-        "-f",
+-        "segment",
+-        "-segment_time",
+-        str(seconds),
+-        *encode,
+-        pattern,
+-        stdout=asyncio.subprocess.PIPE,
+-        stderr=asyncio.subprocess.PIPE,
+-    )
+-    _stdout, stderr = await _run_ffmpeg(proc)
+-    return proc.returncode or 0, stderr or b""
+-
+-
+ async def _split_audio_path(
+     src: Path,
+@@ -457,8 +404,6 @@
+     chunk_seconds: int,
+ ) -> SttChunks:
+-    """Режет файл на диске и отдаёт пути. Байты куска читает вызывающий.
+-
+-    Кусок длиннее лимита Polza режется ещё раз, короче, а не уходит в API.
+-    """
++    """Режет файл на диске и отдаёт пути. Байты куска читает вызывающий."""
++    ffmpeg = find_ffmpeg()
+     directory = tempfile.TemporaryDirectory(prefix="assist_stt_")
+     owned = True
+@@ -466,37 +411,45 @@
+         tmp = Path(directory.name)
+         pattern = str(tmp / "chunk_%03d.mp3")
+-        seconds = max(60, chunk_seconds)
+-        copy = True
+-        chunk_paths: list[Path] = []
+-        while True:
+-            for old in tmp.glob("chunk_*.mp3"):
+-                old.unlink()
+-            code, stderr = await _segment_audio(src, pattern, seconds, copy=copy)
++        proc = await asyncio.create_subprocess_exec(
++            ffmpeg,
++            "-y",
++            "-i",
++            str(src),
++            "-f",
++            "segment",
++            "-segment_time",
++            str(max(60, chunk_seconds)),
++            "-c",
++            "copy",
++            pattern,
++            stdout=asyncio.subprocess.PIPE,
++            stderr=asyncio.subprocess.PIPE,
++        )
++        _stdout, stderr = await _run_ffmpeg(proc)
++        chunk_paths = sorted(tmp.glob("chunk_*.mp3"))
++        if proc.returncode != 0 or not chunk_paths:
++            detail = (stderr or b"").decode("utf-8", errors="replace")[-300:]
++            logger.warning("ffmpeg_segment_copy_failed", detail=detail)
++            proc = await asyncio.create_subprocess_exec(
++                ffmpeg,
++                "-y",
++                "-i",
++                str(src),
++                "-f",
++                "segment",
++                "-segment_time",
++                str(max(60, chunk_seconds)),
++                "-acodec",
++                "libmp3lame",
++                "-q:a",
++                "4",
++                pattern,
++                stdout=asyncio.subprocess.PIPE,
++                stderr=asyncio.subprocess.PIPE,
++            )
++            await _run_ffmpeg(proc)
+             chunk_paths = sorted(tmp.glob("chunk_*.mp3"))
+-            if code != 0 or not chunk_paths:
+-                detail = stderr.decode("utf-8", errors="replace")[-300:]
+-                logger.warning(
+-                    "ffmpeg_segment_failed", copy=copy, seconds=seconds, detail=detail
+-                )
+-                if copy:
+-                    copy = False
+-                    continue
+-                raise MediaProcessingError("Не удалось нарезать длинное аудио для STT.")
+-            largest = max(path.stat().st_size for path in chunk_paths)
+-            if largest <= _MAX_CHUNK_BYTES:
+-                break
+-            if seconds <= 60 and not copy:
+-                raise MediaProcessingError(
+-                    "Фрагмент аудио слишком большой для распознавания. "
+-                    "Попробуйте файл покороче или с меньшим битрейтом."
+-                )
+-            logger.info(
+-                "audio_split_still_large",
+-                seconds=seconds,
+-                largest=largest,
+-                limit=_MAX_CHUNK_BYTES,
+-            )
+-            seconds = max(60, seconds // 2)
+-            copy = False
++        if not chunk_paths:
++            raise MediaProcessingError("Не удалось нарезать длинное аудио для STT.")
+         items: list[tuple[Path, str]] = []
+         for index, path in enumerate(chunk_paths):
+@@ -504,13 +457,13 @@
+             if size <= 0:
+                 continue
++            if size > _MAX_CHUNK_BYTES:
++                raise MediaProcessingError(
++                    "Фрагмент аудио слишком большой для распознавания. "
++                    "Попробуйте файл покороче или с меньшим битрейтом."
++                )
+             items.append((path, f"chunk_{index + 1:03d}.mp3"))
+         if not items:
+             raise MediaProcessingError("После нарезки не осталось аудиоданных.")
+-        logger.info(
+-            "audio_split",
+-            parts=len(items),
+-            source_bytes=source_bytes,
+-            seconds=seconds,
+-        )
++        logger.info("audio_split", parts=len(items), source_bytes=source_bytes)
+         owned = False
+         return SttChunks(directory, items, source_bytes)

@@ -1,0 +1,206 @@
+--- max/app/bot/handlers/media.py
++++ vk/app/bot/handlers/media.py
+@@ -14,5 +14,4 @@
+     CallbackQuery,
+     FSMContext,
+-    MaxBadRequest,
+     Message,
+     TopicHistoryStorage,
+@@ -20,7 +19,7 @@
+     UserMedia,
+     VisionError,
++    VkBadRequest,
+     build_image_content,
+     build_multimodal_content,
+-    download_telegram_file,
+     ensure_within_size_limit,
+     extract_image_from_message,
+@@ -35,7 +34,8 @@
+     incoming_photos_from_message,
+ )
++from app.bot.upload_flow import download_attachment
+ from app.infra.settings import get_settings
+-from app.max.types import is_message_id
+ from app.storage.pending_media import PendingMediaStorage
++from app.vk.types import File, is_message_id
+ 
+ 
+@@ -62,5 +62,5 @@
+             try:
+                 await query.message.edit_reply_markup(reply_markup=None)
+-            except MaxBadRequest as exc:
++            except VkBadRequest as exc:
+                 logger.debug(
+                     "upload_cancel_markup_gone",
+@@ -148,5 +148,4 @@
+         mime_type=mime,
+         kind="audio",
+-        file_id=audio.file_id or "",
+     )
+ 
+@@ -210,5 +209,4 @@
+         mime_type=mime,
+         kind="video",
+-        file_id=getattr(video, "file_id", None) or "",
+     )
+ 
+@@ -242,5 +240,5 @@
+     memory_files: object | None = None,
+ ) -> None:
+-    """Одно сообщение MAX может нести несколько картинок — это один альбом.
++    """Одно сообщение VK может нести несколько картинок — это один альбом.
+ 
+     Text rate limit is consumed once in ``route_album``, not per photo.
+@@ -289,4 +287,14 @@
+ 
+ 
++def _incoming_documents(message: Message) -> list[File]:
++    """Все файлы сообщения. Один документ остаётся в ``message.document``."""
++    raw = getattr(message, "documents", None)
++    if isinstance(raw, list) and raw:
++        return [item for item in raw if isinstance(item, File)]
++    if message.document is not None:
++        return [message.document]
++    return []
++
++
+ async def handle_document(
+     message: Message,
+@@ -298,5 +306,58 @@
+     memory_files: object | None = None,
+ ) -> None:
+-    """Документ: картинка/PDF через Vision; аудио/видео — в media pipeline персоны."""
++    """Документ: картинка/PDF через Vision; аудио/видео — в media pipeline персоны.
++
++    Несколько файлов в одном сообщении идут по очереди. Занятый мастер
++    отвечает один раз.
++    """
++    docs = _incoming_documents(message)
++    if len(docs) <= 1:
++        await _handle_one_document(
++            message,
++            assistant,
++            topic_storage,
++            assistant_storage,
++            state,
++            s3_storage,
++            memory_files,
++        )
++        return
++    from app.bot.states import MemoryFileSG
++
++    in_memory_upload = (
++        state is not None and await state.get_state() == MemoryFileSG.upload.state
++    )
++    if not in_memory_upload and await R._reject_if_busy(message, state):
++        return
++    saved_document = message.document
++    saved_documents = list(message.documents)
++    try:
++        for doc in docs:
++            message.document = doc
++            message.documents = [doc]
++            await _handle_one_document(
++                message,
++                assistant,
++                topic_storage,
++                assistant_storage,
++                state,
++                s3_storage,
++                memory_files,
++            )
++    finally:
++        message.document = saved_document
++        message.documents = saved_documents
++
++
++async def _handle_one_document(
++    message: Message,
++    assistant: AssistAIClient,
++    topic_storage: TopicHistoryStorage,
++    assistant_storage: AssistantStorage,
++    state: FSMContext,
++    s3_storage: object | None = None,
++    memory_files: object | None = None,
++) -> None:
++    """Один файл из сообщения."""
+     from app.bot.states import MemoryFileSG
+ 
+@@ -347,6 +408,6 @@
+                 return
+             try:
+-                data = await download_telegram_file(
+-                    bot, document.file_id, max_bytes=_pull_limit_bytes()
++                data = await download_attachment(
++                    bot, document, max_bytes=_pull_limit_bytes()
+                 )
+             except VisionError as exc:
+@@ -370,4 +431,5 @@
+                 mime=mime or "unknown",
+                 size=len(data),
++                declared=document.file_size,
+             )
+             await R._process_attached_media(
+@@ -382,5 +444,4 @@
+                 or ("video/mp4" if media_kind == "video" else "audio/mpeg"),
+                 kind=media_kind,
+-                file_id=document.file_id or "",
+             )
+             return
+@@ -392,4 +453,5 @@
+         docx_mime = (document.mime_type or "").strip()
+         if is_docx_document(docx_mime, docx_name):
++            from app.bot.screens.memory import save_offer_markup
+             from app.memory.save_offer import offer_file_message
+ 
+@@ -401,5 +463,5 @@
+                 return
+             try:
+-                docx_data = await download_telegram_file(
++                docx_data = await download_attachment(
+                     bot, document.file_id, max_bytes=cap
+                 )
+@@ -416,4 +478,5 @@
+                 kind="docx",
+                 data=docx_data,
++                markup_for=save_offer_markup,
+             )
+             if not saved:
+@@ -436,4 +499,5 @@
+         return
+     if document is not None and get_settings().memory_enabled:
++        from app.bot.screens.memory import save_offer_markup
+         from app.memory.parse import is_text_document
+         from app.memory.save_offer import offer_file_message
+@@ -449,5 +513,5 @@
+                 return
+             try:
+-                text_data = await download_telegram_file(
++                text_data = await download_attachment(
+                     bot, document.file_id, max_bytes=text_cap
+                 )
+@@ -463,4 +527,5 @@
+                 kind="text",
+                 data=text_data,
++                markup_for=save_offer_markup,
+             )
+             if not saved:
+@@ -471,5 +536,5 @@
+     pdf_bytes: bytes | None = None
+     try:
+-        data = await download_telegram_file(bot, file_id, max_bytes=doc_cap)
++        data = await download_attachment(bot, file_id, max_bytes=doc_cap)
+         if mime.startswith("image/"):
+             ensure_within_size_limit(data, label="Файл")
+@@ -534,4 +599,5 @@
+     )
+     if pdf_bytes is not None:
++        from app.bot.screens.memory import save_offer_markup
+         from app.memory.save_offer import offer_pdf_memory
+ 
+@@ -542,3 +608,4 @@
+             filename=file_name or "document.pdf",
+             data=pdf_bytes,
+-        )
++            markup_for=save_offer_markup,
++        )

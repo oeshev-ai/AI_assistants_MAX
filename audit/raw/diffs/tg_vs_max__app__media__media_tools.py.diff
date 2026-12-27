@@ -1,0 +1,63 @@
+--- tg/app/media/media_tools.py
++++ max/app/media/media_tools.py
+@@ -30,4 +30,5 @@
+ from app.media.media_utils import (
+     MediaProcessingError,
++    audio_duration_seconds,
+     close_stt_chunks,
+     iter_stt_chunk_bytes,
+@@ -57,4 +58,6 @@
+     mime_type: str
+     data: bytes
++    # URL вложения MAX. Пустой — файл нельзя повторить на следующем ходе.
++    file_id: str = ""
+ 
+ 
+@@ -541,5 +544,5 @@
+                 "references": sent,
+                 "note": (
+-                    "Видео уже отправляется пользователю в Telegram. "
++                    "Видео уже отправляется пользователю в чат. "
+                     "Кратко подтверди готовность."
+                 ),
+@@ -602,8 +605,11 @@
+                 f"Слишком много медиа-запросов. Подождите {int(retry_after) or 60} секунд."
+             )
+-        # Rough duration from payload size (~4 KB/s compressed audio).
+-        estimated = cost_tracker.estimate_stt_cost(max(15.0, len(source.data) / 4000.0))
++        # До извлечения дорожки длительность неизвестна. 15 с отсекают
++        # уже пустой бюджет и не превращают видео в оценку «байты / 4 КБ/с»:
++        # ~330 МБ контейнера выглядели как сутки аудио и упирались в дневной потолок.
++        floor_seconds = 15.0
++        floor = cost_tracker.estimate_stt_cost(floor_seconds)
+         try:
+-            await cost_tracker.check_budget(estimated=estimated)
++            await cost_tracker.check_budget(estimated=floor)
+         except BudgetExceededError as exc:
+             return _error_json(exc.message)
+@@ -614,4 +620,18 @@
+                 filename=source.filename,
+                 is_video=source.kind == "video",
++            )
++            duration = await audio_duration_seconds(chunks)
++            estimated = cost_tracker.estimate_stt_cost(max(floor_seconds, duration))
++            extra = estimated - floor
++            if extra > 0:
++                try:
++                    await cost_tracker.check_budget(estimated=extra)
++                except BudgetExceededError as exc:
++                    return _error_json(exc.message)
++            logger.info(
++                "transcribe_stt_estimate",
++                bytes=len(source.data),
++                duration_seconds=round(duration, 3),
++                estimated_usd=round(estimated, 6),
+             )
+             parts: list[str] = []
+@@ -702,5 +722,5 @@
+         return (
+             "Создать одноразовую ссылку для загрузки большого аудио/видео в облако "
+-            "(когда файл не влезает в лимит Telegram ~20 МБ или пользователь просит "
++            "(когда файл не влезает в обработку или пользователь просит "
+             "ссылку на загрузку). После загрузки бот сам скачает файл и сделает "
+             "расшифровку. Обязательно отдай пользователю поле upload_url целиком."

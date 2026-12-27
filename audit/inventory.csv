@@ -1,0 +1,432 @@
+repo,path,loc,bytes,layer,verdict,note
+tg,app/__init__.py,1,15,infra,core,byte-identical in all three
+max,app/__init__.py,1,15,infra,core,byte-identical in all three
+vk,app/__init__.py,1,15,infra,core,byte-identical in all three
+tg,app/bot/__init__.py,5,79,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+max,app/bot/__init__.py,11,289,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+vk,app/bot/__init__.py,11,289,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+tg,app/bot/__main__.py,18,408,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+max,app/bot/__main__.py,22,491,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+vk,app/bot/__main__.py,22,491,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+tg,app/bot/album.py,440,16688,orchestration,core,identical orchestration helper
+max,app/bot/album.py,440,16688,orchestration,core,identical orchestration helper
+vk,app/bot/album.py,440,16688,orchestration,core,identical orchestration helper
+max,app/bot/chat_turn.py,551,19408,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+vk,app/bot/chat_turn.py,541,19063,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+tg,app/bot/constants.py,347,13606,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/constants.py,345,13643,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/constants.py,364,15003,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/demo_policy.py,160,6009,orchestration,core,"TG demo subsystem; product feature, not transport; category=tg_only"
+tg,app/bot/file_retry.py,224,7499,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/file_retry.py,217,7346,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/file_retry.py,217,7342,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/handlers/__init__.py,7,152,bot-ui,core,identical orchestration helper
+max,app/bot/handlers/__init__.py,7,152,bot-ui,core,identical orchestration helper
+vk,app/bot/handlers/__init__.py,7,152,bot-ui,core,identical orchestration helper
+tg,app/bot/handlers/assistants.py,755,28974,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/handlers/assistants.py,730,28281,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/handlers/assistants.py,791,30070,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/handlers/chat.py,275,9839,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/handlers/chat.py,272,9740,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/handlers/chat.py,261,9442,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/handlers/commands.py,187,6637,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/handlers/commands.py,179,6070,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/handlers/commands.py,262,8975,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/handlers/demo_pass.py,195,6446,bot-ui,core,"TG demo subsystem; product feature, not transport; category=tg_only"
+tg,app/bot/handlers/media.py,526,18973,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/handlers/media.py,544,20002,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/handlers/media.py,611,22231,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/handlers/memory.py,438,14624,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/handlers/memory.py,387,12853,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/handlers/memory.py,387,12852,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/handlers/memory_files.py,722,24343,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/handlers/memory_files.py,620,20866,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/handlers/memory_files.py,622,20924,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/handlers/photo.py,85,2533,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+max,app/bot/handlers/photo.py,91,2925,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+vk,app/bot/handlers/photo.py,91,2925,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+tg,app/bot/handlers/presets.py,320,11600,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/handlers/presets.py,255,9323,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/handlers/presets.py,259,9490,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/handlers/register.py,338,13264,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/handlers/register.py,326,12925,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/handlers/register.py,358,14225,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/handlers/settings.py,547,20009,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/handlers/settings.py,542,19757,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/handlers/settings.py,611,22141,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/handlers/topics.py,466,16920,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/handlers/topics.py,417,14480,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/handlers/topics.py,444,15473,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/held_av.py,135,4228,orchestration,adapter,scenario/UI still bound to messenger types; category=max_only
+max,app/bot/history_prep.py,565,20616,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only
+vk,app/bot/history_prep.py,565,20616,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only
+tg,app/bot/image_retry.py,561,19608,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/image_retry.py,560,19575,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/image_retry.py,562,19634,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/main.py,613,21761,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/main.py,798,28672,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/main.py,764,27161,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/max_text.py,33,1138,transport,adapter,platform transport; category=max_only
+tg,app/bot/middleware.py,285,9887,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/middleware.py,59,2023,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/middleware.py,59,2017,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/models.py,453,15513,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/models.py,461,15631,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/models.py,474,16051,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/nav_screens.py,419,15089,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+vk,app/bot/nav_screens.py,419,15084,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+max,app/bot/outbound_media.py,624,24385,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+vk,app/bot/outbound_media.py,624,24326,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+max,app/bot/persona_header.py,87,3316,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+vk,app/bot/persona_header.py,63,2439,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+tg,app/bot/photo_flow.py,1136,43037,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/photo_flow.py,1146,43413,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/photo_flow.py,1146,43430,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/photo_pacer.py,53,1523,orchestration,core,identical orchestration helper
+max,app/bot/photo_pacer.py,53,1523,orchestration,core,identical orchestration helper
+vk,app/bot/photo_pacer.py,53,1523,orchestration,core,identical orchestration helper
+tg,app/bot/photo_router.py,455,19670,orchestration,core,identical orchestration helper
+max,app/bot/photo_router.py,455,19670,orchestration,core,identical orchestration helper
+vk,app/bot/photo_router.py,455,19670,orchestration,core,identical orchestration helper
+tg,app/bot/photo_routing.py,120,4102,orchestration,core,identical orchestration helper
+max,app/bot/photo_routing.py,120,4102,orchestration,core,identical orchestration helper
+vk,app/bot/photo_routing.py,120,4102,orchestration,core,identical orchestration helper
+tg,app/bot/runtime.py,3755,147453,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/runtime.py,178,4412,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/runtime.py,179,4441,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/screens/__init__.py,67,1554,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/screens/__init__.py,61,1410,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/screens/__init__.py,67,1564,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/screens/assistants.py,68,2421,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/screens/assistants.py,68,2425,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/screens/assistants.py,68,2487,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/screens/demo_fixtures.py,236,8647,bot-ui,core,"TG demo subsystem; product feature, not transport; category=tg_only"
+tg,app/bot/screens/demo_pass.py,129,4968,bot-ui,core,"TG demo subsystem; product feature, not transport; category=tg_only"
+tg,app/bot/screens/draft.py,117,4077,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/screens/draft.py,117,4089,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/screens/draft.py,175,6182,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/screens/memory.py,301,10459,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/screens/memory.py,300,10433,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/screens/memory.py,311,10814,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/screens/presets.py,112,3904,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/screens/presets.py,112,3864,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/screens/presets.py,116,3969,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/screens/settings.py,527,19145,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/screens/settings.py,533,19266,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/screens/settings.py,635,22624,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/screens/topics.py,99,3064,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+max,app/bot/screens/topics.py,99,3068,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+vk,app/bot/screens/topics.py,99,3068,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+max,app/bot/selection_notice.py,78,2852,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+vk,app/bot/selection_notice.py,67,2502,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+tg,app/bot/states.py,45,1095,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/states.py,45,1089,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/states.py,45,1088,bot-ui,adapter,scenario/UI still bound to messenger types; category=all_differ
+tg,app/bot/telegram_format.py,289,10096,transport,adapter,platform transport; category=tg_only
+tg,app/bot/telegram_text.py,52,1963,transport,adapter,platform transport; category=tg_only
+max,app/bot/text_delivery.py,292,10489,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+vk,app/bot/text_delivery.py,400,14253,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+max,app/bot/transcript_delivery.py,198,7626,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+vk,app/bot/transcript_delivery.py,198,7606,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+max,app/bot/ui_chrome.py,449,17038,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+vk,app/bot/ui_chrome.py,565,20681,bot-ui,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+max,app/bot/upload_flow.py,639,24815,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+vk,app/bot/upload_flow.py,669,26488,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+tg,app/bot/video_retry.py,273,9747,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/video_retry.py,272,9704,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+vk,app/bot/video_retry.py,272,9698,orchestration,adapter,scenario/UI still bound to messenger types; category=all_differ
+max,app/bot/vision_turn.py,358,12875,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+vk,app/bot/vision_turn.py,358,12876,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_only_differ
+vk,app/bot/vk_text.py,42,1403,transport,adapter,platform transport; category=vk_only
+tg,app/infra/__init__.py,1,15,infra,core,byte-identical in all three
+max,app/infra/__init__.py,1,15,infra,core,byte-identical in all three
+vk,app/infra/__init__.py,1,15,infra,core,byte-identical in all three
+tg,app/infra/access.py,66,2149,infra,core-with-leak,allowlist env name is platform-specific; category=all_differ
+max,app/infra/access.py,66,2191,infra,core-with-leak,allowlist env name is platform-specific; category=all_differ
+vk,app/infra/access.py,66,2189,infra,core-with-leak,allowlist env name is platform-specific; category=all_differ
+tg,app/infra/circuit_breaker.py,301,10859,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/infra/circuit_breaker.py,272,9908,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/infra/circuit_breaker.py,272,9908,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/infra/cost_tracker.py,1054,38455,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/infra/cost_tracker.py,948,34421,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/infra/cost_tracker.py,948,34421,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/infra/db_url.py,35,1260,infra,core,byte-identical in all three
+max,app/infra/db_url.py,35,1260,infra,core,byte-identical in all three
+vk,app/infra/db_url.py,35,1260,infra,core,byte-identical in all three
+tg,app/infra/demo_pass.py,329,10556,infra,core,"TG demo subsystem; product feature, not transport; category=tg_only"
+tg,app/infra/demo_sandbox.py,219,7977,infra,core,"TG demo subsystem; product feature, not transport; category=tg_only"
+tg,app/infra/envparse.py,53,1733,infra,core,byte-identical in all three
+max,app/infra/envparse.py,53,1733,infra,core,byte-identical in all three
+vk,app/infra/envparse.py,53,1733,infra,core,byte-identical in all three
+tg,app/infra/health_server.py,173,6330,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/infra/health_server.py,174,6408,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/infra/health_server.py,174,6408,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/infra/image_gate.py,56,2005,infra,core,byte-identical in all three
+max,app/infra/image_gate.py,56,2005,infra,core,byte-identical in all three
+vk,app/infra/image_gate.py,56,2005,infra,core,byte-identical in all three
+tg,app/infra/job_queue.py,726,27056,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/infra/job_queue.py,725,26966,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/infra/job_queue.py,725,26966,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/infra/logging_setup.py,77,2416,infra,core,byte-identical in all three
+max,app/infra/logging_setup.py,77,2416,infra,core,byte-identical in all three
+vk,app/infra/logging_setup.py,77,2416,infra,core,byte-identical in all three
+tg,app/infra/metrics.py,489,13952,infra,core,demo metrics only in TG; otherwise shared counters; category=all_differ
+max,app/infra/metrics.py,418,12406,infra,core,demo metrics only in TG; otherwise shared counters; category=all_differ
+vk,app/infra/metrics.py,423,12538,infra,core,demo metrics only in TG; otherwise shared counters; category=all_differ
+tg,app/infra/rate_limiter.py,715,25341,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/infra/rate_limiter.py,702,24893,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/infra/rate_limiter.py,702,24893,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/infra/redis_url.py,19,668,infra,core,byte-identical in all three
+max,app/infra/redis_url.py,19,668,infra,core,byte-identical in all three
+vk,app/infra/redis_url.py,19,668,infra,core,byte-identical in all three
+tg,app/infra/security.py,79,3030,infra,core,VK added platform-specific behaviour on top of TG/MAX; category=tg_max_same_vk_diff
+max,app/infra/security.py,79,3030,infra,core,VK added platform-specific behaviour on top of TG/MAX; category=tg_max_same_vk_diff
+vk,app/infra/security.py,83,3237,infra,core,VK added platform-specific behaviour on top of TG/MAX; category=tg_max_same_vk_diff
+tg,app/infra/settings.py,1001,33323,config,core-with-leak,platform token/allowlist/webhook fields live here; category=all_differ
+max,app/infra/settings.py,943,31470,config,core-with-leak,platform token/allowlist/webhook fields live here; category=all_differ
+vk,app/infra/settings.py,978,32733,config,core-with-leak,platform token/allowlist/webhook fields live here; category=all_differ
+tg,app/infra/worker.py,370,12060,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/infra/worker.py,370,12192,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/infra/worker.py,370,12192,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/llm/__init__.py,1,15,llm,core,byte-identical in all three
+max,app/llm/__init__.py,1,15,llm,core,byte-identical in all three
+vk,app/llm/__init__.py,1,15,llm,core,byte-identical in all three
+tg,app/llm/assist_ai.py,124,5060,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/llm/assist_ai.py,124,5054,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/llm/assist_ai.py,124,5054,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/llm/audio_api.py,476,19243,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+vk,app/llm/audio_api.py,476,19243,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+tg,app/llm/builtin_tools.py,693,26139,llm,core,byte-identical in all three
+max,app/llm/builtin_tools.py,693,26139,llm,core,byte-identical in all three
+vk,app/llm/builtin_tools.py,693,26139,llm,core,byte-identical in all three
+max,app/llm/chat_billing.py,134,5180,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+vk,app/llm/chat_billing.py,134,5180,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+max,app/llm/chat_delta.py,109,4311,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+vk,app/llm/chat_delta.py,109,4311,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+max,app/llm/chat_payload.py,205,7291,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+vk,app/llm/chat_payload.py,205,7291,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+tg,app/llm/chat_runtime.py,1143,48453,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/llm/chat_runtime.py,725,32180,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/llm/chat_runtime.py,725,32180,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/llm/config.py,233,10867,llm,core,byte-identical in all three
+max,app/llm/config.py,233,10867,llm,core,byte-identical in all three
+vk,app/llm/config.py,233,10867,llm,core,byte-identical in all three
+tg,app/llm/context.py,80,2740,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/llm/context.py,77,2677,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/llm/context.py,77,2677,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/llm/errors.py,140,5574,llm,core,byte-identical in all three
+max,app/llm/errors.py,140,5574,llm,core,byte-identical in all three
+vk,app/llm/errors.py,140,5574,llm,core,byte-identical in all three
+tg,app/llm/exchangerate.py,242,8267,llm,core,byte-identical in all three
+max,app/llm/exchangerate.py,242,8267,llm,core,byte-identical in all three
+vk,app/llm/exchangerate.py,242,8267,llm,core,byte-identical in all three
+tg,app/llm/image_ops.py,1375,56764,llm,core-with-leak,product module imports bot/transport types; category=max_vk_same_tg_diff
+max,app/llm/image_ops.py,828,34286,llm,core-with-leak,product module imports bot/transport types; category=max_vk_same_tg_diff
+vk,app/llm/image_ops.py,828,34286,llm,core-with-leak,product module imports bot/transport types; category=max_vk_same_tg_diff
+max,app/llm/image_scope.py,131,5460,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+vk,app/llm/image_scope.py,131,5460,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+max,app/llm/image_sizing.py,273,9339,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+vk,app/llm/image_sizing.py,273,9339,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+max,app/llm/image_tool.py,220,9721,llm,core-with-leak,product module imports bot/transport types; category=max_vk_only
+vk,app/llm/image_tool.py,220,9721,llm,core-with-leak,product module imports bot/transport types; category=max_vk_only
+tg,app/llm/media_api.py,1792,68140,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/llm/media_api.py,79,1867,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/llm/media_api.py,79,1867,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/llm/media_call.py,70,2599,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+vk,app/llm/media_call.py,70,2599,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+max,app/llm/media_cdn.py,416,13934,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+vk,app/llm/media_cdn.py,416,13934,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+max,app/llm/media_types.py,132,4368,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+vk,app/llm/media_types.py,132,4368,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+tg,app/llm/models_config.py,240,10544,llm,core,byte-identical in all three
+max,app/llm/models_config.py,240,10544,llm,core,byte-identical in all three
+vk,app/llm/models_config.py,240,10544,llm,core,byte-identical in all three
+tg,app/llm/openweather.py,595,23841,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/llm/openweather.py,590,23674,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/llm/openweather.py,590,23674,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/llm/polza_media.py,1221,45338,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/llm/polza_media.py,1203,44696,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/llm/polza_media.py,1203,44696,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/llm/providers.py,264,10549,llm,core,byte-identical in all three
+max,app/llm/providers.py,264,10549,llm,core,byte-identical in all three
+vk,app/llm/providers.py,264,10549,llm,core,byte-identical in all three
+tg,app/llm/retry.py,18,718,llm,core,byte-identical in all three
+max,app/llm/retry.py,18,718,llm,core,byte-identical in all three
+vk,app/llm/retry.py,18,718,llm,core,byte-identical in all three
+tg,app/llm/search_tool.py,153,6877,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/llm/search_tool.py,153,6925,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/llm/search_tool.py,153,6925,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/llm/speechkit_tts.py,292,9401,llm,core,byte-identical in all three
+max,app/llm/speechkit_tts.py,292,9401,llm,core,byte-identical in all three
+vk,app/llm/speechkit_tts.py,292,9401,llm,core,byte-identical in all three
+tg,app/llm/tooling.py,221,9087,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/llm/tooling.py,207,8657,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/llm/tooling.py,207,8657,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/llm/transport.py,575,23005,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/llm/transport.py,570,22981,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/llm/transport.py,570,22981,llm,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/llm/video_api.py,769,29748,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+vk,app/llm/video_api.py,769,29748,llm,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+tg,app/llm/video_settings.py,197,7163,llm,core,byte-identical in all three
+max,app/llm/video_settings.py,197,7163,llm,core,byte-identical in all three
+vk,app/llm/video_settings.py,197,7163,llm,core,byte-identical in all three
+tg,app/llm/vision.py,161,6161,llm,core-with-leak,product module imports bot/transport types; category=all_differ
+max,app/llm/vision.py,167,6521,llm,core-with-leak,product module imports bot/transport types; category=all_differ
+vk,app/llm/vision.py,147,5740,llm,core-with-leak,product module imports bot/transport types; category=all_differ
+max,app/max/__init__.py,1,55,transport,adapter,platform transport; category=max_only
+max,app/max/client.py,381,13781,transport,adapter,platform transport; category=max_only
+max,app/max/dispatcher.py,196,6616,transport,adapter,platform transport; category=max_only
+max,app/max/errors.py,41,1274,transport,adapter,platform transport; category=max_only
+max,app/max/filters.py,112,3242,transport,adapter,platform transport; category=max_only
+max,app/max/formatting.py,106,3182,transport,adapter,platform transport; category=max_only
+max,app/max/fsm.py,171,5660,transport,adapter,platform transport; category=max_only
+max,app/max/sslutil.py,39,1433,transport,adapter,platform transport; category=max_only
+max,app/max/types.py,796,25691,transport,adapter,platform transport; category=max_only
+max,app/max/webhook.py,141,5442,transport,adapter,platform transport; category=max_only
+tg,app/media/__init__.py,1,15,media,core,byte-identical in all three
+max,app/media/__init__.py,1,15,media,core,byte-identical in all three
+vk,app/media/__init__.py,1,15,media,core,byte-identical in all three
+tg,app/media/file_magic.py,183,6287,media,core,byte-identical in all three
+max,app/media/file_magic.py,183,6287,media,core,byte-identical in all three
+vk,app/media/file_magic.py,183,6287,media,core,byte-identical in all three
+tg,app/media/media_tools.py,897,36738,media,core-with-leak,product module imports bot/transport types; category=all_differ
+max,app/media/media_tools.py,917,37848,media,core-with-leak,product module imports bot/transport types; category=all_differ
+vk,app/media/media_tools.py,993,40002,media,core-with-leak,product module imports bot/transport types; category=all_differ
+tg,app/media/media_utils.py,699,25901,media,unclear,diverged in all three; see divergence.csv; category=all_differ
+max,app/media/media_utils.py,652,24087,media,unclear,diverged in all three; see divergence.csv; category=all_differ
+vk,app/media/media_utils.py,691,25392,media,unclear,diverged in all three; see divergence.csv; category=all_differ
+tg,app/media/upload_server.py,868,33838,media,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/media/upload_server.py,912,34677,media,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/media/upload_server.py,912,34677,media,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/memory/__init__.py,1,126,memory,core,byte-identical in all three
+max,app/memory/__init__.py,1,126,memory,core,byte-identical in all three
+vk,app/memory/__init__.py,1,126,memory,core,byte-identical in all three
+tg,app/memory/chunking.py,140,4566,memory,core,byte-identical in all three
+max,app/memory/chunking.py,140,4566,memory,core,byte-identical in all three
+vk,app/memory/chunking.py,140,4566,memory,core,byte-identical in all three
+tg,app/memory/cleanup.py,289,9342,memory,core,byte-identical in all three
+max,app/memory/cleanup.py,289,9342,memory,core,byte-identical in all three
+vk,app/memory/cleanup.py,289,9342,memory,core,byte-identical in all three
+tg,app/memory/embeddings.py,234,8740,memory,core,VK added platform-specific behaviour on top of TG/MAX; category=tg_max_same_vk_diff
+max,app/memory/embeddings.py,234,8740,memory,core,VK added platform-specific behaviour on top of TG/MAX; category=tg_max_same_vk_diff
+vk,app/memory/embeddings.py,240,9068,memory,core,VK added platform-specific behaviour on top of TG/MAX; category=tg_max_same_vk_diff
+tg,app/memory/extract_jobs.py,89,2588,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/memory/extract_jobs.py,85,2500,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/memory/extract_jobs.py,85,2500,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/memory/extractor.py,524,17230,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/memory/extractor.py,499,16504,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/memory/extractor.py,499,16504,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/memory/file_errors.py,30,1618,memory,core,byte-identical in all three
+max,app/memory/file_errors.py,30,1618,memory,core,byte-identical in all three
+vk,app/memory/file_errors.py,30,1618,memory,core,byte-identical in all three
+tg,app/memory/file_facts.py,469,17809,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/memory/file_facts.py,520,18975,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/memory/file_facts.py,520,18975,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/memory/file_storage.py,1139,40087,memory,core,byte-identical in all three
+max,app/memory/file_storage.py,1139,40087,memory,core,byte-identical in all three
+vk,app/memory/file_storage.py,1139,40087,memory,core,byte-identical in all three
+tg,app/memory/ingest.py,395,12296,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/memory/ingest.py,390,12096,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/memory/ingest.py,390,12096,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/memory/migrate.py,126,4950,memory,core,byte-identical in all three
+max,app/memory/migrate.py,126,4950,memory,core,byte-identical in all three
+vk,app/memory/migrate.py,126,4950,memory,core,byte-identical in all three
+tg,app/memory/notices.py,156,4758,memory,core,byte-identical in all three
+max,app/memory/notices.py,156,4758,memory,core,byte-identical in all three
+vk,app/memory/notices.py,156,4758,memory,core,byte-identical in all three
+tg,app/memory/parse.py,200,6153,memory,core,byte-identical in all three
+max,app/memory/parse.py,200,6153,memory,core,byte-identical in all three
+vk,app/memory/parse.py,200,6153,memory,core,byte-identical in all three
+tg,app/memory/rerank.py,194,6921,memory,core,byte-identical in all three
+max,app/memory/rerank.py,194,6921,memory,core,byte-identical in all three
+vk,app/memory/rerank.py,194,6921,memory,core,byte-identical in all three
+tg,app/memory/retrieve.py,175,6077,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/memory/retrieve.py,160,5389,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/memory/retrieve.py,160,5389,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/memory/save_flow.py,462,16088,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/memory/save_flow.py,458,15897,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/memory/save_flow.py,458,15897,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/memory/save_offer.py,277,7837,memory,core-with-leak,product module imports bot/transport types; category=all_differ
+max,app/memory/save_offer.py,275,7835,memory,core-with-leak,product module imports bot/transport types; category=all_differ
+vk,app/memory/save_offer.py,264,7711,memory,core-with-leak,product module imports bot/transport types; category=all_differ
+tg,app/memory/search.py,148,5497,memory,core,byte-identical in all three
+max,app/memory/search.py,148,5497,memory,core,byte-identical in all three
+vk,app/memory/search.py,148,5497,memory,core,byte-identical in all three
+tg,app/memory/search_tool.py,113,4040,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/memory/search_tool.py,88,2955,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/memory/search_tool.py,88,2955,memory,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/memory/storage.py,694,23569,memory,core,byte-identical in all three
+max,app/memory/storage.py,694,23569,memory,core,byte-identical in all three
+vk,app/memory/storage.py,694,23569,memory,core,byte-identical in all three
+tg,app/memory/turn_budget.py,19,644,memory,core,byte-identical in all three
+max,app/memory/turn_budget.py,19,644,memory,core,byte-identical in all three
+vk,app/memory/turn_budget.py,19,644,memory,core,byte-identical in all three
+tg,app/memory/vision.py,230,8626,memory,core,byte-identical in all three
+max,app/memory/vision.py,230,8626,memory,core,byte-identical in all three
+vk,app/memory/vision.py,230,8626,memory,core,byte-identical in all three
+max,app/python_version.py,20,616,infra,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+vk,app/python_version.py,20,616,infra,core,MAX/VK decomposition of a TG god-module; category=max_vk_only
+tg,app/storage/__init__.py,1,15,storage,core,byte-identical in all three
+max,app/storage/__init__.py,1,15,storage,core,byte-identical in all three
+vk,app/storage/__init__.py,1,15,storage,core,byte-identical in all three
+tg,app/storage/assistant_presets.py,346,15855,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/storage/assistant_presets.py,346,15787,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/storage/assistant_presets.py,346,15787,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/storage/assistant_storage.py,666,32417,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/storage/assistant_storage.py,660,32011,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/storage/assistant_storage.py,660,32011,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/storage/file_delivery.py,275,9317,storage,core,byte-identical in all three
+max,app/storage/file_delivery.py,275,9317,storage,core,byte-identical in all three
+vk,app/storage/file_delivery.py,275,9317,storage,core,byte-identical in all three
+tg,app/storage/image_delivery.py,489,17128,storage,core,byte-identical in all three
+max,app/storage/image_delivery.py,489,17128,storage,core,byte-identical in all three
+vk,app/storage/image_delivery.py,489,17128,storage,core,byte-identical in all three
+tg,app/storage/message_trim.py,173,6697,storage,core,byte-identical in all three
+max,app/storage/message_trim.py,173,6697,storage,core,byte-identical in all three
+vk,app/storage/message_trim.py,173,6697,storage,core,byte-identical in all three
+tg,app/storage/pending_media.py,501,19153,storage,core,byte-identical in all three
+max,app/storage/pending_media.py,501,19153,storage,core,byte-identical in all three
+vk,app/storage/pending_media.py,501,19153,storage,core,byte-identical in all three
+tg,app/storage/persona_icons.py,40,1055,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/storage/persona_icons.py,43,1125,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/storage/persona_icons.py,43,1125,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/storage/redis_await.py,17,506,storage,core,byte-identical in all three
+max,app/storage/redis_await.py,17,506,storage,core,byte-identical in all three
+vk,app/storage/redis_await.py,17,506,storage,core,byte-identical in all three
+tg,app/storage/redis_config.py,25,848,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/storage/redis_config.py,25,838,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/storage/redis_config.py,25,838,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/storage/s3_endpoint.py,172,5976,storage,core,byte-identical in all three
+max,app/storage/s3_endpoint.py,172,5976,storage,core,byte-identical in all three
+vk,app/storage/s3_endpoint.py,172,5976,storage,core,byte-identical in all three
+tg,app/storage/s3_storage.py,540,20630,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/storage/s3_storage.py,601,23212,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/storage/s3_storage.py,601,23212,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/storage/topic_history.py,1079,44740,storage,core,byte-identical in all three
+max,app/storage/topic_history.py,1079,44740,storage,core,byte-identical in all three
+vk,app/storage/topic_history.py,1079,44740,storage,core,byte-identical in all three
+tg,app/storage/upload_sessions.py,252,8617,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,app/storage/upload_sessions.py,252,8623,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,app/storage/upload_sessions.py,252,8623,storage,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+tg,app/storage/video_delivery.py,345,12090,storage,core,byte-identical in all three
+max,app/storage/video_delivery.py,345,12090,storage,core,byte-identical in all three
+vk,app/storage/video_delivery.py,345,12090,storage,core,byte-identical in all three
+vk,app/vk/__init__.py,1,64,transport,adapter,platform transport; category=vk_only
+vk,app/vk/client.py,491,17840,transport,adapter,platform transport; category=vk_only
+vk,app/vk/dispatcher.py,252,8225,transport,adapter,platform transport; category=vk_only
+vk,app/vk/errors.py,116,3561,transport,adapter,platform transport; category=vk_only
+vk,app/vk/filters.py,112,3242,transport,adapter,platform transport; category=vk_only
+vk,app/vk/formatting.py,349,11757,transport,adapter,platform transport; category=vk_only
+vk,app/vk/fsm.py,171,5660,transport,adapter,platform transport; category=vk_only
+vk,app/vk/plain.py,7,221,transport,adapter,platform transport; category=vk_only
+vk,app/vk/polling.py,181,6147,transport,adapter,platform transport; category=vk_only
+vk,app/vk/sslutil.py,18,593,transport,adapter,platform transport; category=vk_only
+vk,app/vk/types.py,1437,50341,transport,adapter,platform transport; category=vk_only
+vk,app/vk/uploads.py,139,5028,transport,adapter,platform transport; category=vk_only
+vk,app/vk/webhook.py,115,4191,transport,adapter,platform transport; category=vk_only
+tg,bot.py,21,487,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+max,bot.py,24,577,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+vk,bot.py,24,577,orchestration,adapter,scenario/UI still bound to messenger types; category=max_vk_same_tg_diff
+tg,worker.py,5,135,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+max,worker.py,9,218,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff
+vk,worker.py,9,218,infra,core,MAX/VK canon; TG lags or still has demo hooks; category=max_vk_same_tg_diff

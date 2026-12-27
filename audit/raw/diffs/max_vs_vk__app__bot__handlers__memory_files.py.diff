@@ -1,0 +1,33 @@
+--- max/app/bot/handlers/memory_files.py
++++ vk/app/bot/handlers/memory_files.py
+@@ -409,5 +409,6 @@
+ ) -> None:
+     """Документ или картинка на шаге «Добавить файл» сохраняется сразу."""
+-    from app.bot.constants import VisionError, download_telegram_file
++    from app.bot.constants import VisionError
++    from app.bot.upload_flow import download_attachment
+     from app.memory.parse import (
+         is_docx_document,
+@@ -428,5 +429,5 @@
+         return
+     try:
+-        data = await download_telegram_file(bot, document.file_id, max_bytes=limit)
++        data = await download_attachment(bot, document.file_id, max_bytes=limit)
+     except VisionError as exc:
+         await message.answer(exc.message)
+@@ -467,6 +468,7 @@
+ ) -> None:
+     """Фото на шаге «Добавить файл» идёт в то же сохранение, что кнопка памяти."""
+-    from app.bot.constants import VisionError, download_telegram_file
++    from app.bot.constants import VisionError
+     from app.bot.handlers.photo import incoming_photos_from_message
++    from app.bot.upload_flow import download_attachment
+ 
+     photos = incoming_photos_from_message(message)
+@@ -484,5 +486,5 @@
+             continue
+         try:
+-            data = await download_telegram_file(bot, photo.file_id, max_bytes=limit)
++            data = await download_attachment(bot, photo.file_id, max_bytes=limit)
+         except VisionError as exc:
+             await message.answer(exc.message)

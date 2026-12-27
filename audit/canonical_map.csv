@@ -1,0 +1,173 @@
+path,canonical_source,source_sha,reason
+app/__init__.py,max,9c19ca2fb7af8bfd692b7afbf4a8045b7ae6dbe9,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/bot/__init__.py,max,b2491cf4f8aeeb3a2154aedc984f6423825e6cee,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/bot/__main__.py,max,1a44909d894d7364b218ba3322fd2be883a7b06b,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/bot/album.py,max,7714ae6ecccbefc65e7dbced46277c5e2dee1499,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/bot/chat_turn.py,merge-needed,7dad5fd43db0fb1704521d096f63f399d691aecf,MAX and VK both have the file but the blobs differ by platform.
+app/bot/constants.py,merge-needed,651027189d90c7e8f7dd0ece8659d213e74254ad,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/demo_policy.py,tg,ac9e4ba9b6d1292356687f34c0d03e8faea3852e,"TG-only file, kept for demo or Telegram transport until later waves."
+app/bot/file_retry.py,merge-needed,4f8d2c1058874ca00801800609409ffcdd79d222,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/handlers/__init__.py,max,8ab91e54af294b667ac4894dc352a3f0201f934c,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/bot/handlers/assistants.py,merge-needed,52b7fad475a175172b0678498d39cf7d25d0d7d8,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/handlers/chat.py,merge-needed,28ce074cf69fb4b4f3a6501961d9f9e6e4ff7f61,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/handlers/commands.py,merge-needed,d34ec791e85d4683d6e35a016b429053edb83809,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/handlers/demo_pass.py,tg,482e42c7274140aff72cb08071e27b19ae8752ad,"TG-only file, kept for demo or Telegram transport until later waves."
+app/bot/handlers/media.py,merge-needed,8f9e61b29100932ae30010362f558c0094b2348d,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/handlers/memory.py,merge-needed,d91e167a4e0e3b3c2683ac7685e3c513057f383a,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/handlers/memory_files.py,merge-needed,38624385ecdaf18369c8642102dc8f21234aa78f,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/handlers/photo.py,max,1ba46e3286289c84000f7f2091c7cf0e663fe678,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/bot/handlers/presets.py,merge-needed,43d7b0b0b71f464e209038edfa40056a1bdc7e54,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/handlers/register.py,merge-needed,b97535612bd63a56beedf3f12031423f7e8573f1,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/handlers/settings.py,merge-needed,310b2845b89e37c5d37f97bcd9217568d5cc480a,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/handlers/topics.py,merge-needed,a1956a666401cc00a4810f17ded313a0dd7fa712,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/held_av.py,max,80d04793578feb4c22c542c1de6a1ceac7a3b7e5,MAX-only adapter or transport file.
+app/bot/history_prep.py,max,18d79497e222c04375d76866719187b504a17c18,MAX/VK split module absent from TG; MAX blob matches VK.
+app/bot/image_retry.py,merge-needed,94507213ffe6729597bc5254966c8b4f05759539,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/main.py,merge-needed,b57c76cb2d4376b87335b4349f42fa9e17957c9a,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/max_text.py,max,e313995ded14c0fad9a65736455fc6821605425d,MAX-only adapter or transport file.
+app/bot/middleware.py,merge-needed,94ca270464ed4bfa671bb9fd87598011fa623797,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/models.py,merge-needed,743808d01ea3e8959d8bf44159e71d58551828db,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/nav_screens.py,merge-needed,c28d4df1b578262caaa63eea4141c2ce1301e214,MAX and VK both have the file but the blobs differ by platform.
+app/bot/outbound_media.py,merge-needed,1bdc4ee54f0265d3cc4adf88965d494b1aff7a38,MAX and VK both have the file but the blobs differ by platform.
+app/bot/persona_header.py,merge-needed,f438ca0e22d997126a3fae1bc388a9fdaa9f4ef3,MAX and VK both have the file but the blobs differ by platform.
+app/bot/photo_flow.py,merge-needed,f731a119f3930b33ed10cf7fd8212a8e2e5fb14c,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/photo_pacer.py,max,a71cca67429f03a13d7796e65bd00e653ea044b3,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/bot/photo_router.py,max,eb005d668dee6d2ccc43980ecf584dc9cd74c4ef,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/bot/photo_routing.py,max,a4357555609ad9a963031ea22ff72e58aacd4b3c,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/bot/runtime.py,merge-needed,323fa0ae39e97b2d364c11da167181b5468cc945,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/screens/__init__.py,merge-needed,afcba8216b2da916f7e142de4f8d8c026a866d2f,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/screens/assistants.py,merge-needed,fc20313d44c70ff927edd1723ddc3c728bf9e7d5,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/screens/demo_fixtures.py,tg,36beea9b260b78e252e4730bd11c74e5741ec9be,"TG-only file, kept for demo or Telegram transport until later waves."
+app/bot/screens/demo_pass.py,tg,84e1c80864db8ec5bdfd7000b7e02bc6181c951b,"TG-only file, kept for demo or Telegram transport until later waves."
+app/bot/screens/draft.py,merge-needed,c93217b6ec8be3c83049236b5674aaba7744412f,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/screens/memory.py,merge-needed,4484ab62c5bf8619092adc3bd2a5af1bd70edfb9,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/screens/presets.py,merge-needed,f23b75a0d6d8db475a821c3bc3e659f8bc29df08,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/screens/settings.py,merge-needed,ab6e7062c3fb5638390bff5f6a7270d6553963f8,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/screens/topics.py,max,87455caf392be6958fbcc8c8af240358a74ca40b,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/bot/selection_notice.py,merge-needed,2a0cb421ffe1d696332be5d244f8870464300753,MAX and VK both have the file but the blobs differ by platform.
+app/bot/states.py,merge-needed,93f1ffb5fa2b473e869d15f006259fab90df69b7,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/telegram_format.py,tg,24a3285c078719d22f8df9c082ef9e7c2df57230,"TG-only file, kept for demo or Telegram transport until later waves."
+app/bot/telegram_text.py,tg,2ac64e5aa9d0b37a12ba3bb400a6614d09c88b25,"TG-only file, kept for demo or Telegram transport until later waves."
+app/bot/text_delivery.py,merge-needed,da46c1455f74337b10eb1f5ec9fac65aecd33b3f,MAX and VK both have the file but the blobs differ by platform.
+app/bot/transcript_delivery.py,merge-needed,089416d0d74850ac4d545350e254e6efc665d200,MAX and VK both have the file but the blobs differ by platform.
+app/bot/ui_chrome.py,merge-needed,2cf15466d976e8d4448584536d67ecee6d6d49a9,MAX and VK both have the file but the blobs differ by platform.
+app/bot/upload_flow.py,merge-needed,a53da78c2d342e90b10b223aa624f9454c637dfd,MAX and VK both have the file but the blobs differ by platform.
+app/bot/video_retry.py,merge-needed,00c1ca481d99bc8c18da66d12dfcbe3d178b1dcb,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/bot/vision_turn.py,merge-needed,664d23c6ed6c98fa7d7fe7cf1b72f8a0fbdbe7d4,MAX and VK both have the file but the blobs differ by platform.
+app/bot/vk_text.py,vk,f3ba76a2a7e6b25be5f359406a890bd7ea276eb0,VK-only adapter or transport file.
+app/infra/__init__.py,max,9c19ca2fb7af8bfd692b7afbf4a8045b7ae6dbe9,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/infra/access.py,merge-needed,0749ae8aa8deb4bfcd793fe9d50fcdf105fca1d3,"All three platforms differ; keep per-adapter sources, do not pick one blob."
+app/infra/circuit_breaker.py,max,ed857d863dc05d8565978ab2ca8ecac693866a64,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/infra/cost_tracker.py,merge-needed,b754b87afc4ee14c38d0798b8df049661a58dad1,MAX/VK canon for billing; TG demo hooks wait for the later demo wave.
+app/infra/db_url.py,max,a114b9769fceb9adecc7d01e7d1a36b0500bc1c8,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/infra/demo_pass.py,tg,4045af22ef0686851bd5ad0eef24e8429c094355,"TG-only file, kept for demo or Telegram transport until later waves."
+app/infra/demo_sandbox.py,tg,946ab9a1baca63871b5dd03c2efc96a8cc04ced7,"TG-only file, kept for demo or Telegram transport until later waves."
+app/infra/envparse.py,max,884f0c69c0ba8bc12ff6c5b6efd47e75f25167f6,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/infra/health_server.py,max,cce2fb908384b9eca25a73891cb63567d1e0e45c,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/infra/image_gate.py,max,2b205c0833b4a373d7d8075a6a5606ac5c9a40f2,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/infra/job_queue.py,merge-needed,014f7563441bc2d7e622fc3a57a737e8ea15f52c,Need TG memory queue error branch памяти restored on MAX/VK job_queue.
+app/infra/logging_setup.py,max,68322b6cb1208bc9e132004c01e11256ee771135,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/infra/metrics.py,merge-needed,53a6cdf3f8e69005cf89abb37aec085df481dd55,MAX/VK counters plus later demo metrics; VK also has vk_flood_retries.
+app/infra/rate_limiter.py,merge-needed,4fdcf1a01acbacc14c96d7508e257db60cd407cc,MAX/VK canon without demo tier; demo returns in a later wave.
+app/infra/redis_url.py,max,07dceec0e50aa91536cb23ad22a7b3df0e9259a0,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/infra/security.py,vk,c4ff730d4dc2f685090b43178ec713377f2efa4f,VK masks access_token= and vk1. keys in addition to URL passwords.
+app/infra/settings.py,merge-needed,3fc5a4664a5bc96738bc6c9ccfa2292ca4e0b407,Core env stays shared; platform token fields stay in adapters.
+app/infra/worker.py,max,893fb5b2126fd39b07b3a48b31519c6c642ba1b4,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/llm/__init__.py,max,9c19ca2fb7af8bfd692b7afbf4a8045b7ae6dbe9,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/llm/assist_ai.py,max,a75a704e803617d1000aab119114562b5d3fec9f,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/llm/audio_api.py,max,f96977e9170828c76a835edd08e4b581f355aad5,MAX/VK split module absent from TG; MAX blob matches VK.
+app/llm/builtin_tools.py,max,adef46b3123de2c2a99173ffef3dcb548f338371,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/llm/chat_billing.py,max,d6213ff6a1b9f753214c06d34bc491a1ee458aa9,MAX/VK split module absent from TG; MAX blob matches VK.
+app/llm/chat_delta.py,max,12eb9edf79b039c2e98ca7656d36faff7ee6944e,MAX/VK split module absent from TG; MAX blob matches VK.
+app/llm/chat_payload.py,max,e9617c20b5bf0fa0517ff1f63b976113070e828f,MAX/VK split module absent from TG; MAX blob matches VK.
+app/llm/chat_runtime.py,max,b73fdca302a9fc5284779e78dfae163e61e45100,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/llm/config.py,max,0a89b67aa8e73727bcb94b03da5cda0376c50df8,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/llm/context.py,max,023d51e17e3092abd8bcba1b75c81d0fdf97acd2,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/llm/errors.py,max,3356d233185bdf4e5b1a3011f52d6690cd40340d,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/llm/exchangerate.py,max,b4c41cdba63c7332eaed970ea5635fa61d58e84f,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/llm/image_ops.py,max,40c69bf421f65786f3ea3f4c61af2a39b85f1871,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/llm/image_scope.py,max,a3b2d7bccd9c8da7ef81193947dc0817940a92a7,MAX/VK split module absent from TG; MAX blob matches VK.
+app/llm/image_sizing.py,max,eec0edf2c2d976d0cbbd86174f8c43fb965cdef5,MAX/VK split module absent from TG; MAX blob matches VK.
+app/llm/image_tool.py,max,de83d121e3a36abe56023f749eb32cd7e69830f4,MAX/VK split module absent from TG; MAX blob matches VK.
+app/llm/media_api.py,max,83664d58d32a14f16b8007cece8522cad7207185,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/llm/media_call.py,max,47fd009c735ce64387b04d2a216dc9c842dca982,MAX/VK split module absent from TG; MAX blob matches VK.
+app/llm/media_cdn.py,max,0c6cad54c4aac62ff10ea1562967edf91e5504ca,MAX/VK split module absent from TG; MAX blob matches VK.
+app/llm/media_types.py,max,bc4667a01e673cfa17ef7b5e3ee47160ffc65357,MAX/VK split module absent from TG; MAX blob matches VK.
+app/llm/models_config.py,max,0d70ddae3cb243686c93a310ffea25459615bf16,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/llm/openweather.py,max,69050e0f2d684a4d8b4fc07fe8f2336b11178b7e,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/llm/polza_media.py,max,2a06909f20e65153ef7797b66a7225396d4e480f,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/llm/providers.py,max,f18ba0c0ad683ffc9ec2b1c647730a19791c69cc,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/llm/retry.py,max,13149749b412edd64d1d72ffc27aec401ddba88d,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/llm/search_tool.py,max,1355dac43347cd9c0cb8cded54f04dac7164afe1,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/llm/speechkit_tts.py,max,b546b982b453338e63dff2e5810a466d1110dd2b,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/llm/tooling.py,merge-needed,9a46f96f4e9d3556c3dc8cbbf0a9a8fcd69006d8,MAX/VK full registry; TG demo filter waits for the later demo wave.
+app/llm/transport.py,max,763e6b450c45ca7b59eda74a52184fd6d453b840,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/llm/video_api.py,max,112f6154132684e76423b3169b7e306338fe931f,MAX/VK split module absent from TG; MAX blob matches VK.
+app/llm/video_settings.py,max,da5740d1807652185d32be94a6688af432e1449d,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/llm/vision.py,merge-needed,9b5364f655256c7f364b4e64f9e59d653298f657,TG still imports aiogram; MAX/VK download paths diverged.
+app/max/__init__.py,max,117879922a852e4cb55de14366e9d55787a5dfbf,MAX-only adapter or transport file.
+app/max/client.py,max,9c655a774103be441b4c6bad322327e09456f1fa,MAX-only adapter or transport file.
+app/max/dispatcher.py,max,56a0cdd3688765b5e58ceb2a78f0db52f86dc395,MAX-only adapter or transport file.
+app/max/errors.py,max,111eb361a4255caca3648abb643ff13f3404136f,MAX-only adapter or transport file.
+app/max/filters.py,max,a659185ac57e10ed3052b6a7aab035cb36cb0a73,MAX-only adapter or transport file.
+app/max/formatting.py,max,ec5c100db0852b981707428c50142f70b8d39ec8,MAX-only adapter or transport file.
+app/max/fsm.py,max,500cbb203df4e098cf5994fdf18a5662e37b769a,MAX-only adapter or transport file.
+app/max/sslutil.py,max,2c167e859ced1da4cb7005587a9c6cb750eab836,MAX-only adapter or transport file.
+app/max/types.py,max,a45fca33fb85db35ec195aa9f2474fdce442f664,MAX-only adapter or transport file.
+app/max/webhook.py,max,1ad41d47766a05c90312cd43fc93408bae6f7eb0,MAX-only adapter or transport file.
+app/media/__init__.py,max,9c19ca2fb7af8bfd692b7afbf4a8045b7ae6dbe9,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/media/file_magic.py,max,b3967c575e0a62db5d1e8198bc62ee5796f70aeb,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/media/media_tools.py,merge-needed,86961cefe71a46659fab295597b8276b7b0a77c5,Three-way media tools merge; VK remember_recent_media decided in media merge.
+app/media/media_utils.py,merge-needed,98c2508d252a0be73413f1700f405663e721a293,Three-way media utils diverge on image fit and STT chunk limits.
+app/media/upload_server.py,max,ad3eb3da46572cb1bb7426495f7dda0502d03ce3,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/memory/__init__.py,max,7bbade8fcac10eccb56c69ce34276e0f1b6f3178,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/memory/chunking.py,max,2ea0f122a15246f15f2c4e3c394728a3f2c72d30,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/memory/cleanup.py,max,be7c37986b4dd6cafa743d82c7fbef1891dcaefc,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/memory/embeddings.py,vk,31fd0add33670c5d5d17542815a83170ff7004b8,VK uses longer 429 backoff for embeddings than TG and MAX.
+app/memory/extract_jobs.py,max,55d3bd37f6a6e911ac8be62a31d9486d6b3268f8,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/memory/extractor.py,merge-needed,1c7c5fe76f7dc21b086670f84882dddc3879660f,Need TG chat phrase Запомни on top of MAX/VK extractor.
+app/memory/file_errors.py,max,89275314a40dd4cfeacadbf79e9440a66a526186,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/memory/file_facts.py,max,e4a908107e7174f04a8726529e9567eda934301a,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/memory/file_storage.py,max,7220154b08e6bb436b0eb2bca50c79a3c42bf998,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/memory/ingest.py,max,565384f07892f330dd6f93300ab1695d6a512e04,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/memory/migrate.py,max,8581eacc0318a150f0e58405c23673f74297c57e,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/memory/notices.py,max,d58c632eb8f028f034964784ff0f4b627933eded,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/memory/parse.py,max,10b29717b802272ef9e43d90d273598ac8d4bd8d,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/memory/rerank.py,max,966a5492fb71d27bab02f5a053488d29a0b1c50b,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/memory/retrieve.py,merge-needed,97fc9dfbae1856f38bf4ab3e498acc0a72293413,Need TG pinned explicit facts on top of MAX/VK retrieve.
+app/memory/save_flow.py,max,eb961559c38c93a70e2648eea774fd4372cef27c,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/memory/save_offer.py,merge-needed,f0d80979e89be3e6d203c379d4944d3ee03938ed,Keyboard construction must move to core DTOs; VK factory is reference only.
+app/memory/search.py,max,593e55e8c0f089e4f3a4afc79c569b10657834ab,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/memory/search_tool.py,merge-needed,7a2b5d3ee287d632e2a56e06ba5ef41c316531b0,Need TG search_memory facts together with MAX/VK file search.
+app/memory/storage.py,max,7b707542cc8e72e849ab742fb4a050efc5f2cf28,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/memory/turn_budget.py,max,e3249f568e071d029b766e61571f4e6a6ced66a9,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/memory/vision.py,max,e3862ed9f38fab818e233f5e832cc601d49f29e6,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/python_version.py,max,700394bda44bfd9819129474622a202d0d832954,MAX/VK split module absent from TG; MAX blob matches VK.
+app/storage/__init__.py,max,9c19ca2fb7af8bfd692b7afbf4a8045b7ae6dbe9,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/storage/assistant_presets.py,max,b61ffdb1f1044cc896e19aca255578d1be26f696,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/storage/assistant_storage.py,merge-needed,6408741d6e3bf77c47fc486fb1146bdd694b3ba6,Need TG prompt promise that remembered facts apply across topics.
+app/storage/file_delivery.py,max,46d2311af604d660e53c1017f442fc1eea01287a,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/storage/image_delivery.py,max,c3161d50bda17d64168ee0c161400ad8d34d4171,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/storage/message_trim.py,max,0fd1bb2a7eefba6163f1f8471b80416215b85415,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/storage/pending_media.py,max,a9deab3adf0849990ccbb5384a962ae899368bd6,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/storage/persona_icons.py,max,cf7f6c622e66d787a290987271772ce6af273da2,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/storage/redis_await.py,max,1c0de912a9e8bb88d04057c3963e14a4c2aa2903,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/storage/redis_config.py,max,3e3c584b435225caad67a1e926cf9ab74a9ac7bc,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/storage/s3_endpoint.py,max,649b6fbf472989db6cd165eac110b3d64fc30b62,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/storage/s3_storage.py,max,31501ea2bd0defd2547d9fff7ce3c35ef610ae60,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/storage/topic_history.py,max,fed5b13261af3ac8a6f8b6dadc5735c35fe83f21,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/storage/upload_sessions.py,max,cc48ab5252fbcfcca503369ef676c52185b8a684,"MAX and VK share the blob; TG differs, so MAX is the product canon."
+app/storage/video_delivery.py,max,5bc46462f0c441353274980094e301cfe1df7072,"Byte-identical in TG, MAX and VK; MAX is the working canon."
+app/vk/__init__.py,vk,89b8fb23f4026b8b64334ded4d1dd3966dea464d,VK-only adapter or transport file.
+app/vk/client.py,vk,2ee37f03dc26d0c406d8af82e0104205887c39b6,VK-only adapter or transport file.
+app/vk/dispatcher.py,vk,622c229c8de6c05c8b9716be565fb4aa2f0eb1cf,VK-only adapter or transport file.
+app/vk/errors.py,vk,857342b9e1adcb0916a35c44c30a9d346384b527,VK-only adapter or transport file.
+app/vk/filters.py,vk,a659185ac57e10ed3052b6a7aab035cb36cb0a73,VK-only adapter or transport file.
+app/vk/formatting.py,vk,3b8f864efc92f2fc39849a49771ffa352ae3e0c5,VK-only adapter or transport file.
+app/vk/fsm.py,vk,500cbb203df4e098cf5994fdf18a5662e37b769a,VK-only adapter or transport file.
+app/vk/plain.py,vk,e31bc6acae5cbf82928ba70687d695311b45a36c,VK-only adapter or transport file.
+app/vk/polling.py,vk,179bd9fe6ccafa8bd4f459164fc3993cc5a4dcd9,VK-only adapter or transport file.
+app/vk/sslutil.py,vk,bacdfb2fdd2229ce73512ed7eba50d846dfe6044,VK-only adapter or transport file.
+app/vk/types.py,vk,5ae9ecd7045d2e19e856f8fe2d9eaabc0287f9d1,VK-only adapter or transport file.
+app/vk/uploads.py,vk,4318a4f6e3dce5943b62f5017e45961984fea22f,VK-only adapter or transport file.
+app/vk/webhook.py,vk,0de569834211e259880acc2bd153cbda7dcbb6a3,VK-only adapter or transport file.

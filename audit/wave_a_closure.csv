@@ -1,0 +1,789 @@
+path,imports_internal,target_in_wave_a,target_divergence,proposed_cut,note
+app/__init__.py,,,,,no internal imports
+app/bot/album.py,app/infra/access.py,no,all-differ,port,transitive
+app/bot/album.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/bot/album.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/bot/album.py,app/infra/settings.py,no,all-differ,port,"direct; lines 26,32,38"
+app/bot/photo_router.py,app/bot/__init__.py,no,MAX=VK≠TG,defer,transitive; package init
+app/bot/photo_router.py,app/bot/album.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/bot/chat_turn.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/bot/constants.py,no,all-differ,defer,transitive; re-export hub
+app/bot/photo_router.py,app/bot/file_retry.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/handlers/__init__.py,no,identical,defer,transitive; package init
+app/bot/photo_router.py,app/bot/handlers/assistants.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/handlers/chat.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/handlers/commands.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/handlers/media.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/handlers/memory.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/handlers/memory_files.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/handlers/photo.py,no,MAX=VK≠TG,defer,transitive
+app/bot/photo_router.py,app/bot/handlers/presets.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/handlers/register.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/handlers/settings.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/handlers/topics.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/held_av.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/bot/history_prep.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/bot/image_retry.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/main.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/max_text.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/bot/middleware.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/models.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/nav_screens.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/bot/outbound_media.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/bot/persona_header.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/bot/photo_flow.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/photo_pacer.py,no,identical,defer,transitive
+app/bot/photo_router.py,app/bot/photo_routing.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/bot/runtime.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/screens/__init__.py,no,all-differ,defer,transitive; package init
+app/bot/photo_router.py,app/bot/screens/assistants.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/screens/draft.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/screens/memory.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/screens/presets.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/screens/settings.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/screens/topics.py,no,MAX=VK≠TG,defer,transitive
+app/bot/photo_router.py,app/bot/selection_notice.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/bot/states.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/text_delivery.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/bot/transcript_delivery.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/bot/ui_chrome.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/bot/upload_flow.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/bot/video_retry.py,no,all-differ,defer,transitive
+app/bot/photo_router.py,app/bot/vision_turn.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/infra/access.py,no,all-differ,port,transitive
+app/bot/photo_router.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/infra/health_server.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/infra/image_gate.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/infra/logging_setup.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/infra/metrics.py,no,all-differ,port,transitive
+app/bot/photo_router.py,app/infra/rate_limiter.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/bot/photo_router.py,app/infra/settings.py,no,all-differ,port,transitive
+app/bot/photo_router.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/bot/photo_router.py,app/llm/assist_ai.py,no,MAX=VK≠TG,port,direct; lines 12
+app/bot/photo_router.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/llm/builtin_tools.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/llm/chat_billing.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/llm/chat_delta.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/llm/chat_payload.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/llm/chat_runtime.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/llm/context.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/llm/errors.py,yes,identical,pull-in,direct; lines 13
+app/bot/photo_router.py,app/llm/exchangerate.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/llm/image_ops.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/llm/image_scope.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/llm/image_sizing.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/llm/image_tool.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/llm/media_api.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/llm/media_call.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/llm/media_types.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/llm/retry.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/llm/search_tool.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/llm/tooling.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/llm/video_api.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/llm/video_settings.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/llm/vision.py,no,all-differ,port,direct; lines 14
+app/bot/photo_router.py,app/max/client.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/max/dispatcher.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/max/errors.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/max/filters.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/max/formatting.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/max/fsm.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/max/sslutil.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/max/types.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/max/webhook.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/media/file_magic.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/media/media_tools.py,no,all-differ,port,transitive
+app/bot/photo_router.py,app/media/media_utils.py,no,all-differ,port,transitive
+app/bot/photo_router.py,app/media/upload_server.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/memory/chunking.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/memory/cleanup.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/memory/embeddings.py,no,TG=MAX≠VK,port,transitive
+app/bot/photo_router.py,app/memory/extract_jobs.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/memory/extractor.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/memory/file_errors.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/memory/file_facts.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/memory/file_storage.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/memory/ingest.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/memory/migrate.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/memory/notices.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/memory/parse.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/memory/rerank.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/memory/retrieve.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/memory/save_flow.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/memory/save_offer.py,no,all-differ,port,transitive
+app/bot/photo_router.py,app/memory/search.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/memory/search_tool.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/memory/storage.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/memory/turn_budget.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/memory/vision.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/python_version.py,no,absent,defer,transitive
+app/bot/photo_router.py,app/storage/assistant_presets.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/storage/assistant_storage.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/storage/file_delivery.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/storage/image_delivery.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/storage/message_trim.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/storage/pending_media.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/storage/persona_icons.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/storage/redis_await.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/storage/redis_config.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/storage/s3_endpoint.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/storage/s3_storage.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/storage/topic_history.py,yes,identical,pull-in,transitive
+app/bot/photo_router.py,app/storage/upload_sessions.py,no,MAX=VK≠TG,port,transitive
+app/bot/photo_router.py,app/storage/video_delivery.py,yes,identical,pull-in,transitive
+app/bot/photo_routing.py,,,,,no internal imports
+app/infra/__init__.py,,,,,no internal imports
+app/infra/db_url.py,,,,,no internal imports
+app/infra/envparse.py,app/infra/access.py,no,all-differ,port,direct; lines 43
+app/infra/envparse.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/infra/envparse.py,app/infra/settings.py,no,all-differ,port,"direct; lines 12,26"
+app/infra/image_gate.py,app/infra/access.py,no,all-differ,port,transitive
+app/infra/image_gate.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/infra/image_gate.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,transitive
+app/infra/image_gate.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/infra/image_gate.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/infra/image_gate.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/infra/image_gate.py,app/infra/metrics.py,no,all-differ,port,transitive
+app/infra/image_gate.py,app/infra/rate_limiter.py,no,MAX=VK≠TG,port,direct; lines 14
+app/infra/image_gate.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/infra/image_gate.py,app/infra/settings.py,no,all-differ,port,transitive
+app/infra/image_gate.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/infra/image_gate.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/infra/image_gate.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/infra/image_gate.py,app/llm/errors.py,yes,identical,pull-in,transitive
+app/infra/image_gate.py,app/llm/media_api.py,no,MAX=VK≠TG,port,transitive
+app/infra/image_gate.py,app/llm/media_call.py,no,absent,defer,transitive
+app/infra/image_gate.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/infra/image_gate.py,app/llm/media_types.py,no,absent,defer,transitive
+app/infra/image_gate.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/infra/image_gate.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/infra/image_gate.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/infra/image_gate.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/infra/image_gate.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/infra/image_gate.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/infra/image_gate.py,app/llm/video_api.py,no,absent,defer,transitive
+app/infra/logging_setup.py,,,,,no internal imports
+app/infra/redis_url.py,,,,,no internal imports
+app/llm/__init__.py,,,,,no internal imports
+app/llm/builtin_tools.py,app/infra/access.py,no,all-differ,port,transitive
+app/llm/builtin_tools.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/llm/builtin_tools.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,transitive
+app/llm/builtin_tools.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/llm/builtin_tools.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/llm/builtin_tools.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/llm/builtin_tools.py,app/infra/metrics.py,no,all-differ,port,transitive
+app/llm/builtin_tools.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/llm/builtin_tools.py,app/infra/settings.py,no,all-differ,port,transitive
+app/llm/builtin_tools.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/llm/builtin_tools.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/llm/builtin_tools.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/llm/builtin_tools.py,app/llm/errors.py,yes,identical,pull-in,transitive
+app/llm/builtin_tools.py,app/llm/exchangerate.py,yes,identical,pull-in,direct; lines 13
+app/llm/builtin_tools.py,app/llm/media_api.py,no,MAX=VK≠TG,port,transitive
+app/llm/builtin_tools.py,app/llm/media_call.py,no,absent,defer,transitive
+app/llm/builtin_tools.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/llm/builtin_tools.py,app/llm/media_types.py,no,absent,defer,transitive
+app/llm/builtin_tools.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/llm/builtin_tools.py,app/llm/openweather.py,no,MAX=VK≠TG,port,"direct; lines 14,680"
+app/llm/builtin_tools.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/llm/builtin_tools.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/llm/builtin_tools.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/llm/builtin_tools.py,app/llm/tooling.py,no,MAX=VK≠TG,port,direct; lines 21
+app/llm/builtin_tools.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/llm/builtin_tools.py,app/llm/video_api.py,no,absent,defer,transitive
+app/llm/config.py,app/infra/access.py,no,all-differ,port,transitive
+app/llm/config.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/llm/config.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,transitive
+app/llm/config.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/llm/config.py,app/infra/envparse.py,yes,identical,pull-in,direct; lines 143
+app/llm/config.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/llm/config.py,app/infra/metrics.py,no,all-differ,port,transitive
+app/llm/config.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/llm/config.py,app/infra/settings.py,no,all-differ,port,"direct; lines 10,11"
+app/llm/config.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/llm/config.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/llm/config.py,app/llm/errors.py,yes,identical,pull-in,transitive
+app/llm/config.py,app/llm/media_api.py,no,MAX=VK≠TG,port,direct; lines 157
+app/llm/config.py,app/llm/media_call.py,no,absent,defer,transitive
+app/llm/config.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/llm/config.py,app/llm/media_types.py,no,absent,defer,transitive
+app/llm/config.py,app/llm/models_config.py,yes,identical,pull-in,direct; lines 12
+app/llm/config.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/llm/config.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/llm/config.py,app/llm/providers.py,yes,identical,pull-in,"direct; lines 17,122,162"
+app/llm/config.py,app/llm/speechkit_tts.py,yes,identical,pull-in,direct; lines 153
+app/llm/config.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/llm/config.py,app/llm/video_api.py,no,absent,defer,transitive
+app/llm/errors.py,,,,,no internal imports
+app/llm/exchangerate.py,app/infra/access.py,no,all-differ,port,transitive
+app/llm/exchangerate.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,direct; lines 13
+app/llm/exchangerate.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,transitive
+app/llm/exchangerate.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/llm/exchangerate.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/llm/exchangerate.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/llm/exchangerate.py,app/infra/metrics.py,no,all-differ,port,direct; lines 18
+app/llm/exchangerate.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/llm/exchangerate.py,app/infra/settings.py,no,all-differ,port,transitive
+app/llm/exchangerate.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/llm/exchangerate.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/llm/exchangerate.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/llm/exchangerate.py,app/llm/errors.py,yes,identical,pull-in,transitive
+app/llm/exchangerate.py,app/llm/media_api.py,no,MAX=VK≠TG,port,transitive
+app/llm/exchangerate.py,app/llm/media_call.py,no,absent,defer,transitive
+app/llm/exchangerate.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/llm/exchangerate.py,app/llm/media_types.py,no,absent,defer,transitive
+app/llm/exchangerate.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/llm/exchangerate.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/llm/exchangerate.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/llm/exchangerate.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/llm/exchangerate.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/llm/exchangerate.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/llm/exchangerate.py,app/llm/video_api.py,no,absent,defer,transitive
+app/llm/models_config.py,app/infra/access.py,no,all-differ,port,transitive
+app/llm/models_config.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/llm/models_config.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/llm/models_config.py,app/infra/settings.py,no,all-differ,port,"direct; lines 103,111,119"
+app/llm/providers.py,app/infra/access.py,no,all-differ,port,direct; lines 23
+app/llm/providers.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/llm/providers.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/llm/providers.py,app/infra/settings.py,no,all-differ,port,direct; lines 10
+app/llm/retry.py,,,,,no internal imports
+app/llm/speechkit_tts.py,app/infra/access.py,no,all-differ,port,transitive
+app/llm/speechkit_tts.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/llm/speechkit_tts.py,app/infra/envparse.py,yes,identical,pull-in,direct; lines 85
+app/llm/speechkit_tts.py,app/infra/settings.py,no,all-differ,port,direct; lines 86
+app/llm/video_settings.py,,,,,no internal imports
+app/media/__init__.py,,,,,no internal imports
+app/media/file_magic.py,app/media/media_utils.py,no,all-differ,port,direct; lines 17
+app/memory/__init__.py,,,,,no internal imports
+app/memory/chunking.py,,,,,no internal imports
+app/memory/cleanup.py,app/infra/access.py,no,all-differ,port,transitive
+app/memory/cleanup.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/memory/cleanup.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,"direct; lines 42,64"
+app/memory/cleanup.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/memory/cleanup.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/memory/cleanup.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/memory/cleanup.py,app/infra/metrics.py,no,all-differ,port,direct; lines 17
+app/memory/cleanup.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/memory/cleanup.py,app/infra/settings.py,no,all-differ,port,direct; lines 18
+app/memory/cleanup.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/memory/cleanup.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/memory/cleanup.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/memory/cleanup.py,app/llm/errors.py,yes,identical,pull-in,transitive
+app/memory/cleanup.py,app/llm/media_api.py,no,MAX=VK≠TG,port,transitive
+app/memory/cleanup.py,app/llm/media_call.py,no,absent,defer,transitive
+app/memory/cleanup.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/memory/cleanup.py,app/llm/media_types.py,no,absent,defer,transitive
+app/memory/cleanup.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/memory/cleanup.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/memory/cleanup.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/memory/cleanup.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/memory/cleanup.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/memory/cleanup.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/memory/cleanup.py,app/llm/video_api.py,no,absent,defer,transitive
+app/memory/cleanup.py,app/memory/file_storage.py,yes,identical,pull-in,direct; lines 19
+app/memory/cleanup.py,app/memory/migrate.py,yes,identical,pull-in,transitive
+app/memory/cleanup.py,app/memory/storage.py,yes,identical,pull-in,direct; lines 20
+app/memory/file_errors.py,,,,,no internal imports
+app/memory/file_storage.py,app/infra/access.py,no,all-differ,port,transitive
+app/memory/file_storage.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/memory/file_storage.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,transitive
+app/memory/file_storage.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/memory/file_storage.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/memory/file_storage.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/memory/file_storage.py,app/infra/metrics.py,no,all-differ,port,direct; lines 533
+app/memory/file_storage.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/memory/file_storage.py,app/infra/settings.py,no,all-differ,port,direct; lines 1106
+app/memory/file_storage.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/memory/file_storage.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/memory/file_storage.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/memory/file_storage.py,app/llm/errors.py,yes,identical,pull-in,transitive
+app/memory/file_storage.py,app/llm/media_api.py,no,MAX=VK≠TG,port,transitive
+app/memory/file_storage.py,app/llm/media_call.py,no,absent,defer,transitive
+app/memory/file_storage.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/memory/file_storage.py,app/llm/media_types.py,no,absent,defer,transitive
+app/memory/file_storage.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/memory/file_storage.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/memory/file_storage.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/memory/file_storage.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/memory/file_storage.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/memory/file_storage.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/memory/file_storage.py,app/llm/video_api.py,no,absent,defer,transitive
+app/memory/file_storage.py,app/memory/migrate.py,yes,identical,pull-in,transitive
+app/memory/file_storage.py,app/memory/storage.py,yes,identical,pull-in,"direct; lines 22,25,1082,1099"
+app/memory/migrate.py,,,,,no internal imports
+app/memory/notices.py,app/bot/__init__.py,no,MAX=VK≠TG,defer,transitive; package init
+app/memory/notices.py,app/bot/album.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/bot/chat_turn.py,no,absent,defer,transitive
+app/memory/notices.py,app/bot/constants.py,no,all-differ,defer,transitive; re-export hub
+app/memory/notices.py,app/bot/file_retry.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/handlers/__init__.py,no,identical,defer,transitive; package init
+app/memory/notices.py,app/bot/handlers/assistants.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/handlers/chat.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/handlers/commands.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/handlers/media.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/handlers/memory.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/handlers/memory_files.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/handlers/photo.py,no,MAX=VK≠TG,defer,transitive
+app/memory/notices.py,app/bot/handlers/presets.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/handlers/register.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/handlers/settings.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/handlers/topics.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/held_av.py,no,absent,defer,transitive
+app/memory/notices.py,app/bot/history_prep.py,no,absent,defer,transitive
+app/memory/notices.py,app/bot/image_retry.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/main.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/max_text.py,no,absent,defer,transitive
+app/memory/notices.py,app/bot/middleware.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/models.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/nav_screens.py,no,absent,defer,transitive
+app/memory/notices.py,app/bot/outbound_media.py,no,absent,defer,transitive
+app/memory/notices.py,app/bot/persona_header.py,no,absent,defer,transitive
+app/memory/notices.py,app/bot/photo_flow.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/photo_pacer.py,no,identical,defer,transitive
+app/memory/notices.py,app/bot/photo_router.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/bot/photo_routing.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/bot/runtime.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/screens/__init__.py,no,all-differ,defer,transitive; package init
+app/memory/notices.py,app/bot/screens/assistants.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/screens/draft.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/screens/memory.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/screens/presets.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/screens/settings.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/screens/topics.py,no,MAX=VK≠TG,defer,transitive
+app/memory/notices.py,app/bot/selection_notice.py,no,absent,defer,transitive
+app/memory/notices.py,app/bot/states.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/text_delivery.py,no,absent,defer,transitive
+app/memory/notices.py,app/bot/transcript_delivery.py,no,absent,defer,transitive
+app/memory/notices.py,app/bot/ui_chrome.py,no,absent,defer,transitive
+app/memory/notices.py,app/bot/upload_flow.py,no,absent,defer,transitive
+app/memory/notices.py,app/bot/video_retry.py,no,all-differ,defer,transitive
+app/memory/notices.py,app/bot/vision_turn.py,no,absent,defer,transitive
+app/memory/notices.py,app/infra/access.py,no,all-differ,port,transitive
+app/memory/notices.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/infra/health_server.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/infra/image_gate.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/infra/logging_setup.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/infra/metrics.py,no,all-differ,port,transitive
+app/memory/notices.py,app/infra/rate_limiter.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/memory/notices.py,app/infra/settings.py,no,all-differ,port,transitive
+app/memory/notices.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/memory/notices.py,app/llm/assist_ai.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/memory/notices.py,app/llm/builtin_tools.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/llm/chat_billing.py,no,absent,defer,transitive
+app/memory/notices.py,app/llm/chat_delta.py,no,absent,defer,transitive
+app/memory/notices.py,app/llm/chat_payload.py,no,absent,defer,transitive
+app/memory/notices.py,app/llm/chat_runtime.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/llm/context.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/llm/errors.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/llm/exchangerate.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/llm/image_ops.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/llm/image_scope.py,no,absent,defer,transitive
+app/memory/notices.py,app/llm/image_sizing.py,no,absent,defer,transitive
+app/memory/notices.py,app/llm/image_tool.py,no,absent,defer,transitive
+app/memory/notices.py,app/llm/media_api.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/llm/media_call.py,no,absent,defer,transitive
+app/memory/notices.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/memory/notices.py,app/llm/media_types.py,no,absent,defer,transitive
+app/memory/notices.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/llm/retry.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/llm/search_tool.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/llm/tooling.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/llm/video_api.py,no,absent,defer,transitive
+app/memory/notices.py,app/llm/video_settings.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/llm/vision.py,no,all-differ,port,transitive
+app/memory/notices.py,app/max/client.py,no,absent,defer,transitive
+app/memory/notices.py,app/max/dispatcher.py,no,absent,defer,transitive
+app/memory/notices.py,app/max/errors.py,no,absent,defer,transitive
+app/memory/notices.py,app/max/filters.py,no,absent,defer,transitive
+app/memory/notices.py,app/max/formatting.py,no,absent,defer,transitive
+app/memory/notices.py,app/max/fsm.py,no,absent,defer,transitive
+app/memory/notices.py,app/max/sslutil.py,no,absent,defer,transitive
+app/memory/notices.py,app/max/types.py,no,absent,defer,transitive
+app/memory/notices.py,app/max/webhook.py,no,absent,defer,transitive
+app/memory/notices.py,app/media/file_magic.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/media/media_tools.py,no,all-differ,port,transitive
+app/memory/notices.py,app/media/media_utils.py,no,all-differ,port,transitive
+app/memory/notices.py,app/media/upload_server.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/memory/chunking.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/memory/cleanup.py,yes,identical,pull-in,direct; lines 15
+app/memory/notices.py,app/memory/embeddings.py,no,TG=MAX≠VK,port,transitive
+app/memory/notices.py,app/memory/extract_jobs.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/memory/extractor.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/memory/file_errors.py,yes,identical,pull-in,direct; lines 16
+app/memory/notices.py,app/memory/file_facts.py,no,MAX=VK≠TG,port,direct; lines 103
+app/memory/notices.py,app/memory/file_storage.py,yes,identical,pull-in,direct; lines 17
+app/memory/notices.py,app/memory/ingest.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/memory/migrate.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/memory/parse.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/memory/rerank.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/memory/retrieve.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/memory/save_flow.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/memory/save_offer.py,no,all-differ,port,transitive
+app/memory/notices.py,app/memory/search.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/memory/search_tool.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/memory/storage.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/memory/turn_budget.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/memory/vision.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/python_version.py,no,absent,defer,transitive
+app/memory/notices.py,app/storage/assistant_presets.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/storage/assistant_storage.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/storage/file_delivery.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/storage/image_delivery.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/storage/message_trim.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/storage/pending_media.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/storage/persona_icons.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/storage/redis_await.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/storage/redis_config.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/storage/s3_endpoint.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/storage/s3_storage.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/storage/topic_history.py,yes,identical,pull-in,transitive
+app/memory/notices.py,app/storage/upload_sessions.py,no,MAX=VK≠TG,port,transitive
+app/memory/notices.py,app/storage/video_delivery.py,yes,identical,pull-in,transitive
+app/memory/parse.py,,,,,no internal imports
+app/memory/rerank.py,app/infra/access.py,no,all-differ,port,transitive
+app/memory/rerank.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/memory/rerank.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,direct; lines 16
+app/memory/rerank.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/memory/rerank.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/memory/rerank.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/memory/rerank.py,app/infra/metrics.py,no,all-differ,port,direct; lines 22
+app/memory/rerank.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/memory/rerank.py,app/infra/settings.py,no,all-differ,port,direct; lines 23
+app/memory/rerank.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/memory/rerank.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/memory/rerank.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/memory/rerank.py,app/llm/errors.py,yes,identical,pull-in,transitive
+app/memory/rerank.py,app/llm/media_api.py,no,MAX=VK≠TG,port,transitive
+app/memory/rerank.py,app/llm/media_call.py,no,absent,defer,transitive
+app/memory/rerank.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/memory/rerank.py,app/llm/media_types.py,no,absent,defer,transitive
+app/memory/rerank.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/memory/rerank.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/memory/rerank.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/memory/rerank.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/memory/rerank.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/memory/rerank.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/memory/rerank.py,app/llm/video_api.py,no,absent,defer,transitive
+app/memory/rerank.py,app/memory/file_storage.py,yes,identical,pull-in,direct; lines 24
+app/memory/rerank.py,app/memory/migrate.py,yes,identical,pull-in,transitive
+app/memory/rerank.py,app/memory/storage.py,yes,identical,pull-in,transitive
+app/memory/search.py,app/infra/access.py,no,all-differ,port,transitive
+app/memory/search.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/memory/search.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,transitive
+app/memory/search.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/memory/search.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/memory/search.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/memory/search.py,app/infra/metrics.py,no,all-differ,port,direct; lines 16
+app/memory/search.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/memory/search.py,app/infra/settings.py,no,all-differ,port,direct; lines 17
+app/memory/search.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/memory/search.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/memory/search.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/memory/search.py,app/llm/errors.py,yes,identical,pull-in,transitive
+app/memory/search.py,app/llm/media_api.py,no,MAX=VK≠TG,port,transitive
+app/memory/search.py,app/llm/media_call.py,no,absent,defer,transitive
+app/memory/search.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/memory/search.py,app/llm/media_types.py,no,absent,defer,transitive
+app/memory/search.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/memory/search.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/memory/search.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/memory/search.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/memory/search.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/memory/search.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/memory/search.py,app/llm/video_api.py,no,absent,defer,transitive
+app/memory/search.py,app/memory/file_storage.py,yes,identical,pull-in,direct; lines 18
+app/memory/search.py,app/memory/migrate.py,yes,identical,pull-in,transitive
+app/memory/search.py,app/memory/rerank.py,yes,identical,pull-in,direct; lines 124
+app/memory/search.py,app/memory/storage.py,yes,identical,pull-in,transitive
+app/memory/search.py,app/memory/turn_budget.py,yes,identical,pull-in,direct; lines 19
+app/memory/storage.py,app/infra/access.py,no,all-differ,port,transitive
+app/memory/storage.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/memory/storage.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,transitive
+app/memory/storage.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/memory/storage.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/memory/storage.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/memory/storage.py,app/infra/metrics.py,no,all-differ,port,direct; lines 152
+app/memory/storage.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/memory/storage.py,app/infra/settings.py,no,all-differ,port,direct; lines 659
+app/memory/storage.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/memory/storage.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/memory/storage.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/memory/storage.py,app/llm/errors.py,yes,identical,pull-in,transitive
+app/memory/storage.py,app/llm/media_api.py,no,MAX=VK≠TG,port,transitive
+app/memory/storage.py,app/llm/media_call.py,no,absent,defer,transitive
+app/memory/storage.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/memory/storage.py,app/llm/media_types.py,no,absent,defer,transitive
+app/memory/storage.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/memory/storage.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/memory/storage.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/memory/storage.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/memory/storage.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/memory/storage.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/memory/storage.py,app/llm/video_api.py,no,absent,defer,transitive
+app/memory/storage.py,app/memory/migrate.py,yes,identical,pull-in,direct; lines 677
+app/memory/turn_budget.py,,,,,no internal imports
+app/memory/vision.py,app/bot/__init__.py,no,MAX=VK≠TG,defer,transitive; package init
+app/memory/vision.py,app/bot/album.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/bot/chat_turn.py,no,absent,defer,transitive
+app/memory/vision.py,app/bot/constants.py,no,all-differ,defer,transitive; re-export hub
+app/memory/vision.py,app/bot/file_retry.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/handlers/__init__.py,no,identical,defer,transitive; package init
+app/memory/vision.py,app/bot/handlers/assistants.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/handlers/chat.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/handlers/commands.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/handlers/media.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/handlers/memory.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/handlers/memory_files.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/handlers/photo.py,no,MAX=VK≠TG,defer,transitive
+app/memory/vision.py,app/bot/handlers/presets.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/handlers/register.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/handlers/settings.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/handlers/topics.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/held_av.py,no,absent,defer,transitive
+app/memory/vision.py,app/bot/history_prep.py,no,absent,defer,transitive
+app/memory/vision.py,app/bot/image_retry.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/main.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/max_text.py,no,absent,defer,transitive
+app/memory/vision.py,app/bot/middleware.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/models.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/nav_screens.py,no,absent,defer,transitive
+app/memory/vision.py,app/bot/outbound_media.py,no,absent,defer,transitive
+app/memory/vision.py,app/bot/persona_header.py,no,absent,defer,transitive
+app/memory/vision.py,app/bot/photo_flow.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/photo_pacer.py,no,identical,defer,transitive
+app/memory/vision.py,app/bot/photo_router.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/bot/photo_routing.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/bot/runtime.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/screens/__init__.py,no,all-differ,defer,transitive; package init
+app/memory/vision.py,app/bot/screens/assistants.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/screens/draft.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/screens/memory.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/screens/presets.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/screens/settings.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/screens/topics.py,no,MAX=VK≠TG,defer,transitive
+app/memory/vision.py,app/bot/selection_notice.py,no,absent,defer,transitive
+app/memory/vision.py,app/bot/states.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/text_delivery.py,no,absent,defer,transitive
+app/memory/vision.py,app/bot/transcript_delivery.py,no,absent,defer,transitive
+app/memory/vision.py,app/bot/ui_chrome.py,no,absent,defer,transitive
+app/memory/vision.py,app/bot/upload_flow.py,no,absent,defer,transitive
+app/memory/vision.py,app/bot/video_retry.py,no,all-differ,defer,transitive
+app/memory/vision.py,app/bot/vision_turn.py,no,absent,defer,transitive
+app/memory/vision.py,app/infra/access.py,no,all-differ,port,transitive
+app/memory/vision.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,direct; lines 13
+app/memory/vision.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/infra/health_server.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/infra/image_gate.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/infra/logging_setup.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/infra/metrics.py,no,all-differ,port,transitive
+app/memory/vision.py,app/infra/rate_limiter.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/memory/vision.py,app/infra/settings.py,no,all-differ,port,direct; lines 19
+app/memory/vision.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/memory/vision.py,app/llm/assist_ai.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/memory/vision.py,app/llm/builtin_tools.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/llm/chat_billing.py,no,absent,defer,transitive
+app/memory/vision.py,app/llm/chat_delta.py,no,absent,defer,transitive
+app/memory/vision.py,app/llm/chat_payload.py,no,absent,defer,transitive
+app/memory/vision.py,app/llm/chat_runtime.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/llm/context.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/llm/errors.py,yes,identical,pull-in,direct; lines 20
+app/memory/vision.py,app/llm/exchangerate.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/llm/image_ops.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/llm/image_scope.py,no,absent,defer,transitive
+app/memory/vision.py,app/llm/image_sizing.py,no,absent,defer,transitive
+app/memory/vision.py,app/llm/image_tool.py,no,absent,defer,transitive
+app/memory/vision.py,app/llm/media_api.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/llm/media_call.py,no,absent,defer,transitive
+app/memory/vision.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/memory/vision.py,app/llm/media_types.py,no,absent,defer,transitive
+app/memory/vision.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/llm/retry.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/llm/search_tool.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/llm/tooling.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/llm/video_api.py,no,absent,defer,transitive
+app/memory/vision.py,app/llm/video_settings.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/llm/vision.py,no,all-differ,port,direct; lines 21
+app/memory/vision.py,app/max/client.py,no,absent,defer,transitive
+app/memory/vision.py,app/max/dispatcher.py,no,absent,defer,transitive
+app/memory/vision.py,app/max/errors.py,no,absent,defer,transitive
+app/memory/vision.py,app/max/filters.py,no,absent,defer,transitive
+app/memory/vision.py,app/max/formatting.py,no,absent,defer,transitive
+app/memory/vision.py,app/max/fsm.py,no,absent,defer,transitive
+app/memory/vision.py,app/max/sslutil.py,no,absent,defer,transitive
+app/memory/vision.py,app/max/types.py,no,absent,defer,transitive
+app/memory/vision.py,app/max/webhook.py,no,absent,defer,transitive
+app/memory/vision.py,app/media/file_magic.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/media/media_tools.py,no,all-differ,port,transitive
+app/memory/vision.py,app/media/media_utils.py,no,all-differ,port,transitive
+app/memory/vision.py,app/media/upload_server.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/memory/chunking.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/memory/cleanup.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/memory/embeddings.py,no,TG=MAX≠VK,port,transitive
+app/memory/vision.py,app/memory/extract_jobs.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/memory/extractor.py,no,MAX=VK≠TG,port,direct; lines 22
+app/memory/vision.py,app/memory/file_errors.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/memory/file_facts.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/memory/file_storage.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/memory/ingest.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/memory/migrate.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/memory/notices.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/memory/parse.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/memory/rerank.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/memory/retrieve.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/memory/save_flow.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/memory/save_offer.py,no,all-differ,port,transitive
+app/memory/vision.py,app/memory/search.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/memory/search_tool.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/memory/storage.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/memory/turn_budget.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/python_version.py,no,absent,defer,transitive
+app/memory/vision.py,app/storage/assistant_presets.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/storage/assistant_storage.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/storage/file_delivery.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/storage/image_delivery.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/storage/message_trim.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/storage/pending_media.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/storage/persona_icons.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/storage/redis_await.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/storage/redis_config.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/storage/s3_endpoint.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/storage/s3_storage.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/storage/topic_history.py,yes,identical,pull-in,transitive
+app/memory/vision.py,app/storage/upload_sessions.py,no,MAX=VK≠TG,port,transitive
+app/memory/vision.py,app/storage/video_delivery.py,yes,identical,pull-in,transitive
+app/storage/__init__.py,,,,,no internal imports
+app/storage/file_delivery.py,app/infra/access.py,no,all-differ,port,transitive
+app/storage/file_delivery.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/storage/file_delivery.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,transitive
+app/storage/file_delivery.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/storage/file_delivery.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/storage/file_delivery.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/storage/file_delivery.py,app/infra/metrics.py,no,all-differ,port,transitive
+app/storage/file_delivery.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/storage/file_delivery.py,app/infra/settings.py,no,all-differ,port,transitive
+app/storage/file_delivery.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/storage/file_delivery.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/storage/file_delivery.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/storage/file_delivery.py,app/llm/errors.py,yes,identical,pull-in,transitive
+app/storage/file_delivery.py,app/llm/media_api.py,no,MAX=VK≠TG,port,transitive
+app/storage/file_delivery.py,app/llm/media_call.py,no,absent,defer,transitive
+app/storage/file_delivery.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/storage/file_delivery.py,app/llm/media_types.py,no,absent,defer,transitive
+app/storage/file_delivery.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/storage/file_delivery.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/storage/file_delivery.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/storage/file_delivery.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/storage/file_delivery.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/storage/file_delivery.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/storage/file_delivery.py,app/llm/video_api.py,no,absent,defer,transitive
+app/storage/file_delivery.py,app/storage/image_delivery.py,yes,identical,pull-in,direct; lines 17
+app/storage/file_delivery.py,app/storage/redis_await.py,yes,identical,pull-in,direct; lines 18
+app/storage/image_delivery.py,app/infra/access.py,no,all-differ,port,transitive
+app/storage/image_delivery.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/storage/image_delivery.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,transitive
+app/storage/image_delivery.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/storage/image_delivery.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/storage/image_delivery.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/storage/image_delivery.py,app/infra/metrics.py,no,all-differ,port,transitive
+app/storage/image_delivery.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/storage/image_delivery.py,app/infra/settings.py,no,all-differ,port,transitive
+app/storage/image_delivery.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/storage/image_delivery.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/storage/image_delivery.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/storage/image_delivery.py,app/llm/errors.py,yes,identical,pull-in,transitive
+app/storage/image_delivery.py,app/llm/media_api.py,no,MAX=VK≠TG,port,direct; lines 18
+app/storage/image_delivery.py,app/llm/media_call.py,no,absent,defer,transitive
+app/storage/image_delivery.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/storage/image_delivery.py,app/llm/media_types.py,no,absent,defer,transitive
+app/storage/image_delivery.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/storage/image_delivery.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/storage/image_delivery.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/storage/image_delivery.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/storage/image_delivery.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/storage/image_delivery.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/storage/image_delivery.py,app/llm/video_api.py,no,absent,defer,transitive
+app/storage/image_delivery.py,app/storage/redis_await.py,yes,identical,pull-in,direct; lines 19
+app/storage/message_trim.py,app/infra/access.py,no,all-differ,port,transitive
+app/storage/message_trim.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/storage/message_trim.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/storage/message_trim.py,app/infra/settings.py,no,all-differ,port,transitive
+app/storage/message_trim.py,app/llm/context.py,no,MAX=VK≠TG,port,direct; lines 7
+app/storage/pending_media.py,app/infra/access.py,no,all-differ,port,direct; lines 479
+app/storage/pending_media.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/storage/pending_media.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/storage/pending_media.py,app/infra/settings.py,no,all-differ,port,"direct; lines 28,480"
+app/storage/redis_await.py,,,,,no internal imports
+app/storage/s3_endpoint.py,app/infra/access.py,no,all-differ,port,"direct; lines 60,128"
+app/storage/s3_endpoint.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/storage/s3_endpoint.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/storage/s3_endpoint.py,app/infra/settings.py,no,all-differ,port,transitive
+app/storage/s3_endpoint.py,app/storage/s3_storage.py,no,MAX=VK≠TG,port,"direct; lines 96,134,152"
+app/storage/topic_history.py,app/infra/access.py,no,all-differ,port,direct; lines 1023
+app/storage/topic_history.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/storage/topic_history.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/storage/topic_history.py,app/infra/settings.py,no,all-differ,port,direct; lines 55
+app/storage/topic_history.py,app/llm/context.py,no,MAX=VK≠TG,port,transitive
+app/storage/topic_history.py,app/storage/message_trim.py,yes,identical,pull-in,direct; lines 20
+app/storage/video_delivery.py,app/infra/access.py,no,all-differ,port,transitive
+app/storage/video_delivery.py,app/infra/circuit_breaker.py,no,MAX=VK≠TG,port,transitive
+app/storage/video_delivery.py,app/infra/cost_tracker.py,no,MAX=VK≠TG,port,transitive
+app/storage/video_delivery.py,app/infra/db_url.py,yes,identical,pull-in,transitive
+app/storage/video_delivery.py,app/infra/envparse.py,yes,identical,pull-in,transitive
+app/storage/video_delivery.py,app/infra/job_queue.py,no,MAX=VK≠TG,port,transitive
+app/storage/video_delivery.py,app/infra/metrics.py,no,all-differ,port,transitive
+app/storage/video_delivery.py,app/infra/security.py,no,TG=MAX≠VK,port,transitive
+app/storage/video_delivery.py,app/infra/settings.py,no,all-differ,port,transitive
+app/storage/video_delivery.py,app/llm/__init__.py,yes,identical,pull-in,transitive; package init
+app/storage/video_delivery.py,app/llm/audio_api.py,no,absent,defer,transitive
+app/storage/video_delivery.py,app/llm/config.py,yes,identical,pull-in,transitive
+app/storage/video_delivery.py,app/llm/errors.py,yes,identical,pull-in,transitive
+app/storage/video_delivery.py,app/llm/media_api.py,no,MAX=VK≠TG,port,direct; lines 17
+app/storage/video_delivery.py,app/llm/media_call.py,no,absent,defer,transitive
+app/storage/video_delivery.py,app/llm/media_cdn.py,no,absent,defer,transitive
+app/storage/video_delivery.py,app/llm/media_types.py,no,absent,defer,transitive
+app/storage/video_delivery.py,app/llm/models_config.py,yes,identical,pull-in,transitive
+app/storage/video_delivery.py,app/llm/openweather.py,no,MAX=VK≠TG,port,transitive
+app/storage/video_delivery.py,app/llm/polza_media.py,no,MAX=VK≠TG,port,transitive
+app/storage/video_delivery.py,app/llm/providers.py,yes,identical,pull-in,transitive
+app/storage/video_delivery.py,app/llm/speechkit_tts.py,yes,identical,pull-in,transitive
+app/storage/video_delivery.py,app/llm/transport.py,no,MAX=VK≠TG,port,transitive
+app/storage/video_delivery.py,app/llm/video_api.py,no,absent,defer,transitive
+app/storage/video_delivery.py,app/storage/image_delivery.py,yes,identical,pull-in,direct; lines 18
+app/storage/video_delivery.py,app/storage/redis_await.py,yes,identical,pull-in,direct; lines 19

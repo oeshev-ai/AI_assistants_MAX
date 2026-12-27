@@ -1,0 +1,20 @@
+--- tg/app/infra/rate_limiter.py
++++ max/app/infra/rate_limiter.py
+@@ -159,17 +159,4 @@
+     concurrency = settings.image_max_concurrent_per_user
+     tier = "default"
+-    from app.infra.demo_pass import is_demo_user
+-
+-    if is_demo_user():
+-        return EffectiveLimits(
+-            text_limit=settings.demo_text_rate_limit,
+-            text_window=float(settings.demo_text_rate_window_sec),
+-            media_limit=media_limit,
+-            media_window=MEDIA_WINDOW_SECONDS,
+-            capacity=capacity,
+-            refill_per_min=refill,
+-            concurrency=concurrency,
+-            tier="demo",
+-        )
+     if user_id in settings.power_user_ids:
+         multiplier = settings.power_limits_multiplier

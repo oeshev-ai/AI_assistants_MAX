@@ -1,0 +1,16 @@
+--- max/app/bot/handlers/presets.py
++++ vk/app/bot/handlers/presets.py
+@@ -24,4 +24,5 @@
+     preset_profile,
+ )
++from app.bot.selection_notice import send_active_selection
+ from app.storage.assistant_presets import AssistantPreset
+ from app.storage.assistant_storage import AssistantProfile
+@@ -248,4 +249,7 @@
+     label = persona_label(profile.name, profile.icon)
+     await message.answer(f"✅ Персона «{label}» создана и активна.")
++    await send_active_selection(
++        message, assistant_storage, topic_storage, profile.id, state
++    )
+     logger.info(
+         "preset_applied",

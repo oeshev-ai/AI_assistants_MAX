@@ -1,0 +1,70 @@
+--- tg/app/memory/extractor.py
++++ max/app/memory/extractor.py
+@@ -7,5 +7,4 @@
+ 
+ import json
+-import re
+ import unicodedata
+ from collections.abc import Sequence
+@@ -207,26 +206,4 @@
+ _B64 = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=\n\r")
+ 
+-# «Запомни: …» в чате — явная запись, не догадка экстрактора.
+-_REMEMBER = re.compile(
+-    r"(?is)^\s*(?:запомни(?:те)?|remember)(?:\s+пожалуйста)?\s*[:\-—,.]?\s*(.+)\s*$"
+-)
+-
+-
+-def explicit_memory_text(user_text: str) -> str | None:
+-    """Текст факта из «Запомни: …» или ``None``, если это обычная реплика."""
+-    match = _REMEMBER.match(user_text.strip())
+-    if match is None:
+-        return None
+-    body = match.group(1).strip()
+-    if not body:
+-        return None
+-    if body.casefold().startswith("пользователь"):
+-        fact = body
+-    else:
+-        fact = f"Пользователь: {body}"
+-    if len(fact) > 300:
+-        fact = fact[:299].rstrip() + "…"
+-    return fact
+-
+ 
+ async def remember_explicit(
+@@ -237,8 +214,4 @@
+ ) -> str:
+     """Прямая запись без экстрактора. Дубль — «Уже помню»."""
+-    from app.infra.demo_pass import is_demo_user
+-
+-    if is_demo_user():
+-        return "invalid"
+     if _rejected_fact(text):
+         return "invalid"
+@@ -456,7 +429,7 @@
+             provider=provider,
+         )
+-        content = _choice_text(data)
++        content = choice_text(data)
+         usage = data.get("usage") if isinstance(data.get("usage"), dict) else None
+-        prompt_tokens, completion_tokens = _token_pair(usage)
++        prompt_tokens, completion_tokens = token_pair(usage)
+         amount, source, cost_rub = chat_cost_usd(
+             usage=usage,
+@@ -498,5 +471,6 @@
+ 
+ 
+-def _choice_text(data: dict[str, Any]) -> str:
++def choice_text(data: dict[str, Any]) -> str:
++    """Текст первого choice. Пустой или кривой ответ — ``ValueError``."""
+     choices = data.get("choices")
+     if not isinstance(choices, list) or not choices:
+@@ -513,5 +487,6 @@
+ 
+ 
+-def _token_pair(usage: dict[str, Any] | None) -> tuple[int | None, int | None]:
++def token_pair(usage: dict[str, Any] | None) -> tuple[int | None, int | None]:
++    """``prompt_tokens`` и ``completion_tokens``. Нет пары — ``(None, None)``."""
+     if not usage:
+         return None, None

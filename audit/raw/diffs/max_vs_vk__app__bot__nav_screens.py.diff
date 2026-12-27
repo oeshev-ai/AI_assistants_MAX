@@ -1,0 +1,40 @@
+--- max/app/bot/nav_screens.py
++++ vk/app/bot/nav_screens.py
+@@ -22,8 +22,8 @@
+     FSMContext,
+     InlineKeyboardMarkup,
+-    MaxBadRequest,
+     Message,
+     TopicHistoryStorage,
+     TopicStorageError,
++    VkBadRequest,
+     image_model_family,
+     is_speechkit_tts_model,
+@@ -65,5 +65,5 @@
+ )
+ from app.bot.ui_chrome import _edit_inline, _query_message, _upsert_screen
+-from app.max.types import is_message_id
++from app.vk.types import is_message_id
+ 
+ 
+@@ -198,5 +198,5 @@
+         try:
+             await message.delete()
+-        except MaxBadRequest as exc:
++        except VkBadRequest as exc:
+             logger.warning("Не удалось удалить выбор модели: %s", exc)
+         try:
+@@ -208,5 +208,5 @@
+             )
+             return
+-        except MaxBadRequest as exc:
++        except VkBadRequest as exc:
+             lowered = str(exc).lower()
+             if "message is not modified" in lowered:
+@@ -236,5 +236,5 @@
+             )
+             return
+-        except MaxBadRequest as exc:
++        except VkBadRequest as exc:
+             lowered = str(exc).lower()
+             if "message is not modified" in lowered:

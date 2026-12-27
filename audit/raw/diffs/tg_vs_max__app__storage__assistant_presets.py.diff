@@ -1,0 +1,79 @@
+--- tg/app/storage/assistant_presets.py
++++ max/app/storage/assistant_presets.py
+@@ -26,5 +26,5 @@
+ 
+     id: str = Field(min_length=1, max_length=16)
+-    icon: str = Field(min_length=1, max_length=8)
++    icon: str = Field(min_length=1, max_length=16)
+     name: str = Field(min_length=1, max_length=50)
+     summary: str = Field(min_length=1, max_length=120)
+@@ -42,5 +42,5 @@
+     AssistantPreset(
+         id="helper",
+-        icon=PERSONA_ICONS[10],
++        icon="🧑‍💼",
+         name="Помощник",
+         summary="Повседневные вопросы, погода, курсы, картинки",
+@@ -57,5 +57,5 @@
+     AssistantPreset(
+         id="dev",
+-        icon=PERSONA_ICONS[1],
++        icon="🧑‍💻",
+         name="Сеньор-разработчик",
+         summary="Код, ревью и архитектура без воды",
+@@ -75,5 +75,5 @@
+     AssistantPreset(
+         id="copywriter",
+-        icon=PERSONA_ICONS[2],
++        icon="✍️",
+         name="Копирайтер",
+         summary="Посты, сторителлинг, слоганы",
+@@ -91,5 +91,5 @@
+     AssistantPreset(
+         id="analyst",
+-        icon=PERSONA_ICONS[3],
++        icon="🤵",
+         name="Бизнес-аналитик",
+         summary="Вывод, аргументы, рекомендации",
+@@ -107,5 +107,5 @@
+     AssistantPreset(
+         id="tutor",
+-        icon=PERSONA_ICONS[4],
++        icon="🧑‍🎓",
+         name="Репетитор",
+         summary="Объясняет просто, с аналогиями",
+@@ -125,5 +125,5 @@
+     AssistantPreset(
+         id="translator",
+-        icon=PERSONA_ICONS[5],
++        icon="🌍",
+         name="Переводчик",
+         summary="Перевод с сохранением стиля и тона",
+@@ -144,5 +144,5 @@
+     AssistantPreset(
+         id="artist",
+-        icon=PERSONA_ICONS[6],
++        icon="🧑‍🎨",
+         name="Художник",
+         summary="Сразу рисует по запросу",
+@@ -160,5 +160,5 @@
+     AssistantPreset(
+         id="eco",
+-        icon=PERSONA_ICONS[7],
++        icon="⚡",
+         name="Быстрый помощник",
+         summary="Короткие ответы, экономный режим",
+@@ -175,5 +175,5 @@
+     AssistantPreset(
+         id="docs",
+-        icon=PERSONA_ICONS[8],
++        icon="🕵️",
+         name="Аналитик документов",
+         summary="Разбор фото, сканов и PDF",
+@@ -192,5 +192,5 @@
+     AssistantPreset(
+         id="tale",
+-        icon=PERSONA_ICONS[9],
++        icon="🧙",
+         name="Сказочник",
+         summary="Истории и картинки для детей",

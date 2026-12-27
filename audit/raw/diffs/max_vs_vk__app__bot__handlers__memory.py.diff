@@ -1,0 +1,12 @@
+--- max/app/bot/handlers/memory.py
++++ vk/app/bot/handlers/memory.py
+@@ -19,8 +19,8 @@
+ from app.infra.settings import get_settings
+ from app.llm.assist_ai import AssistAIClient
+-from app.max.types import BotCommand
+ from app.memory.embeddings import MemoryEmbeddings
+ from app.memory.extractor import remember_explicit
+ from app.memory.storage import FactStore
++from app.vk.types import BotCommand
+ 
+ _OFF = "Память выключена."

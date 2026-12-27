@@ -1,0 +1,9 @@
+--- tg/app/bot/screens/assistants.py
++++ max/app/bot/screens/assistants.py
+@@ -52,5 +52,5 @@
+         [
+             InlineKeyboardButton(
+-                text="Готово", callback_data="asst:done", style="success"
++                text="🟢Готово", callback_data="asst:done", style="success"
+             )
+         ]

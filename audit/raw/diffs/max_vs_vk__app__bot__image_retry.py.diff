@@ -1,0 +1,30 @@
+--- max/app/bot/image_retry.py
++++ vk/app/bot/image_retry.py
+@@ -10,6 +10,4 @@
+ 
+ from app.llm.errors import AssistAIError
+-from app.max.errors import MaxBadRequest
+-from app.max.types import Bot, BufferedInputFile
+ from app.storage.image_delivery import (
+     ImageDelivery,
+@@ -19,4 +17,6 @@
+     retry_delay_seconds,
+ )
++from app.vk.errors import VkBadRequest
++from app.vk.types import Bot, BufferedInputFile
+ 
+ logger = structlog.get_logger("image_delivery")
+@@ -47,4 +47,6 @@
+     "WRONG TYPE",
+     "CAN'T PARSE",
++    "PHOTO IS UNDEFINED",
++    "PHOTO UPLOAD WAS NOT ACCEPTED",
+ )
+ 
+@@ -404,5 +406,5 @@
+     try:
+         await send_photo_paced(chat_id, _send_photo)
+-    except MaxBadRequest as exc:
++    except VkBadRequest as exc:
+         if not telegram_photo_needs_document(exc):
+             raise

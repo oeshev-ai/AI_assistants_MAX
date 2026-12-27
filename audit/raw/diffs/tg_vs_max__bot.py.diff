@@ -1,0 +1,14 @@
+--- tg/bot.py
++++ max/bot.py
+@@ -9,7 +9,10 @@
+ import sys
+ 
+-from app.bot.main import main
++from app.python_version import ensure_supported_python
+ 
+ if __name__ == "__main__":
++    ensure_supported_python()
++    from app.bot.main import main
++
+     if hasattr(sys.stdout, "reconfigure"):
+         sys.stdout.reconfigure(encoding="utf-8")

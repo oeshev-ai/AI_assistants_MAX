@@ -1,0 +1,130 @@
+--- tg/app/bot/models.py
++++ max/app/bot/models.py
+@@ -7,4 +7,5 @@
+     _BANANA_IMAGE_SIZES,
+     _MENU_ASSISTANTS,
++    _MENU_SETTINGS,
+     _MENU_TOPICS,
+     _OPENAI_IMAGE_SIZES,
+@@ -22,6 +23,4 @@
+     InlineKeyboardMarkup,
+     InputKind,
+-    KeyboardButton,
+-    ReplyKeyboardMarkup,
+     image_model_family,
+     is_speechkit_tts_model,
+@@ -30,8 +29,8 @@
+     resolve_speechkit_voice,
+ )
+-from app.bot.telegram_text import (
+-    TELEGRAM_TEXT_SAFE,
+-    clip_telegram_text,
+-    telegram_text_units,
++from app.bot.max_text import (
++    MAX_TEXT_SAFE,
++    clip_max_text,
++    max_text_units,
+ )
+ from app.infra.settings import get_settings
+@@ -43,18 +42,11 @@
+     custom = getattr(profile, "history_length", None)
+     if custom is not None:
+-        value = int(custom)
+-    else:
+-        raw = str(get_settings().max_history_length).strip() or "20"
+-        try:
+-            value = int(raw)
+-        except ValueError:
+-            value = 20
+-        if value < 1:
+-            value = 20
+-    from app.infra.demo_pass import is_demo_user
+-
+-    if is_demo_user():
+-        return min(value, 10)
+-    return value
++        return int(custom)
++    raw = str(get_settings().max_history_length).strip() or "20"
++    try:
++        value = int(raw)
++    except ValueError:
++        return 20
++    return value if value >= 1 else 20
+ 
+ 
+@@ -108,10 +100,11 @@
+ 
+ def _menu_button(title: str, name: str) -> str:
+-    """Подпись нижней кнопки с именем. Telegram режет текст длиннее 64 символов."""
++    """Подпись кнопки меню. MAX принимает до 128 символов."""
++    limit = 128
+     prefix = f"{title} ["
+     suffix = "]"
+-    room = 64 - len(prefix) - len(suffix)
++    room = limit - len(prefix) - len(suffix)
+     if room < 1:
+-        return title[:64]
++        return title[:limit]
+     shown = name if len(name) <= room else f"{name[: room - 3]}..."
+     return f"{prefix}{shown}{suffix}"
+@@ -123,14 +116,29 @@
+ 
+ 
+-def _reply_menu(assistant_name: str, topic_name: str) -> ReplyKeyboardMarkup:
+-    """Две кнопки в два ряда: персоны и темы. Настройки — в меню команд."""
+-    return ReplyKeyboardMarkup(
+-        keyboard=[
+-            [KeyboardButton(text=_menu_button(_MENU_ASSISTANTS, assistant_name))],
+-            [KeyboardButton(text=_menu_button(_MENU_TOPICS, topic_name))],
++def _reply_menu(assistant_name: str, topic_name: str) -> InlineKeyboardMarkup:
++    """Главное меню: персоны, темы и настройки. Показывается по /menu."""
++    rows: list[list[InlineKeyboardButton]] = [
++        [
++            InlineKeyboardButton(
++                text=_menu_button(_MENU_ASSISTANTS, assistant_name),
++                callback_data="menu:assistants",
++            )
+         ],
+-        resize_keyboard=True,
+-        is_persistent=True,
+-    )
++        [
++            InlineKeyboardButton(
++                text=_menu_button(_MENU_TOPICS, topic_name),
++                callback_data="menu:topics",
++            )
++        ],
++    ]
++    rows.append(
++        [
++            InlineKeyboardButton(
++                text=_MENU_SETTINGS,
++                callback_data="menu:settings",
++            )
++        ]
++    )
++    return InlineKeyboardMarkup(inline_keyboard=rows)
+ 
+ 
+@@ -345,5 +353,5 @@
+     if done:
+         rows.append(
+-            [InlineKeyboardButton(text="Готово", callback_data=done, style="success")]
++            [InlineKeyboardButton(text="🟢Готово", callback_data=done, style="success")]
+         )
+     return InlineKeyboardMarkup(inline_keyboard=rows)
+@@ -370,10 +378,10 @@
+ 
+ def _fit_screen(text: str) -> str:
+-    """Обрезает текст до безопасного лимита Telegram (UTF-16) с «…» на конце."""
+-    if telegram_text_units(text) <= TELEGRAM_TEXT_SAFE:
++    """Обрезает текст до безопасного лимита MAX (символы) с «…» на конце."""
++    if max_text_units(text) <= MAX_TEXT_SAFE:
+         return text
+-    if TELEGRAM_TEXT_SAFE <= 1:
++    if MAX_TEXT_SAFE <= 1:
+         return "…"
+-    return clip_telegram_text(text, TELEGRAM_TEXT_SAFE - 1) + "…"
++    return clip_max_text(text, MAX_TEXT_SAFE - 1) + "…"
+ 
+ 
