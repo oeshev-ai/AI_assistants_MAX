@@ -1,6 +1,7 @@
 [tool.ruff]
 target-version = "py311"
 line-length = 88
+extend-exclude = ["audit"]
 
 [tool.ruff.lint]
 # Явный select: в ruff 0.17 дефолт слишком широкий для текущего кода.
@@ -39,6 +40,19 @@ ignore = [
 "tests/*" = ["S101"]
 # Shared re-export hub for bot modules (imports look unused locally).
 "app/bot/constants.py" = ["F401"]
+"app/bot/photo_routing.py" = ["F401", "F403", "I001", "RUF022"]
+"app/infra/db_url.py" = ["F401", "F403", "I001", "RUF022"]
+"app/infra/logging_setup.py" = ["F401", "F403", "I001", "RUF022"]
+"app/infra/redis_url.py" = ["F401", "F403", "I001", "RUF022"]
+"app/llm/errors.py" = ["F401", "F403", "I001", "RUF022"]
+"app/llm/retry.py" = ["F401", "F403", "I001", "RUF022"]
+"app/llm/video_settings.py" = ["F401", "F403", "I001", "RUF022"]
+"app/memory/chunking.py" = ["F401", "F403", "I001", "RUF022"]
+"app/memory/file_errors.py" = ["F401", "F403", "I001", "RUF022"]
+"app/memory/migrate.py" = ["F401", "F403", "I001", "RUF022"]
+"app/memory/parse.py" = ["F401", "F403", "I001", "RUF022"]
+"app/memory/turn_budget.py" = ["F401", "F403", "I001", "RUF022"]
+"app/storage/redis_await.py" = ["F401", "F403", "I001", "RUF022"]
 
 [tool.mypy]
 python_version = "3.11"

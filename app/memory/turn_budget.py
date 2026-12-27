@@ -1,19 +1,16 @@
-"""Сколько токенов уже занял ход, пока инструмент ещё не ответил.
-
-Чтение контекста не ходит в базу. Поиск по файлам ужимает свой ответ,
-чтобы вместе с уже собранным входом не вылезти за лимит хода.
-"""
+"""Compatibility re-export. Implementation lives in assistant_core."""
 
 from __future__ import annotations
 
-from contextvars import ContextVar
+from assistant_core.memory.turn_budget import *
+from assistant_core.memory.turn_budget import (
+    _USED as _USED,
+    note_turn_input_tokens as note_turn_input_tokens,
+    turn_input_tokens as turn_input_tokens,
+)
 
-_USED: ContextVar[int] = ContextVar("memory_turn_input_tokens", default=0)
-
-
-def note_turn_input_tokens(count: int) -> None:
-    _USED.set(max(0, count))
-
-
-def turn_input_tokens() -> int:
-    return _USED.get()
+__all__ = [
+    "_USED",
+    "note_turn_input_tokens",
+    "turn_input_tokens",
+]

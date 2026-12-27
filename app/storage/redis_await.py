@@ -1,17 +1,14 @@
-"""Await helpers for redis-py 5 async stubs.
-
-``redis.asyncio`` commands are typed as ``Awaitable[T] | T`` (shared sync/async
-stubs). At runtime the async client always returns an awaitable; cast once here
-instead of scattering ``type: ignore`` on every set-command call.
-"""
+"""Compatibility re-export. Implementation lives in assistant_core."""
 
 from __future__ import annotations
 
-from collections.abc import Awaitable
-from typing import TypeVar, cast
+from assistant_core.storage.redis_await import *
+from assistant_core.storage.redis_await import (
+    _T as _T,
+    await_redis as await_redis,
+)
 
-_T = TypeVar("_T")
-
-
-async def await_redis(value: Awaitable[_T] | _T) -> _T:
-    return await cast(Awaitable[_T], value)
+__all__ = [
+    "_T",
+    "await_redis",
+]

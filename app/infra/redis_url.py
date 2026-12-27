@@ -1,19 +1,12 @@
-"""Сборка REDIS_URL для Compose: пароль percent-encoding."""
+"""Compatibility re-export. Implementation lives in assistant_core."""
 
 from __future__ import annotations
 
-from urllib.parse import quote
+from assistant_core.infra.redis_url import *
+from assistant_core.infra.redis_url import (
+    compose_redis_url as compose_redis_url,
+)
 
-
-def compose_redis_url(
-    host: str, password: str, *, port: int = 6379, db: int = 0
-) -> str:
-    """``redis://host:port/db`` или ``redis://:encoded@host`` если пароль задан.
-
-    Пустой пароль не добавляет userinfo: ``redis://:@host`` ломает AUTH в arq.
-    """
-    target = (host or "redis").strip() or "redis"
-    secret = password or ""
-    if secret:
-        return f"redis://:{quote(secret, safe='')}@{target}:{port}/{db}"
-    return f"redis://{target}:{port}/{db}"
+__all__ = [
+    "compose_redis_url",
+]
