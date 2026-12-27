@@ -10,3 +10,5 @@ lupa>=2.0
 respx>=0.22
 ruff>=0.17
 mypy>=1.15
+assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@9670b12b636b70789cc4549200495d06b750cacf
+import-linter>=2.0

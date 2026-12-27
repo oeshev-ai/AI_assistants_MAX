@@ -14,6 +14,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+
+      - name: SSH agent for private assistant-core
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.ASSISTANT_CORE_DEPLOY_KEY }}
+
       - name: Set up Python 3.11
         uses: actions/setup-python@v7
         with:
@@ -26,7 +32,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          python scripts/install_locked.py requirements.txt
 
       # pip-tools 7.7.0 не имеет --check: тот же pip-compile и diff с файлом в git.
       - name: pip-compile --check
@@ -53,15 +59,29 @@ jobs:
       - name: Pytest
         run: pytest tests/ -v
 
+      - name: Import leak ratchet
+        run: |
+          lint-imports
+          python scripts/check_leak_ratchet.py
+
+      - name: assistant-core runtime deps subset of lock
+        run: python scripts/check_core_deps.py
+
       - name: Prod requirements install smoke
         run: |
           python -m venv /tmp/prod-venv
           /tmp/prod-venv/bin/python -m pip install --upgrade pip
-          /tmp/prod-venv/bin/pip install -r requirements-prod.txt
+          /tmp/prod-venv/bin/python scripts/install_locked.py requirements-prod.txt
           /tmp/prod-venv/bin/python -c "import aiohttp, httpx, redis, arq, boto3, sentry_sdk, pydantic"
 
       - name: Docker image build smoke
-        run: docker build -t ai-assistans:ci .
+        env:
+          ASSISTANT_CORE_DEPLOY_KEY: ${{ secrets.ASSISTANT_CORE_DEPLOY_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$ASSISTANT_CORE_DEPLOY_KEY" > /tmp/assistant_core_deploy_key
+          docker build --secret id=assistant_core_deploy_key,src=/tmp/assistant_core_deploy_key -t ai-assistans:ci .
+          rm -f /tmp/assistant_core_deploy_key
 
       - name: Docker entrypoint smoke
         run: |

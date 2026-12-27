@@ -8,9 +8,12 @@ from pathlib import Path
 def test_deploy_pulls_arq_profile_and_ups_only_a_live_worker() -> None:
     text = Path(".github/workflows/deploy.yml").read_text(encoding="utf-8")
     assert "раскомментировать" not in text
+    assert "workflow_dispatch:" in text
+    assert "workflow_run:" not in text
+    assert "tags:" in text
     script = text.split("script: |", 1)[1]
     assert "docker compose --profile arq pull" in script
-    assert "github.event.workflow_run.head_sha" in script
+    assert "github.sha" in script
     assert "APP_IMAGE=" in script
     pull = script.index("docker compose --profile arq pull")
     rewrite = script.index('sed -i "s|^APP_IMAGE=')
