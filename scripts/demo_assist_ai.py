@@ -19,7 +19,7 @@ if str(_ROOT) not in sys.path:
 import structlog
 from pydantic import ValidationError
 
-from app.infra.settings import load_project_dotenv
+from app.infra.settings import bind_core, load_project_dotenv
 from app.llm.assist_ai import AssistAIClient
 from app.llm.errors import AssistAIError
 
@@ -44,6 +44,7 @@ def _describe_image(image: str) -> str:
 async def main() -> None:
     """Проверяет Function Calling на погоде и валюте и один запрос картинки."""
     load_project_dotenv()
+    bind_core()
     _configure_logging()
     try:
         client = AssistAIClient()

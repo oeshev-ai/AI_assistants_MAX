@@ -19,7 +19,6 @@ import structlog
 from assistant_core.config.core_settings import (
     CoreSettings,
     _choice,
-    _optional_int,
     _stripped,
     getenv,
 )
@@ -88,14 +87,6 @@ class Settings(CoreSettings):
             logger.error("power_user_ids_outside_allowlist", ids=sorted(extra))
             raise SystemExit(1)
         return parsed
-
-    @property
-    def metrics_port(self) -> int:
-        return _optional_int("METRICS_PORT", 8083)
-
-    @property
-    def health_port(self) -> int:
-        return _optional_int("HEALTH_PORT", 8082)
 
 
 _SETTINGS = Settings()
