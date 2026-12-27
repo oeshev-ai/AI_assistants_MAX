@@ -6,14 +6,14 @@
 
 Не делать в проекте переноса: дробление god-модулей сверх уже существующего MAX/VK split, Alembic, смена библиотек, объединение трёх ботов в один процесс.
 
-## Волна A — 46 идентичных файлов
+## Волна A — 44 идентичных файла без platform/bot-импортов
 
-Риск низкий. Брать любой из трёх blob, они совпадают.
+Риск низкий. Брать любой из трёх blob, они совпадают. Исходный список из 46 файлов сверен с протечками в `audit/wave_a_leaks.md`.
 
 Файлы:
 
 - `app/__init__.py`
-- `app/bot/album.py`, `handlers/__init__.py`, `photo_pacer.py`, `photo_router.py`, `photo_routing.py`
+- `app/bot/album.py`, `photo_router.py`, `photo_routing.py`
 - `app/infra/__init__.py`, `db_url.py`, `envparse.py`, `image_gate.py`, `logging_setup.py`, `redis_url.py`
 - `app/llm/__init__.py`, `builtin_tools.py`, `config.py`, `errors.py`, `exchangerate.py`, `models_config.py`, `providers.py`, `retry.py`, `speechkit_tts.py`, `video_settings.py`
 - `app/media/__init__.py`, `file_magic.py`
@@ -21,11 +21,16 @@
 - `app/memory/migrations/*.sql` (не `.py`, но идентичны и должны ехать вместе с `migrate.py`)
 - `app/storage/__init__.py`, `file_delivery.py`, `image_delivery.py`, `message_trim.py`, `pending_media.py`, `redis_await.py`, `s3_endpoint.py`, `topic_history.py`, `video_delivery.py`
 
-Зависимости внутри волны: `memory/storage` ← `file_storage` ← `cleanup`; `llm/errors` ← почти всё llm; `storage/topic_history` ← `message_trim`; `infra/envparse` ↔ `settings` появится только в волне B.
+Не входят в волну A, хотя байтово общие:
 
-Оценка: **10–14 часов** (копирование, пакет, импорт-пути, прогон 88 идентичных тестов).
+- `app/bot/photo_pacer.py` — строка 47 импортирует `app.bot.runtime._flood_send`
+- `app/bot/handlers/__init__.py` — строка 5 импортирует `app.bot.handlers.register`
 
-Тесты: идентичные `tests/test_memory_*`, `test_topic_history` пока нельзя — он различается; `test_cost_tracker` идентичен, но сам `cost_tracker.py` ещё не в волне A.
+Зависимости внутри волны: `memory/storage` ← `file_storage` ← `cleanup`; `llm/errors` ← почти всё llm; `storage/topic_history` ← `message_trim`; `infra/envparse` ↔ `settings` появится только в волне B. `photo_router.py` и `memory/vision.py` импортируют `app.llm.vision.build_image_content`: в MAX/VK это безопасно, в TG `vision.py` ещё тянет aiogram.
+
+Оценка: **10–14 часов** (копирование 44 файлов, пакет, импорт-пути, прогон 88 идентичных тестов). Если оставить все 46 и править импорты в A: **13–18 часов**.
+
+Тесты: идентичные `tests/test_memory_*`, `test_topic_history` пока нельзя — он различается; `test_cost_tracker` идентичен, но сам `cost_tracker.py` ещё не в волне A. `test_image_delivery_pacing` остаётся в адаптере вместе с `photo_pacer`.
 
 Риск: `album.py` / `photo_router.py` лежат в `app/bot`, но байтово общие — не тащить вместе с ними platform handlers.
 
@@ -69,6 +74,7 @@ Demo из TG, если переносим: `demo_policy.py`, `handlers/demo_pass
 Сюда всё, что в трёх репо разное и знает Message/Bot/клавиатуру:
 
 - handlers, screens, `constants.py`, `models.py`, `states.py`, `middleware.py`, `main.py`, `runtime.py` hub
+- из бывшей волны A: `photo_pacer.py` (`runtime._flood_send`) и `handlers/__init__.py` (`register`)
 - MAX/VK splits: `chat_turn`, `text_delivery`, `ui_chrome`, `upload_flow`, `vision_turn`, `outbound_media`, `persona_header`, `nav_screens`, `selection_notice`, `transcript_delivery`
 - MAX-only: `app/max/*`, `max_text.py`, `held_av.py`
 - VK-only: `app/vk/*`, `vk_text.py`

@@ -90,7 +90,9 @@ Transport→bot-ui: нет, кроме ложного срабатывания `
 
 Топ худших протечек: `save_offer`, `vision`, `media_tools`, `image_ops`/`image_tool`, `settings` platform fields, `constants.py` re-export hub.
 
-Подробности: `audit/import_graph.md`, `audit/import_leaks.csv`.
+Пересечение 46 идентичных файлов с `import_leaks.csv` пустое. Повторный обход нашёл две скрытые протечки волны A: `photo_pacer.py` → `app.bot.runtime._flood_send` (стр. 47) и `handlers/__init__.py` → `register` (стр. 5). Разбор: `audit/wave_a_leaks.md`.
+
+Подробности: `audit/import_graph.md`, `audit/import_leaks.csv`, `audit/wave_a_leaks.md`.
 
 ## 5. Блокеры переноса
 
@@ -117,9 +119,11 @@ Transport→bot-ui: нет, кроме ложного срабатывания `
 
 | волна | часы | содержание |
 | --- | --- | --- |
-| A | 10–14 | 46 идентичных файлов + миграции + контракт-тесты |
+| A | 10–14 | 44 идентичных файла без platform/bot-импортов + миграции + контракт-тесты |
 | B | 28–40 | 34 MAX/VK + decomposition + merge памяти/demo |
-| C | 48–72 | три адаптера `app/bot` + transport packages |
+| C | 48–72 | три адаптера `app/bot` + transport packages, включая `photo_pacer` и `handlers/__init__` |
 | **сумма** | **86–126** | без дробления god-модулей |
+
+Исходные 10–14 ч на все 46 файлов занижали работу: два файла нельзя вынести без правки импортов. Если волна A всё же берёт все 46, оценка A становится 13–18 ч, сумма 89–130 ч. Рекомендация и разбор: `audit/wave_a_leaks.md`.
 
 Стоп. Жду ревью `audit/AUDIT.md`. Код не переносится.
