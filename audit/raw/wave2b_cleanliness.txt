@@ -1,0 +1,54 @@
+﻿==== MAX D:\AI_assistants_MAX ====
+HEAD c97443af4f5921b9eb2a6ef58f6238f445e1c751
+porcelain:
+?? .github/workflows/ci-memory-pg.yml
+?? audit/
+?? tests/test_file_storage_characterization.py
+?? tests/test_memory_pg_live.py
+?? tests/test_pending_media_characterization.py
+?? tests/test_storage_characterization.py
+?? tests/wave2b_pg.py
+diff HEAD EMPTY
+app/memory/file_storage.py HEAD=7220154b08e6bb436b0eb2bca50c79a3c42bf998 WORK=7220154b08e6bb436b0eb2bca50c79a3c42bf998 MATCH=True
+app/memory/storage.py HEAD=7b707542cc8e72e849ab742fb4a050efc5f2cf28 WORK=7b707542cc8e72e849ab742fb4a050efc5f2cf28 MATCH=True
+app/storage/pending_media.py HEAD=a9deab3adf0849990ccbb5384a962ae899368bd6 WORK=a9deab3adf0849990ccbb5384a962ae899368bd6 MATCH=True
+==== CORE D:\assistant-core ====
+HEAD d2ab463a4e5594e5fbe7fb6da6c9a656b3c8d077
+porcelain EMPTY
+diff HEAD EMPTY
+==== TG-audit C:\Users\Олег\audit-workspace\tg ====
+HEAD 0d867a81b78405bbc2c1df06f3682db05b8af178
+porcelain:
+ M scripts/backup_postgres.sh
+ M scripts/backup_redis.sh
+diff HEAD EMPTY
+app/memory/file_storage.py HEAD=7220154b08e6bb436b0eb2bca50c79a3c42bf998 WORK=7220154b08e6bb436b0eb2bca50c79a3c42bf998 MATCH=True
+app/memory/storage.py HEAD=7b707542cc8e72e849ab742fb4a050efc5f2cf28 WORK=7b707542cc8e72e849ab742fb4a050efc5f2cf28 MATCH=True
+app/storage/pending_media.py HEAD=a9deab3adf0849990ccbb5384a962ae899368bd6 WORK=a9deab3adf0849990ccbb5384a962ae899368bd6 MATCH=True
+==== VK C:\Users\Олег\audit-workspace\vk ====
+HEAD 429e7cb39166444d4d43f5c87aa9b81350a0b1ba
+porcelain EMPTY
+diff HEAD EMPTY
+app/memory/file_storage.py HEAD=7220154b08e6bb436b0eb2bca50c79a3c42bf998 WORK=7220154b08e6bb436b0eb2bca50c79a3c42bf998 MATCH=True
+app/memory/storage.py HEAD=7b707542cc8e72e849ab742fb4a050efc5f2cf28 WORK=7b707542cc8e72e849ab742fb4a050efc5f2cf28 MATCH=True
+app/storage/pending_media.py HEAD=a9deab3adf0849990ccbb5384a962ae899368bd6 WORK=a9deab3adf0849990ccbb5384a962ae899368bd6 MATCH=True
+==== TG-live D:\AI_assistants ====
+HEAD d44ffeefb6dbf1924267b65ca6186a01a5cbc9cb
+porcelain:
+ M scripts/backup_postgres.sh
+ M scripts/backup_redis.sh
+ M scripts/docker-entrypoint.sh
+?? .gitattributes
+diff HEAD EMPTY
+app/memory/file_storage.py HEAD=7220154b08e6bb436b0eb2bca50c79a3c42bf998 WORK=7220154b08e6bb436b0eb2bca50c79a3c42bf998 MATCH=True
+app/memory/storage.py HEAD=7b707542cc8e72e849ab742fb4a050efc5f2cf28 WORK=7b707542cc8e72e849ab742fb4a050efc5f2cf28 MATCH=True
+app/storage/pending_media.py HEAD=a9deab3adf0849990ccbb5384a962ae899368bd6 WORK=a9deab3adf0849990ccbb5384a962ae899368bd6 MATCH=True
+==== TG script hashes ====
+audit-workspace and D:\AI_assistants backup/entrypoint files: content MATCH HEAD.
+ls-files -v marks them H (assume-unchanged). porcelain M is index/stat, not a content diff.
+git diff HEAD on those trees is empty.
+
+==== mutmut leftovers MAX ====
+none
+==== worktrees MAX ====
+D:/AI_assistants_MAX c97443a [core/wave2a-anchors]
