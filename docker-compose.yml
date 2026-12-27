@@ -3,7 +3,10 @@
 # работали без реестра.
 x-app: &app
   image: ${APP_IMAGE:-ai-assistans:local}
-  build: .
+  build:
+    context: .
+    secrets:
+      - assistant_core_deploy_key
 
 services:
   redis:
@@ -237,3 +240,7 @@ volumes:
   redis_data:
   redis_queue_data:
   pg_data:
+
+secrets:
+  assistant_core_deploy_key:
+    file: ${ASSISTANT_CORE_DEPLOY_KEY_FILE:-.assistant_core_deploy_key}

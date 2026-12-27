@@ -189,6 +189,10 @@ arq==0.28.0 \
     --hash=sha256:a458188aefc2d7ee17d136f80d8fa8df1d6eba4ceebdead87e9f172d027dc311 \
     --hash=sha256:b1696bf5614d60f4172a2c0cbdc177e23ba03a5eb9acc29bd8181f4ea71fff94
     # via -r requirements-prod.in
+# WARNING: pip install will require the following package to be hashed.
+# Consider using a hashable URL like https://github.com/pypa/pip-tools/archive/SOMECOMMIT.zip
+assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@3cd604574086f49134ef133dc51caeebc690926b
+    # via -r requirements-prod.in
 asyncpg==0.32.0 \
     --hash=sha256:0549af18b697221d1992b7def18aa61652a85ecbe6e19ba2a75277560efe6016 \
     --hash=sha256:057ed2455e4e14ad9949f1ac1829112c7d0454c9810b124f36de1486febe6824 \
@@ -1328,7 +1332,9 @@ six==1.17.0 \
 structlog==26.1.0 \
     --hash=sha256:e081a26d6c373e6d201eca24eede26d8ffab07f88f477822e679183428d3d91e \
     --hash=sha256:f63a716cbd1b1291cf7661de7794b455acfa4c43c5bcf1630e6ad5ddc1adb3b7
-    # via -r requirements-prod.in
+    # via
+    #   -r requirements-prod.in
+    #   assistant-core
 tenacity==9.2.1 \
     --hash=sha256:9e56f17539296baab7beabb08b92f6ee3d7be92d8be72d763360677c2ad6580e \
     --hash=sha256:a606b5c808d0cded4a359d5b9932d867ff2a6a6b64d37350260fd01bbdf83839

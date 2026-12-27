@@ -50,6 +50,8 @@ jobs:
         with:
           context: .
           push: true
+          secrets: |
+            assistant_core_deploy_key=${{ secrets.ASSISTANT_CORE_DEPLOY_KEY }}
           tags: |
             ${{ steps.image.outputs.name }}:latest
             ${{ steps.image.outputs.name }}:${{ github.event.workflow_run.head_sha }}

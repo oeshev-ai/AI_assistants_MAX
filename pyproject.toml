@@ -38,6 +38,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"]
+"scripts/install_locked.py" = ["S603"]
 # Shared re-export hub for bot modules (imports look unused locally).
 "app/bot/constants.py" = ["F401"]
 "app/bot/photo_routing.py" = ["F401", "F403", "I001", "RUF022"]
@@ -57,3 +58,30 @@ ignore = [
 [tool.mypy]
 python_version = "3.11"
 ignore_missing_imports = true
+
+[tool.importlinter]
+root_packages = ["app"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "product layers must not grow platform imports"
+type = "forbidden"
+source_modules = [
+    "app.llm",
+    "app.memory",
+    "app.media",
+    "app.infra",
+    "app.storage",
+]
+forbidden_modules = [
+    "app.bot",
+    "app.max",
+]
+ignored_imports = [
+    "app.llm.image_tool -> app.bot.image_retry",
+    "app.media.media_tools -> app.bot.models",
+    "app.media.media_tools -> app.bot.image_retry",
+    "app.media.media_tools -> app.bot.video_retry",
+    "app.memory.save_offer -> app.max.types",
+]
+

@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 FROM python:3.11-slim AS builder
 
 ENV VIRTUAL_ENV=/opt/venv
@@ -6,8 +7,21 @@ ENV PATH="${VIRTUAL_ENV}/bin:${PATH}"
 RUN python -m venv "${VIRTUAL_ENV}"
 
 WORKDIR /build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git openssh-client \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements-prod.txt .
-RUN pip install --no-cache-dir -r requirements-prod.txt
+COPY scripts/install_locked.py .
+RUN --mount=type=secret,id=assistant_core_deploy_key \
+    mkdir -p /root/.ssh \
+    && chmod 700 /root/.ssh \
+    && cp /run/secrets/assistant_core_deploy_key /root/.ssh/id_ed25519 \
+    && chmod 600 /root/.ssh/id_ed25519 \
+    && ssh-keyscan github.com >> /root/.ssh/known_hosts \
+    && GIT_SSH_COMMAND="ssh -i /root/.ssh/id_ed25519 -o IdentitiesOnly=yes" \
+       python install_locked.py requirements-prod.txt \
+    && rm -rf /root/.ssh
 
 FROM python:3.11-slim AS runtime
 

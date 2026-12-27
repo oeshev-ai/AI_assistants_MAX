@@ -90,3 +90,45 @@ VPS: пользователь `deploy`, каталог `/home/deploy/AI_assistan
 
 `.env` не коммитится. Поведение, от которого зависит запуск, описано здесь и в комментариях `.env.example`.
 
+## assistant-core (приватный git)
+
+Пакет `assistant-core` ставится из приватного репозитория
+`oeshev-ai/assistant-core` по commit SHA `3cd604574086f49134ef133dc51caeebc690926b`.
+В `requirements.in` и `requirements-prod.in`:
+
+```text
+assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@3cd604574086f49134ef133dc51caeebc690926b
+```
+
+Lock пересобирается `pip-compile` как обычно. Для clone нужен read-only
+deploy key репозитория `assistant-core`.
+
+Локальная установка и `pip-compile`:
+
+```bash
+eval "$(ssh-agent -s)"
+ssh-add /path/to/assistant_core_deploy
+python scripts/install_locked.py requirements.txt
+```
+
+Lock хеширует PyPI-пакеты. `pip` в режиме хешей не умеет хешировать git URL,
+поэтому `scripts/install_locked.py` ставит hashed lock без `assistant-core`,
+затем сам pin SHA без `--require-hashes`.
+
+Docker-сборка не кладёт ключ в слой образа: ключ передаётся BuildKit secret
+`assistant_core_deploy_key`. Файл ключа не коммитится.
+
+```bash
+# ключ лежит вне git, путь можно задать явно
+set ASSISTANT_CORE_DEPLOY_KEY_FILE=.assistant_core_deploy_key
+docker compose up -d --build
+```
+
+В GitHub Actions секрет репозитория — `ASSISTANT_CORE_DEPLOY_KEY`
+(приватная половина того же read-only deploy key). CI поднимает ssh-agent
+для `pip install` / `pip-compile` и передаёт ключ в `docker build --secret`.
+Deploy workflow передаёт тот же secret в `docker/build-push-action`.
+
+Альтернатива без SSH: `GIT_CONFIG` `url.https://x-access-token:<token>@github.com/.insteadOf`
+`https://github.com/` и зависимость `git+https://github.com/oeshev-ai/assistant-core.git@3cd604574086f49134ef133dc51caeebc690926b`.
+Токен в lock и в слои образа не записывается. Сейчас канон — deploy key и `git+ssh`.
