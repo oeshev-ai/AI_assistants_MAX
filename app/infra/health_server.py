@@ -127,7 +127,9 @@ async def start_health_server(
     Default bind is ``127.0.0.1`` (override with ``HEALTH_BIND``, use
     ``0.0.0.0`` inside Docker so published ports work).
     """
-    from app.infra.settings import get_settings
+    from app.infra.settings import bind_core, get_settings
+
+    bind_core()
 
     # Запас под multipart + большие медиа (прокси-upload через наш домен).
     settings = get_settings()

@@ -174,7 +174,7 @@ async def test_cancel_drops_open_album_when_pending_slot_is_full(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """«Отмена» гасит и слот, и альбом, который ещё собирается."""
-    import app.bot.album as album_module
+    from app.bot.album import set_album_hub
     from app.bot.handlers.chat import handle_text
     from app.storage.pending_media import (
         InMemoryPendingMediaStorage,
@@ -197,8 +197,7 @@ async def test_cancel_drops_open_album_when_pending_slot_is_full(
     async def on_ready(built, _services) -> None:  # type: ignore[no-untyped-def]
         ready.append(len(built.photos))
 
-    previous = album_module._hub
-    album_module._hub = hub
+    previous = set_album_hub(hub)
 
     async def _profile(_chat_id: int, _storage: object) -> SimpleNamespace:
         return SimpleNamespace(id="asst")
@@ -241,7 +240,7 @@ async def test_cancel_drops_open_album_when_pending_slot_is_full(
         await asyncio.sleep(0.05)
         assert ready == []
     finally:
-        album_module._hub = previous
+        set_album_hub(previous)
         await store.close()
 
 

@@ -58,11 +58,13 @@ _PROVIDER_ENV = (
 @pytest.fixture(autouse=True)
 def _reset_settings_snapshot():
     """Снимок настроек не должен переживать тест."""
-    from app.infra.settings import reset_settings_cache
+    from app.infra.settings import bind_core, reset_settings_cache
 
     reset_settings_cache()
+    bind_core()
     yield
     reset_settings_cache()
+    bind_core()
 
 
 @pytest.fixture(autouse=True)
