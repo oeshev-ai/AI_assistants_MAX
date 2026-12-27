@@ -1,6 +1,7 @@
 [tool.ruff]
 target-version = "py311"
 line-length = 88
+extend-exclude = ["audit"]
 
 [tool.ruff.lint]
 # Явный select: в ruff 0.17 дефолт слишком широкий для текущего кода.
@@ -37,9 +38,50 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101"]
+"scripts/install_locked.py" = ["S603"]
 # Shared re-export hub for bot modules (imports look unused locally).
 "app/bot/constants.py" = ["F401"]
+"app/bot/photo_routing.py" = ["F401", "F403", "I001", "RUF022"]
+"app/infra/db_url.py" = ["F401", "F403", "I001", "RUF022"]
+"app/infra/logging_setup.py" = ["F401", "F403", "I001", "RUF022"]
+"app/infra/redis_url.py" = ["F401", "F403", "I001", "RUF022"]
+"app/llm/errors.py" = ["F401", "F403", "I001", "RUF022"]
+"app/llm/retry.py" = ["F401", "F403", "I001", "RUF022"]
+"app/llm/video_settings.py" = ["F401", "F403", "I001", "RUF022"]
+"app/memory/chunking.py" = ["F401", "F403", "I001", "RUF022"]
+"app/memory/file_errors.py" = ["F401", "F403", "I001", "RUF022"]
+"app/memory/migrate.py" = ["F401", "F403", "I001", "RUF022"]
+"app/memory/parse.py" = ["F401", "F403", "I001", "RUF022"]
+"app/memory/turn_budget.py" = ["F401", "F403", "I001", "RUF022"]
+"app/storage/redis_await.py" = ["F401", "F403", "I001", "RUF022"]
 
 [tool.mypy]
 python_version = "3.11"
 ignore_missing_imports = true
+
+[tool.importlinter]
+root_packages = ["app"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "product layers must not grow platform imports"
+type = "forbidden"
+source_modules = [
+    "app.llm",
+    "app.memory",
+    "app.media",
+    "app.infra",
+    "app.storage",
+]
+forbidden_modules = [
+    "app.bot",
+    "app.max",
+]
+ignored_imports = [
+    "app.llm.image_tool -> app.bot.image_retry",
+    "app.media.media_tools -> app.bot.models",
+    "app.media.media_tools -> app.bot.image_retry",
+    "app.media.media_tools -> app.bot.video_retry",
+    "app.memory.save_offer -> app.max.types",
+]
+

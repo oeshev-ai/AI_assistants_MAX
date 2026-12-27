@@ -20,6 +20,12 @@ def _pins(path: Path) -> tuple[dict[str, str], dict[str, int]]:
             hashes[current] = hashes.get(current, 0) + 1
             continue
         body = line.removesuffix("\\").strip()
+        if " @ " in body:
+            name, _, version = body.partition(" @ ")
+            current = name.lower()
+            pins[current] = version.strip()
+            hashes.setdefault(current, 0)
+            continue
         name, sep, version = body.partition("==")
         assert sep, line
         current = name.lower()
@@ -43,9 +49,12 @@ def test_locks_pin_every_package_and_share_prod_versions() -> None:
         assert full[name] == prod[name]
     for name, version in prod.items():
         assert full[name] == version
-        assert prod_hashes[name] >= 1
+        if name != "assistant-core":
+            assert prod_hashes[name] >= 1
     for name in full:
-        assert full_hashes[name] >= 1
+        if name != "assistant-core":
+            assert full_hashes[name] >= 1
+    assert prod["assistant-core"].endswith("9670b12b636b70789cc4549200495d06b750cacf")
     assert "--generate-hashes" in (ROOT / "requirements-prod.txt").read_text(
         encoding="utf-8"
     )
