@@ -1,0 +1,68 @@
+--- tg/app/bot/photo_flow.py
++++ max/app/bot/photo_flow.py
+@@ -236,8 +236,8 @@
+ 
+     Короткий flood ждётся внутри отправки. Длинный кладёт уже скачанные байты
+-    в бакет и не обрывает остальные кадры. Сюда ``TelegramRetryAfter`` доходит,
++    в бакет и не обрывает остальные кадры. Сюда ``MaxRetryAfter`` доходит,
+     только если бакет кадр не принял.
+     """
+-    from aiogram.exceptions import TelegramRetryAfter
++    from app.max.errors import MaxRetryAfter
+ 
+     kept: str | None = None
+@@ -245,5 +245,5 @@
+         try:
+             sent = await R._send_generated_image(message, image, index, as_file=as_file)
+-        except TelegramRetryAfter:
++        except MaxRetryAfter:
+             logger.warning(
+                 "telegram_photo_retry_exhausted",
+@@ -275,5 +275,5 @@
+ 
+ def caption_from_resend(context: list[dict[str, Any]]) -> str | None:
+-    """Прошлая просьба, если ассистент просил прислать фото снова.
++    """Прошлая просьба, если персона просила прислать фото снова.
+ 
+     ``[Альбом: …]`` и обычный диалог без такой просьбы не становятся подписью.
+@@ -384,5 +384,5 @@
+         # Прошлая правка лежит в истории темы как реплика пользователя.
+         # Без новой подписи роутер принимает её за команду к этому фото,
+-        # кроме случая, когда ассистент только что просил прислать снимок снова.
++        # кроме случая, когда персона только что просил прислать снимок снова.
+         context = await _text_context(
+             turn.topic_storage, media.chat_id, media.assistant_id, topic_id
+@@ -651,5 +651,5 @@
+             f"{decision.instruction_ru or media.caption}. "
+             f"Правка выполнена: основа — фото {base + 1}, референсы — {shown_refs}. "
+-            "Изображение уже отправлено в Telegram. Кратко подтверди в своём стиле, "
++            "Изображение уже отправлено в чат. Кратко подтверди в своём стиле, "
+             "не описывай фото и не вызывай инструменты."
+         )
+@@ -799,4 +799,5 @@
+         except Exception:
+             logger.exception("photo_video_send_failed", chat_id=media.chat_id)
++            from app.bot.file_retry import keep_paid_bytes
+             from app.bot.video_retry import VIDEO_KEEP_TEXT, note_failed_video
+ 
+@@ -806,4 +807,13 @@
+                 saved = await note_failed_video(
+                     media.chat_id, user_id, source, filename
++                )
++            if not saved and video.data:
++                saved = await keep_paid_bytes(
++                    media.chat_id,
++                    user_id,
++                    video.data,
++                    filename,
++                    kind="document",
++                    mime=getattr(video, "mime_type", None) or "video/mp4",
+                 )
+             text = (
+@@ -954,5 +964,5 @@
+             f"Пользователь прислал {len(media.items)} фото и попросил: "
+             f"{decision.instruction_ru or media.caption}. "
+-            "Создано новое изображение по референсу, оно уже в Telegram. "
++            "Создано новое изображение по референсу, оно уже в чате. "
+             "Кратко подтверди в своём стиле, не описывай фото и не вызывай инструменты."
+         )

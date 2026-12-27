@@ -1,0 +1,17 @@
+--- max/app/bot/screens/__init__.py
++++ vk/app/bot/screens/__init__.py
+@@ -32,4 +32,7 @@
+     _settings_hub_view,
+     _settings_persona_view,
++    _video_picker_parts,
++    image_models_markup,
++    voice_names_markup,
+ )
+ from app.bot.screens.topics import _topics_keyboard, _topics_markup, _topics_text
+@@ -59,3 +62,6 @@
+     "_topics_markup",
+     "_topics_text",
++    "_video_picker_parts",
++    "image_models_markup",
++    "voice_names_markup",
+ ]

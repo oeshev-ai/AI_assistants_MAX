@@ -1,0 +1,321 @@
+--- tg/app/bot/handlers/media.py
++++ max/app/bot/handlers/media.py
+@@ -6,15 +6,14 @@
+ 
+ from app.bot import runtime as R
+-from app.bot.album import get_album_hub
++from app.bot.album import assemble_album
+ from app.bot.constants import (
+     _CHROME,
+     MAX_IMAGE_SIZE_MB,
+-    MAX_MEDIA_SIZE_MB,
+     AssistAIClient,
+     AssistantStorage,
+     CallbackQuery,
+     FSMContext,
++    MaxBadRequest,
+     Message,
+-    TelegramBadRequest,
+     TopicHistoryStorage,
+     UploadSessionStore,
+@@ -31,17 +30,12 @@
+     rate_limiter,
+ )
+-from app.bot.handlers.photo import PhotoTurn, deliver_album, incoming_from_message
++from app.bot.handlers.photo import (
++    PhotoTurn,
++    deliver_album,
++    incoming_photos_from_message,
++)
+ from app.infra.settings import get_settings
++from app.max.types import is_message_id
+ from app.storage.pending_media import PendingMediaStorage
+-
+-
+-async def _drop_incoming_file(message: Message) -> None:
+-    """Большой файл уже лежит в чате: клиент отправил его раньше ответа бота."""
+-    try:
+-        await message.delete()
+-    except TelegramBadRequest as exc:
+-        logger.warning("Не удалось убрать файл из чата: %s", exc)
+-    except Exception as exc:
+-        logger.warning("Не удалось убрать файл из чата: %s", exc)
+ 
+ 
+@@ -68,5 +62,5 @@
+             try:
+                 await query.message.edit_reply_markup(reply_markup=None)
+-            except TelegramBadRequest as exc:
++            except MaxBadRequest as exc:
+                 logger.debug(
+                     "upload_cancel_markup_gone",
+@@ -91,5 +85,5 @@
+             item
+             for item in chrome
+-            if isinstance(item, int) and item not in set(session.prompt_message_ids)
++            if is_message_id(item) and item not in set(session.prompt_message_ids)
+         ]
+         await state.update_data({_CHROME: leftover})
+@@ -108,8 +102,4 @@
+     if audio is None:
+         return
+-    from app.bot.middleware import reject_demo_media
+-
+-    if await reject_demo_media(message):
+-        return
+     if await R._reject_if_busy(message, state):
+         return
+@@ -121,6 +111,5 @@
+         )
+         return
+-    if audio.file_size and audio.file_size > MAX_MEDIA_SIZE_MB * 1024 * 1024:
+-        await _drop_incoming_file(message)
++    if audio.file_size and audio.file_size > _pull_limit_bytes():
+         await R._offer_cloud_upload_for_oversized(
+             message, assistant, state, media_kind="audio"
+@@ -133,7 +122,12 @@
+     try:
+         buffer = io.BytesIO()
+-        await bot.download(audio, destination=buffer)
++        await bot.download(audio, destination=buffer, max_bytes=_pull_limit_bytes())
+         data = buffer.getvalue()
+-    except Exception:
++    except Exception as exc:
++        if getattr(exc, "code", "") == "attachment.too_large":
++            await R._offer_cloud_upload_for_oversized(
++                message, assistant, state, media_kind="audio"
++            )
++            return
+         logger.exception("audio_download_failed")
+         await message.answer("Не удалось скачать аудио.")
+@@ -154,4 +148,5 @@
+         mime_type=mime,
+         kind="audio",
++        file_id=audio.file_id or "",
+     )
+ 
+@@ -168,8 +163,4 @@
+     if video is None:
+         return
+-    from app.bot.middleware import reject_demo_media
+-
+-    if await reject_demo_media(message):
+-        return
+     if await R._reject_if_busy(message, state):
+         return
+@@ -182,6 +173,5 @@
+         return
+     size = getattr(video, "file_size", None)
+-    if size and size > MAX_MEDIA_SIZE_MB * 1024 * 1024:
+-        await _drop_incoming_file(message)
++    if size and size > _pull_limit_bytes():
+         await R._offer_cloud_upload_for_oversized(
+             message, assistant, state, media_kind="video"
+@@ -194,7 +184,12 @@
+     try:
+         buffer = io.BytesIO()
+-        await bot.download(video, destination=buffer)
++        await bot.download(video, destination=buffer, max_bytes=_pull_limit_bytes())
+         data = buffer.getvalue()
+-    except Exception:
++    except Exception as exc:
++        if getattr(exc, "code", "") == "attachment.too_large":
++            await R._offer_cloud_upload_for_oversized(
++                message, assistant, state, media_kind="video"
++            )
++            return
+         logger.exception("video_download_failed")
+         await message.answer("Не удалось скачать видео.")
+@@ -215,5 +210,24 @@
+         mime_type=mime,
+         kind="video",
++        file_id=getattr(video, "file_id", None) or "",
+     )
++
++
++def _pull_limit_bytes() -> int:
++    """Сколько байт бот забирает сам, дальше — одноразовая ссылка."""
++    from app.infra.settings import get_settings
++
++    return get_settings().upload_max_mb * 1024 * 1024
++
++
++def chat_document_limit(mime: str) -> int:
++    """Потолок документа в чате.
++
++    Картинка остаётся на лимите vision. PDF, DOCX и текст — на лимите
++    файла памяти: 20 МБ здесь было потолком скачивания картинки, не лимитом MAX.
++    """
++    if (mime or "").strip().casefold().startswith("image/"):
++        return MAX_IMAGE_SIZE_MB * 1024 * 1024
++    return get_settings().memory_file_max_mb * 1024 * 1024
+ 
+ 
+@@ -228,13 +242,10 @@
+     memory_files: object | None = None,
+ ) -> None:
+-    """Кладёт фото в буфер альбома. Разбор намерения — после паузы или сразу.
+-
+-    Text rate limit is consumed once in ``route_album`` on flush, not per photo.
++    """Одно сообщение MAX может нести несколько картинок — это один альбом.
++
++    Text rate limit is consumed once in ``route_album``, not per photo.
+     """
+-    if not message.photo:
+-        return
+-    from app.bot.middleware import reject_demo_media
+-
+-    if await reject_demo_media(message):
++    photos = incoming_photos_from_message(message)
++    if not photos:
+         return
+     from app.bot.states import MemoryFileSG
+@@ -253,9 +264,5 @@
+     if await R._reject_if_busy(message, state):
+         return
+-    photo = incoming_from_message(message)
+-    if photo is None:
+-        return
+-    if photo.size > MAX_IMAGE_SIZE_MB * 1024 * 1024:
+-        await _drop_incoming_file(message)
++    if any(item.size > MAX_IMAGE_SIZE_MB * 1024 * 1024 for item in photos):
+         await message.answer(
+             f"Файл слишком большой. Максимум — {MAX_IMAGE_SIZE_MB} МБ."
+@@ -268,5 +275,5 @@
+         user_id=user_id,
+         message_id=message.message_id,
+-        grouped=bool(message.media_group_id),
++        count=len(photos),
+     )
+     turn = PhotoTurn(
+@@ -278,12 +285,6 @@
+         pending=pending_media,
+     )
+-    await get_album_hub().add(
+-        message.chat.id,
+-        user_id,
+-        message.media_group_id,
+-        photo,
+-        turn,
+-        deliver_album,
+-    )
++    built = assemble_album(photos, caption_override=(message.caption or "").strip())
++    await deliver_album(built, turn)
+ 
+ 
+@@ -298,8 +299,4 @@
+ ) -> None:
+     """Документ: картинка/PDF через Vision; аудио/видео — в media pipeline персоны."""
+-    from app.bot.middleware import reject_demo_media
+-
+-    if await reject_demo_media(message):
+-        return
+     from app.bot.states import MemoryFileSG
+ 
+@@ -340,7 +337,6 @@
+             if (
+                 document.file_size is not None
+-                and document.file_size > MAX_MEDIA_SIZE_MB * 1024 * 1024
++                and document.file_size > _pull_limit_bytes()
+             ):
+-                await _drop_incoming_file(message)
+                 await R._offer_cloud_upload_for_oversized(
+                     message,
+@@ -351,6 +347,16 @@
+                 return
+             try:
+-                data = await download_telegram_file(bot, document.file_id)
++                data = await download_telegram_file(
++                    bot, document.file_id, max_bytes=_pull_limit_bytes()
++                )
+             except VisionError as exc:
++                if "слишком большой" in exc.message.casefold():
++                    await R._offer_cloud_upload_for_oversized(
++                        message,
++                        assistant,
++                        state,
++                        media_kind="audio" if media_kind == "audio" else "video",
++                    )
++                    return
+                 await message.answer(exc.message)
+                 return
+@@ -376,4 +382,5 @@
+                 or ("video/mp4" if media_kind == "video" else "audio/mpeg"),
+                 kind=media_kind,
++                file_id=document.file_id or "",
+             )
+             return
+@@ -381,18 +388,20 @@
+     if document is not None and get_settings().memory_enabled:
+         from app.memory.parse import is_docx_document
+-        from app.memory.save_offer import offer_file_message
+ 
+         docx_name = document.file_name or "document.docx"
+         docx_mime = (document.mime_type or "").strip()
+         if is_docx_document(docx_mime, docx_name):
+-            cap = get_settings().memory_file_max_mb * 1024 * 1024
++            from app.memory.save_offer import offer_file_message
++
++            cap = chat_document_limit(docx_mime)
+             if document.file_size is not None and document.file_size > cap:
+-                await _drop_incoming_file(message)
+                 await message.answer(
+-                    f"Файл слишком большой. Максимум — {get_settings().memory_file_max_mb} МБ."
++                    f"Файл больше {get_settings().memory_file_max_mb} МБ."
+                 )
+                 return
+             try:
+-                docx_data = await download_telegram_file(bot, document.file_id)
++                docx_data = await download_telegram_file(
++                    bot, document.file_id, max_bytes=cap
++                )
+             except VisionError as exc:
+                 await message.answer(exc.message)
+@@ -417,13 +426,12 @@
+         return
+     file_id, mime, file_name = extracted
++    doc_cap = chat_document_limit(mime)
+     if (
+         document is not None
+         and document.file_size is not None
+-        and document.file_size > MAX_IMAGE_SIZE_MB * 1024 * 1024
++        and document.file_size > doc_cap
+     ):
+-        await _drop_incoming_file(message)
+-        await message.answer(
+-            f"Файл слишком большой. Максимум — {MAX_IMAGE_SIZE_MB} МБ."
+-        )
++        limit_mb = max(1, doc_cap // (1024 * 1024))
++        await message.answer(f"Файл слишком большой. Максимум — {limit_mb} МБ.")
+         return
+     if document is not None and get_settings().memory_enabled:
+@@ -434,6 +442,14 @@
+         text_mime = (document.mime_type or "").strip()
+         if is_text_document(text_mime, text_name):
++            text_cap = chat_document_limit(text_mime)
++            if document.file_size is not None and document.file_size > text_cap:
++                await message.answer(
++                    f"Файл больше {get_settings().memory_file_max_mb} МБ."
++                )
++                return
+             try:
+-                text_data = await download_telegram_file(bot, document.file_id)
++                text_data = await download_telegram_file(
++                    bot, document.file_id, max_bytes=text_cap
++                )
+             except VisionError as exc:
+                 await message.answer(exc.message)
+@@ -451,9 +467,11 @@
+                 await message.answer("Сохранить этот файл в память не получилось.")
+             return
++
+     user_media: list[UserMedia] | None = None
+     pdf_bytes: bytes | None = None
+     try:
+-        data = await download_telegram_file(bot, file_id)
+-        ensure_within_size_limit(data, label="Файл")
++        data = await download_telegram_file(bot, file_id, max_bytes=doc_cap)
++        if mime.startswith("image/"):
++            ensure_within_size_limit(data, label="Файл")
+         caption = message.caption or ""
+         if mime == "application/pdf":

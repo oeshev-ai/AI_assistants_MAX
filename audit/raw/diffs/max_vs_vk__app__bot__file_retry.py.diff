@@ -1,0 +1,23 @@
+--- max/app/bot/file_retry.py
++++ vk/app/bot/file_retry.py
+@@ -8,6 +8,4 @@
+ import structlog
+ 
+-from app.max.errors import MaxBadRequest
+-from app.max.types import Bot, BufferedInputFile
+ from app.storage.file_delivery import (
+     FileDelivery,
+@@ -20,4 +18,6 @@
+ )
+ from app.storage.s3_storage import S3Storage, S3StorageError
++from app.vk.errors import VkBadRequest
++from app.vk.types import Bot, BufferedInputFile
+ 
+ logger = structlog.get_logger("file_delivery")
+@@ -176,5 +176,5 @@
+                 )
+                 return
+-            except MaxBadRequest:
++            except VkBadRequest:
+                 payload = BufferedInputFile(raw, filename=item.filename)
+         await bot.send_audio(

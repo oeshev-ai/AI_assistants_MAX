@@ -1,0 +1,8 @@
+--- max/app/bot/runtime.py
++++ vk/app/bot/runtime.py
+@@ -157,4 +157,5 @@
+     _reset_flow,
+     _sweep_chrome,
++    _try_edit_chat_keyboard,
+     _upsert_screen,
+ )

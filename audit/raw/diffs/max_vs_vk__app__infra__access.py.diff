@@ -1,0 +1,16 @@
+--- max/app/infra/access.py
++++ vk/app/infra/access.py
+@@ -34,5 +34,5 @@
+ 
+ def parse_allowed_user_ids(raw: str | None = None) -> frozenset[int]:
+-    """Parse ``MAX_ALLOWED_USER_IDS`` (comma/space separated ints).
++    """Parse ``VK_ALLOWED_USER_IDS`` (comma/space separated ints).
+ 
+     Empty / unset → empty frozenset (allow-all mode for local/dev).
+@@ -42,5 +42,5 @@
+         from app.infra.settings import get_settings
+ 
+-        raw = get_settings().max_allowed_user_ids
++        raw = get_settings().vk_allowed_user_ids
+     allowed: set[int] = set()
+     skipped: list[str] = []

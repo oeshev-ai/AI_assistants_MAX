@@ -1,0 +1,140 @@
+--- tg/app/bot/handlers/memory.py
++++ max/app/bot/handlers/memory.py
+@@ -4,6 +4,4 @@
+ 
+ import uuid
+-
+-from aiogram.types import BotCommand
+ 
+ import app.bot.screens as screens
+@@ -11,7 +9,5 @@
+ from app.bot.constants import (
+     _SCREEN_MEMORY,
+-    _SCREEN_SETTINGS,
+     AssistantStorage,
+-    AssistantStorageError,
+     CallbackQuery,
+     FSMContext,
+@@ -23,4 +19,5 @@
+ from app.infra.settings import get_settings
+ from app.llm.assist_ai import AssistAIClient
++from app.max.types import BotCommand
+ from app.memory.embeddings import MemoryEmbeddings
+ from app.memory.extractor import remember_explicit
+@@ -42,6 +39,11 @@
+ 
+ def memory_commands() -> list[BotCommand]:
+-    """Память открывается из /settings; в меню команд слотов нет."""
+-    return []
++    """В меню команд бота только при включённой памяти."""
++    if not get_settings().memory_enabled:
++        return []
++    return [
++        BotCommand(command="memory", description="Сохранённые факты"),
++        BotCommand(command="remember", description="Запомнить фразу"),
++    ]
+ 
+ 
+@@ -72,16 +74,4 @@
+     """Меню памяти. Выключено — экран не открываем."""
+     del page, user_id
+-    from app.infra.demo_pass import is_demo_user
+-
+-    if is_demo_user():
+-        from app.bot.screens.demo_fixtures import memory_home_text
+-        from app.infra.metrics import note_demo_tour_fixture
+-
+-        text, markup = screens._memory_home_markup()
+-        await R._upsert_screen(
+-            message, state, _SCREEN_MEMORY, memory_home_text() or text, markup
+-        )
+-        note_demo_tour_fixture("memory")
+-        return True
+     if not _ready(memory_store) or memory_store is None:
+         return False
+@@ -182,37 +172,11 @@
+     memory_store: FactStore | None = None,
+ ) -> None:
+-    """Открывает память в том же сообщении, что и /settings — без дублей."""
+-    message = R._query_message(query)
+-    if message is None:
+-        await query.answer()
+-        return
+-    await query.answer()
+-    from app.infra.demo_pass import is_demo_user
+-
+-    if is_demo_user():
+-        from app.bot.screens.demo_fixtures import memory_home_text
+-        from app.infra.metrics import note_demo_tour_fixture
+-
+-        _text, markup = screens._memory_home_markup()
+-        await R._edit_inline(message, memory_home_text(), markup)
+-        note_demo_tour_fixture("memory")
+-        await state.update_data(
+-            {
+-                _SCREEN_MEMORY: message.message_id,
+-                _SCREEN_SETTINGS: message.message_id,
+-            }
+-        )
+-        return
+-    if not _ready(memory_store) or memory_store is None:
+-        await message.answer(_OFF)
+-        return
+-    text, markup = screens._memory_home_markup()
+-    await R._edit_inline(message, text, markup)
+-    await state.update_data(
+-        {
+-            _SCREEN_MEMORY: message.message_id,
+-            _SCREEN_SETTINGS: message.message_id,
+-        }
+-    )
++    message = R._query_message(query)
++    if message is None:
++        await query.answer()
++        return
++    await query.answer()
++    if not await open_memory(message, state, memory_store, user_id=query.from_user.id):
++        await message.answer(_OFF)
+ 
+ 
+@@ -397,7 +361,4 @@
+         return
+     await query.answer()
+-    from app.bot.handlers.memory_files import drop_memory_file_notice
+-
+-    await drop_memory_file_notice(message, state)
+     if not await open_memory(message, state, memory_store, user_id=query.from_user.id):
+         await message.answer(_OFF)
+@@ -407,25 +368,13 @@
+     query: CallbackQuery,
+     state: FSMContext,
+-    assistant: AssistAIClient,
+     assistant_storage: AssistantStorage,
+ ) -> None:
+-    """Назад из меню памяти возвращает к /settings в том же сообщении."""
+-    message = R._query_message(query)
+-    if message is None:
+-        await query.answer()
+-        return
+-    try:
+-        profile = await R._active_profile(message.chat.id, assistant_storage)
+-    except AssistantStorageError as exc:
+-        await query.answer(exc.message, show_alert=True)
+-        return
+-    await query.answer()
+-    await R._drop_flow(state)
+-    text, markup = screens._settings_hub_view(profile)
+-    await R._edit_inline(message, text, markup)
+-    data = await state.get_data()
+-    data[_SCREEN_SETTINGS] = message.message_id
+-    data.pop(_SCREEN_MEMORY, None)
+-    await state.set_data(data)
++    """Назад из меню памяти открывает настройки."""
++    message = R._query_message(query)
++    if message is None:
++        await query.answer()
++        return
++    await query.answer()
++    await R._open_settings(message, assistant_storage, state)
+ 
+ 

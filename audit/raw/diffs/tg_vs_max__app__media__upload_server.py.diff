@@ -1,0 +1,228 @@
+--- tg/app/media/upload_server.py
++++ max/app/media/upload_server.py
+@@ -72,5 +72,5 @@
+ # файла на лимите не отвергался заранее.
+ _MULTIPART_FRAMING_BYTES = 64 * 1024
+-_UPLOAD_CHUNK = 8 * 1024 * 1024
++_UPLOAD_CHUNK = 1024 * 1024
+ 
+ 
+@@ -154,5 +154,10 @@
+ 
+ def _client_key(request: web.Request) -> str:
+-    """IP для лимита. За доверенным прокси берётся адрес, который дописал nginx."""
++    """IP для лимита.
++
++    При TRUST_PROXY=1 берём последний hop из X-Forwarded-For: это корректно для
++    схемы client -> nginx -> app. Если добавить CDN/ещё один прокси спереди и не
++    нормализовать XFF на edge, много клиентов могут схлопнуться в один IP-бакет.
++    """
+     if _trust_proxy():
+         forwarded = request.headers.get("X-Forwarded-For", "")
+@@ -299,5 +304,5 @@
+   <div class="card">
+     <h1>Большой файл для расшифровки</h1>
+-    <p>Выберите аудио или видео (до {max_mb} МБ). Допустимо: {allowed}. Файл уйдёт напрямую в облако, минуя лимит Telegram.</p>
++    <p>Выберите аудио или видео (до {max_mb} МБ). Допустимо: {allowed}. Файл уйдёт напрямую в облако, бот расшифрует его сам.</p>
+     <input id="file" type="file" accept="{",".join(ALLOWED_EXTENSIONS)},audio/*,video/*"/>
+     <button id="btn" type="button">Загрузить</button>
+@@ -343,87 +348,126 @@
+       setStatus('Получаю ссылку для загрузки…');
+ 
+-      try {{
+-        // Сначала PUT сразу в бакет. Если браузер режет CORS — тот же файл
+-        // уходит на наш домен, и сервер кладёт его в S3 сам.
+-        async function postJson(path, body) {{
+-          const resp = await fetch(path, {{
++      function xhrSend(options) {{
++        return new Promise((resolve, reject) => {{
++          const xhr = new XMLHttpRequest();
++          xhr.open(options.method, options.url);
++          xhr.timeout = 60 * 60 * 1000;
++          if (options.credentials) xhr.withCredentials = true;
++          if (options.contentType) xhr.setRequestHeader('Content-Type', options.contentType);
++          if (options.onProgress) {{
++            xhr.upload.onprogress = (event) => {{
++              if (event.lengthComputable) options.onProgress(event.loaded, event.total);
++            }};
++          }}
++          xhr.onload = () => {{
++            let payload = null;
++            const raw = xhr.responseText || '';
++            if (raw && raw.charAt(0) === '{{') {{
++              try {{ payload = JSON.parse(raw); }} catch (_e) {{}}
++            }}
++            const message = (payload && payload.error)
++              || (xhr.status === 413 ? 'Файл слишком большой' : ('Ошибка загрузки (' + xhr.status + ')'));
++            if (xhr.status >= 200 && xhr.status < 300) resolve({{status: xhr.status, payload: payload}});
++            else {{
++              const error = new Error(message);
++              error.status = xhr.status;
++              reject(error);
++            }}
++          }};
++          xhr.ontimeout = () => reject(new Error('Таймаут загрузки'));
++          xhr.onerror = () => reject(new Error('Обрыв соединения'));
++          xhr.send(options.body);
++        }});
++      }}
++
++      function showProgress(loaded, total) {{
++        fill.style.width = Math.round(loaded / total * 100) + '%';
++      }}
++
++      async function uploadDirect(file) {{
++        let presign;
++        try {{
++          presign = await xhrSend({{
+             method: 'POST',
+-            credentials: 'same-origin',
+-            headers: {{'Content-Type': 'application/json'}},
+-            body: JSON.stringify(body),
++            url: '/api/uploads/' + UPLOAD_ID + '/presign',
++            credentials: true,
++            contentType: 'application/json',
++            body: JSON.stringify({{
++              fileName: file.name,
++              fileType: file.type || '',
++              fileSize: file.size,
++            }}),
+           }});
+-          let payload = {{}};
+-          try {{ payload = await resp.json(); }} catch (_e) {{}}
+-          if (!resp.ok) {{
+-            throw new Error(payload.error || ('Ошибка загрузки (' + resp.status + ')'));
+-          }}
+-          return payload;
++        }} catch (err) {{
++          if (err.status === 400 || err.status === 409 || err.status === 413 || err.status === 429) throw err;
++          err.fallback = true;
++          throw err;
+         }}
+-
+-        function postViaBot() {{
+-          setStatus('Загружаю файл через сервер…');
+-          const form = new FormData();
+-          form.append('file', file, file.name);
+-          return new Promise((resolve, reject) => {{
+-            const xhr = new XMLHttpRequest();
+-            xhr.open('POST', '/api/uploads/' + UPLOAD_ID + '/file');
+-            xhr.withCredentials = true;
+-            xhr.timeout = 60 * 60 * 1000;
+-            xhr.upload.onprogress = (e) => {{
+-              if (e.lengthComputable) fill.style.width = Math.round(e.loaded / e.total * 100) + '%';
+-            }};
+-            xhr.onload = () => {{
+-              let payload = null;
+-              try {{ payload = JSON.parse(xhr.responseText || '{{}}'); }} catch (_e) {{}}
+-              if (xhr.status >= 200 && xhr.status < 300) resolve(payload);
+-              else if (xhr.status === 413) {{
+-                reject(new Error((payload && payload.error) || 'Файл слишком большой'));
+-              }} else {{
+-                reject(new Error((payload && payload.error) || ('Ошибка загрузки (' + xhr.status + ')')));
+-              }}
+-            }};
+-            xhr.ontimeout = () => reject(new Error('Таймаут загрузки. Проверьте proxy_read_timeout в nginx.'));
+-            xhr.onerror = () => reject(new Error('Обрыв соединения с сервером.'));
+-            xhr.send(form);
+-          }});
++        const signed = presign.payload && presign.payload.signedUrl;
++        const objectKey = presign.payload && presign.payload.objectKey;
++        const contentType = (presign.payload && presign.payload.contentType)
++          || file.type
++          || 'application/octet-stream';
++        if (!signed || !objectKey) {{
++          const missing = new Error('Нет ссылки на облако');
++          missing.fallback = true;
++          throw missing;
+         }}
+-
+-        setStatus('Получаю ссылку для загрузки…');
+-        const signed = await postJson('/api/uploads/' + UPLOAD_ID + '/presign', {{
+-          fileName: file.name,
+-          fileType: file.type || 'application/octet-stream',
+-          fileSize: file.size,
+-        }});
+         setStatus('Загружаю файл в облако…');
+         try {{
+-          await new Promise((resolve, reject) => {{
+-            const xhr = new XMLHttpRequest();
+-            xhr.open('PUT', signed.signedUrl);
+-            xhr.timeout = 60 * 60 * 1000;
+-            xhr.setRequestHeader('Content-Type', signed.contentType);
+-            xhr.upload.onprogress = (e) => {{
+-              if (e.lengthComputable) fill.style.width = Math.round(e.loaded / e.total * 100) + '%';
+-            }};
+-            xhr.onload = () => {{
+-              if (xhr.status >= 200 && xhr.status < 300) resolve();
+-              else reject(new Error('Облако отклонило файл (' + xhr.status + ')'));
+-            }};
+-            xhr.ontimeout = () => reject(new Error('Таймаут загрузки'));
+-            xhr.onerror = () => reject(Object.assign(new Error('cors'), {{cors: true}}));
+-            xhr.send(file);
++          await xhrSend({{
++            method: 'PUT',
++            url: signed,
++            contentType: contentType,
++            body: file,
++            onProgress: showProgress,
+           }});
+-          setStatus('Проверяю файл…');
+-          await postJson('/api/uploads/' + UPLOAD_ID + '/complete', {{
+-            objectKey: signed.objectKey,
+-            fileName: file.name,
+-            fileType: signed.contentType,
++        }} catch (err) {{
++          err.fallback = true;
++          throw err;
++        }}
++        setStatus('Проверяю файл…');
++        try {{
++          await xhrSend({{
++            method: 'POST',
++            url: '/api/uploads/' + UPLOAD_ID + '/complete',
++            credentials: true,
++            contentType: 'application/json',
++            body: JSON.stringify({{
++              objectKey: objectKey,
++              fileName: file.name,
++              fileType: contentType,
++            }}),
+           }});
+-        }} catch (directErr) {{
+-          if (!directErr.cors) throw directErr;
+-          await postViaBot();
++        }} catch (err) {{
++          if (err.status === 409 || err.status === 413 || err.status === 429) throw err;
++          err.fallback = true;
++          throw err;
+         }}
+-
++      }}
++
++      async function uploadViaServer(file) {{
++        const form = new FormData();
++        form.append('file', file, file.name);
++        await xhrSend({{
++          method: 'POST',
++          url: '/api/uploads/' + UPLOAD_ID + '/file',
++          credentials: true,
++          body: form,
++          onProgress: showProgress,
++        }});
++      }}
++
++      try {{
++        try {{
++          await uploadDirect(file);
++        }} catch (err) {{
++          if (!err.fallback) throw err;
++          setStatus('Прямая загрузка не удалась, отправляю через сервер…');
++          fill.style.width = '0%';
++          await uploadViaServer(file);
++        }}
+         fill.style.width = '100%';
+-        setStatus('Готово. Можно вернуться в Telegram — бот начал обработку.', 'ok');
++        setStatus('Готово. Можно вернуться в чат — бот начал обработку.', 'ok');
+       }} catch (err) {{
+         setStatus(err.message || String(err), 'err');

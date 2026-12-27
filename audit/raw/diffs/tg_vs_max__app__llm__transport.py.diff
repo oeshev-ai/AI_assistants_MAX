@@ -1,0 +1,56 @@
+--- tg/app/llm/transport.py
++++ max/app/llm/transport.py
+@@ -3,5 +3,4 @@
+ from __future__ import annotations
+ 
+-import asyncio
+ import json
+ import logging
+@@ -47,16 +46,7 @@
+ _VIDEO_POLL_INTERVAL = 5.0
+ _VIDEO_POLL_MAX_SECONDS = 600.0
+-# 429: не более двух повторов; без Retry-After пауза 1, затем 2 с.
+-_RATE_LIMIT_RETRIES = 2
+-_MAX_RETRY_AFTER_SECONDS = 60.0
+-
+-
+ # URL с access_key не должен попадать в лог при уровне INFO.
+ logging.getLogger("httpx").setLevel(logging.WARNING)
+ logging.getLogger("httpcore").setLevel(logging.WARNING)
+-
+-
+-async def _sleep(seconds: float) -> None:
+-    await asyncio.sleep(seconds)
+ 
+ 
+@@ -431,5 +421,10 @@
+         operation: str = "text",
+     ) -> dict[str, Any]:
+-        """POST JSON. Память ходит сюда, не в ``_post_json``."""
++        """POST JSON. Память ходит сюда, не в ``_post_json``.
++
++        ``timeout=None`` — лимит клиента (``config.timeout``). В httpx голый
++        ``None`` снимает таймаут совсем, поэтому ниже подставляется
++        ``USE_CLIENT_DEFAULT``, а не ``timeout=None``.
++        """
+         return await self._post_json(
+             path,
+@@ -522,11 +517,11 @@
+         url = f"{_request_base(target, path)}/{path.lstrip('/')}"
+         logger.info("proxy_api_post", url=url, path=path, provider=target.id)
+-        # Явный timeout=None в httpx отключает лимит клиента: оборванный
+-        # Polza тогда держит замок чата и «печатает», пока процесс жив.
+-        request_timeout = timeout if timeout is not None else httpx.USE_CLIENT_DEFAULT
+-        try:
+-            response = await self._client_for(target).post(
+-                url, json=payload, timeout=request_timeout
+-            )
++        # ``timeout=None`` в httpx = без лимита. Параметр не передаём —
++        # тогда действует ``config.timeout`` клиента.
++        post_kwargs: dict[str, Any] = {"url": url, "json": payload}
++        if timeout is not None:
++            post_kwargs["timeout"] = timeout
++        try:
++            response = await self._client_for(target).post(**post_kwargs)
+             response.raise_for_status()
+         except httpx.HTTPStatusError as exc:

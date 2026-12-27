@@ -1,0 +1,23 @@
+--- max/app/bot/video_retry.py
++++ vk/app/bot/video_retry.py
+@@ -12,6 +12,4 @@
+ from app.llm.errors import AssistAIError
+ from app.llm.media_api import download_public_video
+-from app.max.errors import MaxBadRequest, MaxNetworkError
+-from app.max.types import Bot, BufferedInputFile
+ from app.storage.video_delivery import (
+     InMemoryVideoDeliveryStore,
+@@ -21,4 +19,6 @@
+     retry_delay_seconds,
+ )
++from app.vk.errors import VkBadRequest, VkNetworkError
++from app.vk.types import Bot, BufferedInputFile
+ 
+ logger = structlog.get_logger("video_delivery")
+@@ -253,5 +253,5 @@
+             request_timeout=180,
+         )
+-    except (MaxBadRequest, MaxNetworkError):
++    except (VkBadRequest, VkNetworkError):
+         from app.bot.runtime import _flood_send
+ 

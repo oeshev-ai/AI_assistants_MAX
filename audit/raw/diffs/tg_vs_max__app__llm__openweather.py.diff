@@ -1,0 +1,12 @@
+--- tg/app/llm/openweather.py
++++ max/app/llm/openweather.py
+@@ -84,9 +84,4 @@
+ # 3. Pydantic Модели Данных
+ # ==============================================================================
+-
+-
+-class WeatherCondition(BaseModel):
+-    description: str = Field(alias="description", default="Неизвестно")
+-    icon: str = Field(alias="icon", default="")
+ 
+ 

@@ -1,0 +1,128 @@
+--- tg/app/bot/handlers/presets.py
++++ max/app/bot/handlers/presets.py
+@@ -21,11 +21,7 @@
+     get_preset,
+     logger,
+-    normalize_icon,
+     persona_label,
+     preset_profile,
+ )
+-from app.bot.states import (
+-    NewAssistantSG,
+-)
+ from app.storage.assistant_presets import AssistantPreset
+ from app.storage.assistant_storage import AssistantProfile
+@@ -33,5 +29,5 @@
+ 
+ def _applied_assistant_id(
+-    data: dict[str, Any], message_id: int, preset_id: str
++    data: dict[str, Any], message_id: str | int, preset_id: str
+ ) -> str | None:
+     """Id персоны, уже созданной этой кнопкой. Иначе ``None``."""
+@@ -62,5 +58,5 @@
+ 
+ 
+-def _preset_pending_markup(preset_id: str) -> InlineKeyboardMarkup:
++def _preset_pending_markup() -> InlineKeyboardMarkup:
+     """Превью без «Создать»: повторный тап не шлёт второй callback."""
+     return InlineKeyboardMarkup(
+@@ -80,5 +76,5 @@
+     preset: AssistantPreset,
+     profiles: list[AssistantProfile],
+-    message_id: int,
++    message_id: str | int,
+ ) -> AssistantProfile | None:
+     """Профиль для записи. ``None`` — это сообщение уже создало персону.
+@@ -125,5 +121,5 @@
+ 
+ async def on_presets_open(query: CallbackQuery, state: FSMContext) -> None:
+-    """Открывает каталог в том же сообщении, что и /settings — без дублей."""
++    """Открывает каталог в том же сообщении, что и хаб настроек — без дублей."""
+     message = R._query_message(query)
+     if message is None:
+@@ -181,10 +177,4 @@
+     await query.answer()
+     text, markup = screens._preset_preview_parts(preset, assistant)
+-    from app.infra.demo_pass import is_demo_user
+-
+-    if is_demo_user():
+-        from app.bot.screens.demo_fixtures import fixture_dialog
+-
+-        text = f"{text}\n\n{fixture_dialog(preset)}"
+     await R._edit_inline(message, text, markup)
+     await state.update_data(
+@@ -224,5 +214,5 @@
+         return
+     text, _markup = screens._preset_preview_parts(preset, assistant)
+-    await R._edit_inline(message, text, _preset_pending_markup(preset.id))
++    await R._edit_inline(message, text, _preset_pending_markup())
+     # update_data читает и пишет state отдельно. Лок чата не пускает второй
+     # callback в claim, пока первый не сохранил персону и метку preset_apply:
+@@ -237,5 +227,4 @@
+                 await assistant_storage.save_assistant(chat_id, profile)
+                 await assistant_storage.set_active_assistant(chat_id, profile.id)
+-                menu = await R._menu_for(chat_id, assistant_storage, topic_storage)
+                 await R._reset_flow(state)
+                 await state.update_data(
+@@ -257,5 +246,4 @@
+     await query.answer("Персона создана")
+     await R._close_screen(message, state, _SCREEN_PRESETS)
+-    await R._apply_reply_menu(message, menu, state)
+     label = persona_label(profile.name, profile.icon)
+     await message.answer(f"✅ Персона «{label}» создана и активна.")
+@@ -266,55 +254,2 @@
+         assistant_id=profile.id,
+     )
+-
+-
+-async def on_preset_edit(query: CallbackQuery, state: FSMContext) -> None:
+-    """Создание из пресета с правкой промпта: правит то же сообщение каталога."""
+-    message = R._query_message(query)
+-    if message is None:
+-        await query.answer()
+-        return
+-    preset_id = (query.data or "").removeprefix("preset:edit:")
+-    preset = get_preset(preset_id)
+-    if preset is None:
+-        await query.answer("Пресет не найден", show_alert=True)
+-        return
+-    await R._drop_flow(state)
+-    await state.set_state(NewAssistantSG.prompt)
+-    data = await state.get_data()
+-    data.pop(_SCREEN_PRESETS, None)
+-    data[_SCREEN_SETTINGS] = message.message_id
+-    data.update(
+-        {
+-            "flow_name": preset.name,
+-            "flow_prompt": preset.system_prompt,
+-            "flow_icon": normalize_icon(preset.icon),
+-            "flow_text_model": preset.text_model,
+-            "flow_image_model": preset.image_model,
+-            "flow_preset_id": preset.id,
+-        }
+-    )
+-    await state.set_data(data)
+-    await query.answer()
+-    keep = InlineKeyboardMarkup(
+-        inline_keyboard=[
+-            [
+-                InlineKeyboardButton(
+-                    text="Оставить как есть",
+-                    callback_data="asst:keep_prompt",
+-                )
+-            ],
+-            [
+-                InlineKeyboardButton(
+-                    text="Отмена",
+-                    callback_data="settings:open",
+-                )
+-            ],
+-        ]
+-    )
+-    await R._edit_inline(
+-        message,
+-        f"Промпт пресета «{persona_label(preset.name, preset.icon)}»:\n\n"
+-        f"{preset.system_prompt}\n\n"
+-        "Пришлите свой промпт (≥10 символов) или оставьте пресетный.",
+-        keep,
+-    )

@@ -1,0 +1,22 @@
+--- tg/app/bot/screens/__init__.py
++++ max/app/bot/screens/__init__.py
+@@ -7,8 +7,4 @@
+     _assistants_markup,
+     _assistants_text,
+-)
+-from app.bot.screens.demo_pass import (
+-    DEMO_SETTINGS_TEXT,
+-    demo_request_markup,
+ )
+ from app.bot.screens.draft import (
+@@ -40,5 +36,4 @@
+ 
+ __all__ = [
+-    "DEMO_SETTINGS_TEXT",
+     "_assistants_keyboard",
+     "_assistants_markup",
+@@ -64,4 +59,3 @@
+     "_topics_markup",
+     "_topics_text",
+-    "demo_request_markup",
+ ]

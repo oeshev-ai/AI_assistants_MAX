@@ -1,0 +1,39 @@
+--- max/app/bot/vision_turn.py
++++ vk/app/bot/vision_turn.py
+@@ -13,5 +13,4 @@
+     _KEEP_OUTGOING,
+     MSG_UNAVAILABLE,
+-    STREAM_EDIT_INTERVAL,
+     Any,
+     AssistAIClient,
+@@ -35,4 +34,5 @@
+     set_billing_user,
+     set_user_media,
++    stream_edit_interval,
+ )
+ from app.bot.history_prep import (
+@@ -44,8 +44,4 @@
+     _reply_history_error,
+     _reply_profile_error,
+-)
+-from app.bot.max_text import (
+-    MAX_TEXT_SAFE,
+-    clip_max_text,
+ )
+ from app.bot.models import (  # noqa: F401
+@@ -91,4 +87,8 @@
+ )
+ from app.bot.ui_chrome import _append_chrome, _delete_bot_message, _release_outgoing
++from app.bot.vk_text import (
++    MAX_TEXT_SAFE,
++    clip_max_text,
++)
+ from app.llm.video_settings import VideoSettingsScope, video_settings_from
+ 
+@@ -231,5 +231,5 @@
+                         parts.append(delta.text)
+                         now = asyncio.get_running_loop().time()
+-                        if now - last_edit < STREAM_EDIT_INTERVAL:
++                        if now - last_edit < stream_edit_interval():
+                             continue
+                         shown = await _edit_stream(

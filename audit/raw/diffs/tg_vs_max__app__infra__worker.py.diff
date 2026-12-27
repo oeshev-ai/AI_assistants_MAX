@@ -1,0 +1,24 @@
+--- tg/app/infra/worker.py
++++ max/app/infra/worker.py
+@@ -108,7 +108,4 @@
+     require_valid_settings()
+     require_redis_password()
+-    from app.infra.demo_pass import require_demo_pass_configured
+-
+-    require_demo_pass_configured()
+ 
+     try:
+@@ -353,9 +350,12 @@
+         max_tries = 1
+         job_timeout = get_settings().arq_job_timeout
+-        cron_jobs = scheduled
++        # Дефолт arq — 3600 с: compose ``arq --check`` видел бы протухший
++        # sentinel почти час. 30 с совпадает с interval healthcheck в compose.
++        health_check_interval = 30
+         # Дефолт arq — час. TTS и STT читаются сразу, в Redis им не место.
+         # Картинки переопределяют срок в ``functions``: цикл доставки забирает
+         # URL или base64.
+         keep_result = 60
++        cron_jobs = scheduled
+ 
+     return WorkerSettings

@@ -1,0 +1,209 @@
+HEAD commits
+  tg: d44ffeefb6dbf1924267b65ca6186a01a5cbc9cb 2026-12-22 01:29:33 +0700 Add project roadmap documentation and clarify memory architecture in README
+  max: e622ec5e59574b58b64193bc45953d9a522cfdb9 2026-12-21 16:06:26 +0100 Improve error handling for media generation and image processing sizes
+  vk: cf450711fa8646e2f1a5511e6c997b3f931a1ac6 2026-12-21 18:43:48 +0100 Add support for VK text formatting via format_data in messages and streaming
+
+File counts (app/**/*.py + bot.py + worker.py)
+  tg: 125
+  max: 152
+  vk: 154
+
+Categories
+  identical_all: 46
+    app/__init__.py
+    app/bot/album.py
+    app/bot/handlers/__init__.py
+    app/bot/photo_pacer.py
+    app/bot/photo_router.py
+    app/bot/photo_routing.py
+    app/infra/__init__.py
+    app/infra/db_url.py
+    app/infra/envparse.py
+    app/infra/image_gate.py
+    app/infra/logging_setup.py
+    app/infra/redis_url.py
+    app/llm/__init__.py
+    app/llm/builtin_tools.py
+    app/llm/config.py
+    app/llm/errors.py
+    app/llm/exchangerate.py
+    app/llm/models_config.py
+    app/llm/providers.py
+    app/llm/retry.py
+    app/llm/speechkit_tts.py
+    app/llm/video_settings.py
+    app/media/__init__.py
+    app/media/file_magic.py
+    app/memory/__init__.py
+    app/memory/chunking.py
+    app/memory/cleanup.py
+    app/memory/file_errors.py
+    app/memory/file_storage.py
+    app/memory/migrate.py
+    app/memory/notices.py
+    app/memory/parse.py
+    app/memory/rerank.py
+    app/memory/search.py
+    app/memory/storage.py
+    app/memory/turn_budget.py
+    app/memory/vision.py
+    app/storage/__init__.py
+    app/storage/file_delivery.py
+    app/storage/image_delivery.py
+    app/storage/message_trim.py
+    app/storage/pending_media.py
+    app/storage/redis_await.py
+    app/storage/s3_endpoint.py
+    app/storage/topic_history.py
+    app/storage/video_delivery.py
+  max_vk_same_tg_diff: 36
+    app/bot/__init__.py
+    app/bot/__main__.py
+    app/bot/handlers/photo.py
+    app/bot/screens/topics.py
+    app/infra/circuit_breaker.py
+    app/infra/cost_tracker.py
+    app/infra/health_server.py
+    app/infra/job_queue.py
+    app/infra/rate_limiter.py
+    app/infra/worker.py
+    app/llm/assist_ai.py
+    app/llm/chat_runtime.py
+    app/llm/context.py
+    app/llm/image_ops.py
+    app/llm/media_api.py
+    app/llm/openweather.py
+    app/llm/polza_media.py
+    app/llm/search_tool.py
+    app/llm/tooling.py
+    app/llm/transport.py
+    app/media/upload_server.py
+    app/memory/extract_jobs.py
+    app/memory/extractor.py
+    app/memory/file_facts.py
+    app/memory/ingest.py
+    app/memory/retrieve.py
+    app/memory/save_flow.py
+    app/memory/search_tool.py
+    app/storage/assistant_presets.py
+    app/storage/assistant_storage.py
+    app/storage/persona_icons.py
+    app/storage/redis_config.py
+    app/storage/s3_storage.py
+    app/storage/upload_sessions.py
+    bot.py
+    worker.py
+  all_differ: 33
+    app/bot/constants.py
+    app/bot/file_retry.py
+    app/bot/handlers/assistants.py
+    app/bot/handlers/chat.py
+    app/bot/handlers/commands.py
+    app/bot/handlers/media.py
+    app/bot/handlers/memory.py
+    app/bot/handlers/memory_files.py
+    app/bot/handlers/presets.py
+    app/bot/handlers/register.py
+    app/bot/handlers/settings.py
+    app/bot/handlers/topics.py
+    app/bot/image_retry.py
+    app/bot/main.py
+    app/bot/middleware.py
+    app/bot/models.py
+    app/bot/photo_flow.py
+    app/bot/runtime.py
+    app/bot/screens/__init__.py
+    app/bot/screens/assistants.py
+    app/bot/screens/draft.py
+    app/bot/screens/memory.py
+    app/bot/screens/presets.py
+    app/bot/screens/settings.py
+    app/bot/states.py
+    app/bot/video_retry.py
+    app/infra/access.py
+    app/infra/metrics.py
+    app/infra/settings.py
+    app/llm/vision.py
+    app/media/media_tools.py
+    app/media/media_utils.py
+    app/memory/save_offer.py
+  vk_only: 14
+    app/bot/vk_text.py
+    app/vk/__init__.py
+    app/vk/client.py
+    app/vk/dispatcher.py
+    app/vk/errors.py
+    app/vk/filters.py
+    app/vk/formatting.py
+    app/vk/fsm.py
+    app/vk/plain.py
+    app/vk/polling.py
+    app/vk/sslutil.py
+    app/vk/types.py
+    app/vk/uploads.py
+    app/vk/webhook.py
+  max_vk_only: 13
+    app/bot/history_prep.py
+    app/llm/audio_api.py
+    app/llm/chat_billing.py
+    app/llm/chat_delta.py
+    app/llm/chat_payload.py
+    app/llm/image_scope.py
+    app/llm/image_sizing.py
+    app/llm/image_tool.py
+    app/llm/media_call.py
+    app/llm/media_cdn.py
+    app/llm/media_types.py
+    app/llm/video_api.py
+    app/python_version.py
+  max_only: 12
+    app/bot/held_av.py
+    app/bot/max_text.py
+    app/max/__init__.py
+    app/max/client.py
+    app/max/dispatcher.py
+    app/max/errors.py
+    app/max/filters.py
+    app/max/formatting.py
+    app/max/fsm.py
+    app/max/sslutil.py
+    app/max/types.py
+    app/max/webhook.py
+  max_vk_only_differ: 10
+    app/bot/chat_turn.py
+    app/bot/nav_screens.py
+    app/bot/outbound_media.py
+    app/bot/persona_header.py
+    app/bot/selection_notice.py
+    app/bot/text_delivery.py
+    app/bot/transcript_delivery.py
+    app/bot/ui_chrome.py
+    app/bot/upload_flow.py
+    app/bot/vision_turn.py
+  tg_only: 8
+    app/bot/demo_policy.py
+    app/bot/handlers/demo_pass.py
+    app/bot/screens/demo_fixtures.py
+    app/bot/screens/demo_pass.py
+    app/bot/telegram_format.py
+    app/bot/telegram_text.py
+    app/infra/demo_pass.py
+    app/infra/demo_sandbox.py
+  tg_max_same_vk_diff: 2
+    app/infra/security.py
+    app/memory/embeddings.py
+
+Known-facts check (app/*.py recursive)
+  identical all three: 46
+  MAX+VK identical, TG differs: 34
+  all three differ: 33
+  not present everywhere: 57
+  identical bytes (MAX blob): 378265
+  MAX+VK-same bytes (MAX blob): 495147
+  TG+MAX identical, VK differs: 2
+  TG+VK identical, MAX differs: 0
+  two-of-three same but not MAX+VK canon: 2
+    app/infra/security.py
+    app/memory/embeddings.py
+    app/infra/security.py
+    app/memory/embeddings.py

@@ -1,0 +1,85 @@
+--- tg/app/infra/metrics.py
++++ max/app/infra/metrics.py
+@@ -176,4 +176,5 @@
+ )
+ 
++
+ MEMORY_FILE_FACTS = Counter(
+     "memory_file_facts_total",
+@@ -276,76 +277,4 @@
+     ["kind", "tier"],
+ )
+-
+-DEMO_PASS_ISSUED = Counter(
+-    "demo_pass_issued_total",
+-    "Demo passes issued",
+-)
+-
+-DEMO_PASS_DENIED = Counter(
+-    "demo_pass_denied_total",
+-    "Demo pass requests or turns denied",
+-    ["reason"],
+-)
+-
+-DEMO_TURNS = Counter(
+-    "demo_turns_total",
+-    "Demo turns that consumed a pass message",
+-)
+-
+-DEMO_SPEND_USD = Counter(
+-    "demo_spend_usd_total",
+-    "Estimated demo LLM spend in USD",
+-)
+-
+-DEMO_GLOBAL_BUDGET_REMAINING = Gauge(
+-    "demo_global_budget_remaining_usd",
+-    "Remaining aggregate demo daily budget in USD",
+-)
+-
+-DEMO_TOUR_NAVIGATION = Counter(
+-    "demo_tour_navigation_total",
+-    "Demo tour read navigations",
+-)
+-
+-DEMO_TOUR_BLOCKED = Counter(
+-    "demo_tour_blocked_total",
+-    "Demo tour write actions blocked before the handler",
+-    ["action"],
+-)
+-
+-DEMO_TOUR_FIXTURE = Counter(
+-    "demo_tour_fixture_shown_total",
+-    "Demo tour fixture screens shown",
+-    ["screen"],
+-)
+-
+-
+-def note_demo_pass_issued() -> None:
+-    DEMO_PASS_ISSUED.inc()
+-
+-
+-def note_demo_pass_denied(reason: str) -> None:
+-    DEMO_PASS_DENIED.labels(reason=reason or "unknown").inc()
+-
+-
+-def note_demo_turn() -> None:
+-    DEMO_TURNS.inc()
+-
+-
+-def note_demo_spend(amount_usd: float) -> None:
+-    if amount_usd > 0:
+-        DEMO_SPEND_USD.inc(amount_usd)
+-
+-
+-def note_demo_tour_navigation() -> None:
+-    DEMO_TOUR_NAVIGATION.inc()
+-
+-
+-def note_demo_tour_blocked(action: str) -> None:
+-    DEMO_TOUR_BLOCKED.labels(action=(action or "unknown")[:48]).inc()
+-
+-
+-def note_demo_tour_fixture(screen: str) -> None:
+-    DEMO_TOUR_FIXTURE.labels(screen=screen or "unknown").inc()
+ 
+ 

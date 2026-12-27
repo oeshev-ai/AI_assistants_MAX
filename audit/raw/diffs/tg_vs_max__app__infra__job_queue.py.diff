@@ -1,0 +1,25 @@
+--- tg/app/infra/job_queue.py
++++ max/app/infra/job_queue.py
+@@ -436,10 +436,9 @@
+     note_arq_enqueue_failed(task)
+     logger.error("arq_enqueue_failed_closed", task=task)
+-    if "speech" in task or "transcribe" in task or "stt" in task:
+-        kind = "аудио"
+-    elif "ingest_file" in task or "file_facts" in task:
+-        kind = "памяти"
+-    else:
+-        kind = "изображений"
++    kind = (
++        "аудио"
++        if "speech" in task or "transcribe" in task or "stt" in task
++        else "изображений"
++    )
+     return AssistAIError(
+         f"Очередь обработки {kind} недоступна. Попробуйте позже.",
+@@ -705,5 +704,5 @@
+ 
+ async def enqueue_memory_file_facts(*, file_id: str, user_id: int) -> str | None:
+-    """Ставит выделение фактов. ``None`` — очереди нет, вызывающий делает работу сам.
++    """Ставит выделение фактов. ``None`` — очереди нет, вызывающий запускает фон.
+ 
+     В аргументах только id. Текст файла в Redis не кладётся.
