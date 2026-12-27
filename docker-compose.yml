@@ -168,7 +168,7 @@ services:
     # Sentinel в Redis (WorkerSettings.health_check_interval=30). Без живого
     # воркера ключ пропадает — compose помечает unhealthy.
     healthcheck:
-      test: ["CMD", "arq", "worker.WorkerSettings", "--check"]
+      test: ["CMD", "/bin/sh", "/app/scripts/docker-entrypoint.sh", "arq", "worker.WorkerSettings", "--check"]
       interval: 30s
       timeout: 10s
       retries: 3
