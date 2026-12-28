@@ -39,13 +39,23 @@ jobs:
         run: |
           echo "name=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
+      # Ключ многострочный. Inline `secrets: id=value` без кавычек берёт только
+      # первую строку, и clone assistant-core падает с Permission denied.
+      # Тот же приём, что в CI: ключ пишется в файл и передаётся как secret-files.
+      - name: Write assistant-core deploy key
+        env:
+          ASSISTANT_CORE_DEPLOY_KEY: ${{ secrets.ASSISTANT_CORE_DEPLOY_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$ASSISTANT_CORE_DEPLOY_KEY" > /tmp/assistant_core_deploy_key
+
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          secrets: |
-            assistant_core_deploy_key=${{ secrets.ASSISTANT_CORE_DEPLOY_KEY }}
+          secret-files: |
+            assistant_core_deploy_key=/tmp/assistant_core_deploy_key
           tags: |
             ${{ steps.image.outputs.name }}:latest
             ${{ steps.image.outputs.name }}:${{ github.sha }}
@@ -91,3 +101,7 @@ jobs:
             else
               docker compose up -d
             fi
+
+      - name: Remove assistant-core deploy key
+        if: always()
+        run: rm -f /tmp/assistant_core_deploy_key
