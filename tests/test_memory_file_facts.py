@@ -7,6 +7,7 @@ import hashlib
 from collections.abc import Sequence
 
 import pytest
+import structlog
 from prometheus_client import REGISTRY
 
 from app.infra.cost_tracker import (
@@ -313,6 +314,75 @@ async def test_repeat_does_not_duplicate_and_stranger_is_skipped(
     assert stranger["status"] == "skipped"
     assert len(await facts.list_active(1)) == 1
     assert await facts.list_active(2) == []
+
+
+def _done_event(logs: list[dict[str, object]]) -> dict[str, object]:
+    done = [row for row in logs if row.get("event") == "memory_file_facts_done"]
+    assert done, "прогон не записал memory_file_facts_done"
+    return done[-1]
+
+
+@pytest.mark.asyncio
+async def test_known_fact_rerun_is_distinct_from_empty_ops(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_EMBEDDING_DIM", "3")
+    monkeypatch.setenv("MEMORY_FILE_FACTS_WINDOW_CHARS", "200")
+    files = FakeFileStorage(dim=3)
+    facts = FakeMemoryStorage(dim=3)
+    known = "Пользователь любит карты"
+    file_id = await _ready_file(files, 1, ["заметка"])
+    answer = _ADD.format(fact=known)
+    assert await files.claim_facts(1, file_id) is True
+    first = await run_file_facts(
+        files=files,
+        facts=facts,
+        assistant=None,
+        file_id=file_id,
+        user_id=1,
+        embedder=_Embed(),
+        complete=_Model([answer]),
+    )
+    assert first["added"] == 1
+    assert await files.claim_facts(1, file_id) is True
+    with structlog.testing.capture_logs() as known_logs:
+        second = await run_file_facts(
+            files=files,
+            facts=facts,
+            assistant=None,
+            file_id=file_id,
+            user_id=1,
+            embedder=_Embed(),
+            complete=_Model([answer]),
+        )
+    known_done = _done_event(known_logs)
+    assert second["added"] == 0
+    assert int(known_done["ops_returned"]) > 0
+    assert int(known_done["ops_skipped_duplicate"]) > 0
+    assert int(known_done["ops_written"]) == 0
+    assert int(known_done["known_facts_before"]) >= 1
+    blob = " ".join(str(value) for row in known_logs for value in row.values())
+    assert known not in blob
+
+    empty_id = await _ready_file(files, 1, ["другая заметка"])
+    assert await files.claim_facts(1, empty_id) is True
+    with structlog.testing.capture_logs() as empty_logs:
+        empty = await run_file_facts(
+            files=files,
+            facts=facts,
+            assistant=None,
+            file_id=empty_id,
+            user_id=1,
+            embedder=_Embed(),
+            complete=_Model(['{"ops":[]}']),
+        )
+    empty_done = _done_event(empty_logs)
+    assert empty["added"] == 0
+    assert int(empty_done["ops_returned"]) == 0
+    assert int(empty_done["ops_skipped_duplicate"]) == 0
+    assert int(empty_done["ops_written"]) == 0
+    assert known_done["ops_returned"] != empty_done["ops_returned"]
 
 
 @pytest.mark.asyncio

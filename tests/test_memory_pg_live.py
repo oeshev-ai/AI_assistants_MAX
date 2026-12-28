@@ -144,22 +144,49 @@ async def test_live_replace_overflow_evicts_oldest(pool: asyncpg.Pool) -> None:
             uuid.UUID(second.id),
             datetime.now(UTC) - timedelta(days=1),
         )
-    with pytest.raises(asyncpg.ForeignKeyViolationError):
-        await store.replace(
-            second.id,
-            _fact(3, "замена", _pad(0.0, 0.0, 1.0), kind="explicit"),
-            facts_limit=2,
+    replaced = await store.replace(
+        second.id,
+        _fact(3, "замена", _pad(0.0, 0.0, 1.0), kind="explicit"),
+        facts_limit=2,
+    )
+    assert replaced.fact == "замена"
+    active_after_replace = {row.fact for row in await store.list_active(3)}
+    assert active_after_replace == {"первый", "замена"}
+    retrieved = await store.nearest(3, _pad(0.0, 0.0, 1.0), limit=10, min_cosine=0.0)
+    retrieved_facts = {row.fact for row, _score in retrieved}
+    assert "замена" in retrieved_facts
+    assert "второй" not in retrieved_facts
+    async with pool.acquire() as conn:
+        old_row = await conn.fetchrow(
+            """
+            SELECT status, superseded_by::text AS superseded_by
+            FROM memory_facts WHERE id = $1::uuid
+            """,
+            uuid.UUID(second.id),
         )
-    still = {row.fact for row in await store.list_active(3)}
-    assert still == {"первый", "второй"}
+        new_present = await conn.fetchval(
+            "SELECT count(*) FROM memory_facts WHERE id = $1::uuid",
+            uuid.UUID(replaced.id),
+        )
+        cycles = await conn.fetchval(
+            """
+            SELECT count(*) FROM memory_facts a
+            JOIN memory_facts b ON a.superseded_by = b.id AND b.superseded_by = a.id
+            """
+        )
+    assert old_row is not None
+    assert old_row["status"] == "superseded"
+    assert old_row["superseded_by"] == replaced.id
+    assert new_present == 1
+    assert cycles == 0
 
     third = await store.add(
-        _fact(3, "третий", _pad(0.0, 0.0, 1.0), kind="explicit"), facts_limit=2
+        _fact(3, "третий", _pad(1.0, 1.0, 0.0), kind="explicit"), facts_limit=2
     )
     active = await store.list_active(3)
     facts = {row.fact for row in active}
     assert third.fact == "третий"
-    assert facts == {"второй", "третий"}
+    assert facts == {"замена", "третий"}
     async with pool.acquire() as conn:
         first_status = await conn.fetchval(
             "SELECT status FROM memory_facts WHERE id = $1::uuid",

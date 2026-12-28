@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import unicodedata
 from collections.abc import Sequence
@@ -33,6 +34,12 @@ from app.memory.storage import (
 )
 
 logger = structlog.get_logger("memory.extractor")
+
+
+def fact_text_hash(text: str) -> str:
+    """Короткий хэш текста факта. Сам текст в лог не пишем."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
 
 EXTRACTOR_SYSTEM = (
     "Ты выделяешь долговременные факты о пользователе из диалога. "
@@ -328,28 +335,38 @@ async def write_fact_op(
         ignore_id=op.replaces_id,
     ):
         note("skipped")
-        return "skipped"
-    new = _new_fact(
-        user_id,
-        op.fact,
-        vector,
+        outcome = "skipped"
+    else:
+        new = _new_fact(
+            user_id,
+            op.fact,
+            vector,
+            source_kind=source_kind,
+            source_ref=source_ref,
+            confidence=op.confidence,
+        )
+        try:
+            if op.op == "replace" and op.replaces_id is not None:
+                await store.replace(
+                    op.replaces_id, new, facts_limit=settings.memory_facts_limit
+                )
+                note("replaced" if source_kind == "dialogue" else "added")
+                outcome = "replaced"
+            else:
+                await store.add(new, facts_limit=settings.memory_facts_limit)
+                note("added")
+                outcome = "added"
+        except MemoryFactMissing:
+            note("invalid")
+            outcome = "invalid"
+    logger.info(
+        "memory_fact_op",
+        op=op.op,
+        outcome=outcome,
+        fact_hash=fact_text_hash(op.fact),
         source_kind=source_kind,
-        source_ref=source_ref,
-        confidence=op.confidence,
     )
-    try:
-        if op.op == "replace" and op.replaces_id is not None:
-            await store.replace(
-                op.replaces_id, new, facts_limit=settings.memory_facts_limit
-            )
-            note("replaced" if source_kind == "dialogue" else "added")
-            return "replaced"
-        await store.add(new, facts_limit=settings.memory_facts_limit)
-    except MemoryFactMissing:
-        note("invalid")
-        return "invalid"
-    note("added")
-    return "added"
+    return outcome
 
 
 async def _write_op(
