@@ -80,6 +80,7 @@ async def _run(
     except asyncio.CancelledError:
         raise
     except Exception as exc:
-        logger.warning("memory_extract_failed", error=type(exc).__name__)
+        note_memory_extract("error")
+        logger.exception("memory_extract_failed", error=type(exc).__name__)
     finally:
         _in_flight -= 1

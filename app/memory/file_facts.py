@@ -237,15 +237,18 @@ async def _run(
         await _finish_quiet(files, user_id, file_id, status="failed", count=0)
         note_memory_file_facts_job("failed")
         return {"file_id": file_id, "status": "failed", "added": 0}
+    known_facts_before = len(await facts.list_active(user_id))
     written = 0
     new_adds = 0
+    ops_returned = 0
+    ops_skipped_duplicate = 0
     capped = False
     try:
         for window in windows:
             if new_adds >= settings.memory_file_facts_limit:
                 capped = True
                 break
-            adds, made, hit = await _one_window(
+            adds, made, hit, returned, skipped_dup = await _one_window(
                 facts=facts,
                 embedder=vectors,
                 complete=ask,
@@ -256,6 +259,8 @@ async def _run(
             )
             written += made
             new_adds += adds
+            ops_returned += returned
+            ops_skipped_duplicate += skipped_dup
             if hit:
                 capped = True
                 break
@@ -269,10 +274,27 @@ async def _run(
         )
         await _finish_quiet(files, user_id, file_id, status="failed", count=written)
         note_memory_file_facts_job("failed")
+        logger.info(
+            "memory_file_facts_run",
+            file_id=file_id,
+            ops_returned=ops_returned,
+            ops_skipped_duplicate=ops_skipped_duplicate,
+            ops_written=written,
+            known_facts_before=known_facts_before,
+        )
         return {"file_id": file_id, "status": "failed", "added": written}
+    # facts_count хранит added этого прогона, не число фактов файла.
     await files.finish_facts(user_id, file_id, status="done", count=written)
     note_memory_file_facts_job("done")
-    logger.info("memory_file_facts_done", file_id=file_id, added=written)
+    logger.info(
+        "memory_file_facts_done",
+        file_id=file_id,
+        added=written,
+        ops_returned=ops_returned,
+        ops_skipped_duplicate=ops_skipped_duplicate,
+        ops_written=written,
+        known_facts_before=known_facts_before,
+    )
     return {"file_id": file_id, "status": "done", "added": written}
 
 
@@ -285,13 +307,13 @@ async def _one_window(
     file_id: str,
     window: str,
     room: int,
-) -> tuple[int, int, bool]:
-    """Новые add, все записи и признак, что лимит обрезал окно."""
+) -> tuple[int, int, bool, int, int]:
+    """Новые add, все записи, обрезка лимитом, ops модели и дубликаты."""
     settings = get_settings()
     query = await embedder.embed([window], user_id=user_id)
     if len(query) != 1:
         note_memory_file_facts("invalid")
-        return 0, 0, False
+        return 0, 0, False, 0, 0
     nearest = await facts.nearest(user_id, query[0], limit=10, min_cosine=0.0)
     active = [fact for fact, _score in nearest]
     raw = await complete(window, active)
@@ -302,16 +324,18 @@ async def _one_window(
     )
     if parsed.invalid:
         note_memory_file_facts("invalid")
-        return 0, 0, False
+        return 0, 0, False, 0, 0
+    ops_returned = len(parsed.ops)
     if not parsed.ops:
         note_memory_file_facts("skipped")
-        return 0, 0, False
+        return 0, 0, False, 0, 0
     fact_vectors = await embedder.embed([op.fact for op in parsed.ops], user_id=user_id)
     if len(fact_vectors) != len(parsed.ops):
         note_memory_file_facts("invalid")
-        return 0, 0, False
+        return 0, 0, False, ops_returned, 0
     adds = 0
     made = 0
+    skipped_dup = 0
     capped = False
     for op, vector in zip(parsed.ops, fact_vectors, strict=True):
         if op.op == "add" and adds >= room:
@@ -326,12 +350,14 @@ async def _one_window(
             source_ref=file_id,
             note=note_memory_file_facts,
         )
-        if outcome == "added":
+        if outcome == "skipped":
+            skipped_dup += 1
+        elif outcome == "added":
             adds += 1
             made += 1
         elif outcome == "replaced":
             made += 1
-    return adds, made, capped
+    return adds, made, capped, ops_returned, skipped_dup
 
 
 def _default_embedder(assistant: AssistAIClient | None) -> MemoryEmbeddings | None:

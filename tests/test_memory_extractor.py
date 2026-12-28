@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Sequence
 from typing import cast
 
 import pytest
+import structlog
 from prometheus_client import REGISTRY
 
 from app.llm.assist_ai import AssistAIClient
@@ -154,6 +156,43 @@ def test_overflow_does_not_queue(monkeypatch: pytest.MonkeyPatch) -> None:
     assert extract_jobs._TASKS == set()
     extract_jobs._in_flight = 0
     bind_fact_store(None)
+
+
+def _extract_errors() -> float:
+    value = REGISTRY.get_sample_value("memory_extract_total", {"result": "error"})
+    return value or 0.0
+
+
+async def test_extract_failure_is_logged_and_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_AUTO_EXTRACT", "1")
+    bind_fact_store(FakeMemoryStorage(dim=3))
+
+    async def _boom(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("extract boom")
+
+    monkeypatch.setattr(extract_jobs, "extract_turn", _boom)
+    before = _extract_errors()
+    try:
+        with structlog.testing.capture_logs() as logs:
+            schedule_turn_extract(
+                cast(AssistAIClient, object()),
+                1,
+                [{"role": "user", "content": "Я живу в Перми"}],
+                "Понял",
+            )
+            pending = set(extract_jobs._TASKS)
+            if pending:
+                await asyncio.gather(*pending)
+        failed = [row for row in logs if row.get("event") == "memory_extract_failed"]
+        assert failed
+        assert failed[-1].get("log_level") == "error"
+        assert _extract_errors() == before + 1
+    finally:
+        extract_jobs._in_flight = 0
+        bind_fact_store(None)
 
 
 async def test_hourly_extract_limit(monkeypatch: pytest.MonkeyPatch) -> None:
