@@ -252,9 +252,7 @@ async def test_postgres_insert_maps_unique_and_missing_row() -> None:
     assert generated.user_id == 1
 
 
-async def _insert_without_id(
-    store: PostgresFileStorage, conn: ScriptedConn
-) -> object:
+async def _insert_without_id(store: PostgresFileStorage, conn: ScriptedConn) -> object:
     conn.queue("execute", "INSERT 0 1")
     conn.queue("fetchrow", _row(id=str(uuid.uuid4()), sha256="c" * 64))
     return await store.insert_queued(_file(sha="c" * 64))
@@ -415,7 +413,9 @@ async def test_file_store_for_and_openers(monkeypatch: pytest.MonkeyPatch) -> No
         return pool
 
     monkeypatch.setenv("MEMORY_DB_URL", "postgresql://postgres:secret@localhost/memory")
-    monkeypatch.setattr("app.memory.file_storage.asyncpg.create_pool", fake_pool)
+    monkeypatch.setattr(
+        "assistant_core.memory.file_storage.asyncpg.create_pool", fake_pool
+    )
     pool.queue("fetchval", 2, 5)
     opened = await open_ingest_store()
     assert opened is not None
@@ -427,7 +427,7 @@ async def test_file_store_for_and_openers(monkeypatch: pytest.MonkeyPatch) -> No
     async def boom(*_args: object, **_kwargs: object) -> ScriptedConn:
         raise OSError("connect")
 
-    monkeypatch.setattr("app.memory.file_storage.asyncpg.create_pool", boom)
+    monkeypatch.setattr("assistant_core.memory.file_storage.asyncpg.create_pool", boom)
     monkeypatch.setenv("ENVIRONMENT", "development")
     assert await open_ingest_store() is None
     monkeypatch.setenv("ENVIRONMENT", "production")
@@ -442,7 +442,7 @@ async def test_file_store_for_and_openers(monkeypatch: pytest.MonkeyPatch) -> No
     async def fail_publish(self: PostgresFileStorage) -> None:
         raise RuntimeError("gauge")
 
-    monkeypatch.setattr("app.memory.file_storage.asyncpg.create_pool", half)
+    monkeypatch.setattr("assistant_core.memory.file_storage.asyncpg.create_pool", half)
     monkeypatch.setattr(PostgresFileStorage, "publish_counts", fail_publish)
     monkeypatch.setenv("ENVIRONMENT", "development")
     assert await open_ingest_store() is None
@@ -451,6 +451,6 @@ async def test_file_store_for_and_openers(monkeypatch: pytest.MonkeyPatch) -> No
     async def stop(*_args: object, **_kwargs: object) -> ScriptedConn:
         raise SystemExit(2)
 
-    monkeypatch.setattr("app.memory.file_storage.asyncpg.create_pool", stop)
+    monkeypatch.setattr("assistant_core.memory.file_storage.asyncpg.create_pool", stop)
     with pytest.raises(SystemExit):
         await open_ingest_store()

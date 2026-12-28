@@ -99,9 +99,7 @@ async def test_fake_guards_limit_replace_miss_and_close() -> None:
     with pytest.raises(MemoryFactMissing):
         await store.replace(saved.id, _new(fact="Ещё факт"), facts_limit=3)
     assert await store.delete(1, "missing") is False
-    nearest = await store.nearest(
-        1, (0.0, 1.0, 0.0), limit=5, min_cosine=0.99
-    )
+    nearest = await store.nearest(1, (0.0, 1.0, 0.0), limit=5, min_cosine=0.99)
     assert nearest == []
     hits = await store.nearest(1, (1.0, 0.0, 0.0), limit=5, min_cosine=0.0)
     assert hits and hits[0][0].id == replaced.id
@@ -127,15 +125,15 @@ async def test_sql_store_maps_rows_filters_and_decay() -> None:
         _FACT_ID, _new(fact="Пользователь любит кофе"), facts_limit=1
     )
     assert replaced.source_kind == "explicit"
-    conn.queue("fetch", [_fact_row(), _fact_row(superseded_by=_FACT_ID, source_ref="m")])
+    conn.queue(
+        "fetch", [_fact_row(), _fact_row(superseded_by=_FACT_ID, source_ref="m")]
+    )
     listed = await store.list_active(1)
     assert listed[0].embedding == (1.0, 0.0, 0.0)
     assert listed[1].superseded_by == _FACT_ID
     assert listed[1].source_ref == "m"
     conn.queue("fetch", [_fact_row(cosine=0.4)])
-    nearest = await store.nearest(
-        1, (1.0, 0.0, 0.0), limit=3, min_cosine=0.35
-    )
+    nearest = await store.nearest(1, (1.0, 0.0, 0.0), limit=3, min_cosine=0.35)
     assert nearest[0][1] == 0.4
     await store.touch(1, ["not-a-uuid"])
     await store.touch(1, [_FACT_ID, "bad"])
@@ -147,7 +145,11 @@ async def test_sql_store_maps_rows_filters_and_decay() -> None:
     assert await store.delete_all(1) == 2
     conn.queue(
         "fetch",
-        [{"status": "active", "n": 2}, {"status": "superseded", "n": 1}, {"status": "x", "n": 9}],
+        [
+            {"status": "active", "n": 2},
+            {"status": "superseded", "n": 1},
+            {"status": "x", "n": 9},
+        ],
     )
     assert await store.summary(1) == (2, 1)
     conn.queue("execute", "DELETE 0")
@@ -185,8 +187,8 @@ async def test_open_fact_store_success_empty_url_and_system_exit(
         return []
 
     monkeypatch.setenv("MEMORY_DB_URL", "postgresql://postgres:secret@localhost/memory")
-    monkeypatch.setattr("app.memory.storage.asyncpg.create_pool", fake_pool)
-    monkeypatch.setattr("app.memory.migrate.apply_migrations", no_migrations)
+    monkeypatch.setattr("assistant_core.memory.storage.asyncpg.create_pool", fake_pool)
+    monkeypatch.setattr("assistant_core.memory.migrate.apply_migrations", no_migrations)
     pool.queue("fetchval", 4)
     store = await open_fact_store()
     assert store is not None
@@ -195,7 +197,7 @@ async def test_open_fact_store_success_empty_url_and_system_exit(
     async def stop(*_args: object, **_kwargs: object) -> ScriptedConn:
         raise SystemExit(3)
 
-    monkeypatch.setattr("app.memory.storage.asyncpg.create_pool", stop)
+    monkeypatch.setattr("assistant_core.memory.storage.asyncpg.create_pool", stop)
     with pytest.raises(SystemExit):
         await open_fact_store()
 
@@ -207,8 +209,10 @@ async def test_open_fact_store_success_empty_url_and_system_exit(
     async def fail_migrations(_conn: object) -> list[str]:
         raise RuntimeError("migrate")
 
-    monkeypatch.setattr("app.memory.storage.asyncpg.create_pool", half)
-    monkeypatch.setattr("app.memory.migrate.apply_migrations", fail_migrations)
+    monkeypatch.setattr("assistant_core.memory.storage.asyncpg.create_pool", half)
+    monkeypatch.setattr(
+        "assistant_core.memory.migrate.apply_migrations", fail_migrations
+    )
     monkeypatch.setenv("ENVIRONMENT", "development")
     assert await open_fact_store() is None
     assert created.closed is True

@@ -328,7 +328,7 @@ async def test_factory_redis_success_and_ping_fallback(
                 return _BoomRedis()
             return fakeredis.FakeRedis(decode_responses=decode_responses)
 
-    monkeypatch.setattr("app.storage.pending_media.Redis", _FactoryRedis)
+    monkeypatch.setattr("assistant_core.storage.pending_media.Redis", _FactoryRedis)
     live = await create_pending_media_storage("redis://localhost:6379/0")
     assert isinstance(live, RedisPendingMediaStorage)
     await live.close()
