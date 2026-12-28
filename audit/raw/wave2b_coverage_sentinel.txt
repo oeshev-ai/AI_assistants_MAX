@@ -1,0 +1,20 @@
+coverage_version 7.18.1
+concurrency []
+branch False
+source None
+parallel False
+data_file .coverage
+pytest_cov 7.1.0
+pytest_asyncio_mode auto
+coveragerc none; pyproject has no [tool.coverage]
+traced_watch [378, 381, 382, 383, 384, 385, 400, 401, 412, 415, 417, 418, 419]
+coverage_direct_lines_watch [378, 412]
+coverage_pytest_api_lines_watch [378, 412]
+line_382_traced True
+line_381_traced True
+line_383_traced True
+line_385_traced True
+line_382_coverage_direct False
+line_385_coverage_direct False
+line_382_coverage_pytest_api False
+line_385_coverage_pytest_api False

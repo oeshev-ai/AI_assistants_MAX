@@ -1,0 +1,11 @@
+KILLED 1 _check_file 2:cmp:NotIn->In
+KILLED 2 _check_file 4:cmp:Lt->LtE
+KILLED 3 _check_file 6:drop-not
+KILLED 4 _check_file 6:drop-not
+KILLED 5 _check_file 6:drop-not
+KILLED 6 _check_file 6:bool-flip
+KILLED 7 _check_chunk 2:drop-not
+KILLED 8 _check_chunk 4:drop-not
+SCORE 8/8 = 100.0%
+original_sha256 c9183432916699773e7c77fb04ecbf1b7793f6df3fde831ab07be719a3ee56bc
+mutated_copy worktree only

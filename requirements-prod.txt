@@ -191,7 +191,7 @@ arq==0.28.0 \
     # via -r requirements-prod.in
 # WARNING: pip install will require the following package to be hashed.
 # Consider using a hashable URL like https://github.com/pypa/pip-tools/archive/SOMECOMMIT.zip
-assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@d2ab463a4e5594e5fbe7fb6da6c9a656b3c8d077
+assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@af738bce74b1084236cc348200ccd196e3b09fcf
     # via -r requirements-prod.in
 asyncpg==0.32.0 \
     --hash=sha256:0549af18b697221d1992b7def18aa61652a85ecbe6e19ba2a75277560efe6016 \
@@ -276,7 +276,9 @@ asyncpg==0.32.0 \
     --hash=sha256:fbe1f8c788fb5df18ea8a5432dfa2473fd8f7f088025fb83d089a7c7b37e37b0 \
     --hash=sha256:fd5adfb01cea16908d617af55b00a84c9e581964b77d4301c29fd735bb7850c3 \
     --hash=sha256:fe3036fb6e7b61159f554af153824786999142b69fea081acf8cb0958603ea26
-    # via -r requirements-prod.in
+    # via
+    #   -r requirements-prod.in
+    #   assistant-core
 attrs==26.1.0 \
     --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309 \
     --hash=sha256:d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32
@@ -1327,6 +1329,7 @@ redis[hiredis]==5.3.1 \
     # via
     #   -r requirements-prod.in
     #   arq
+    #   assistant-core
 s3transfer==0.19.3 \
     --hash=sha256:24eb7535804306355e31c952a90022bf5b2f9d760f9a11062c7493a217c08553 \
     --hash=sha256:8326acc3d056d7f7b8a37110c7d2aea41f67e83f6ae79cd3b5fbcca34c726406

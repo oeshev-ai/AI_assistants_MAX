@@ -161,7 +161,7 @@ async def test_disabled_memory_does_not_connect(
     async def forbidden(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("pool")
 
-    monkeypatch.setattr("app.memory.storage.asyncpg.create_pool", forbidden)
+    monkeypatch.setattr("assistant_core.memory.storage.asyncpg.create_pool", forbidden)
     assert await open_fact_store() is None
 
 
@@ -173,7 +173,7 @@ async def test_unreachable_db_exits_only_in_production(
     async def down(*_args: object, **_kwargs: object) -> None:
         raise OSError("connect")
 
-    monkeypatch.setattr("app.memory.storage.asyncpg.create_pool", down)
+    monkeypatch.setattr("assistant_core.memory.storage.asyncpg.create_pool", down)
     monkeypatch.setenv("MEMORY_ENABLED", "1")
     monkeypatch.setenv("MEMORY_DB_URL", url)
     monkeypatch.setenv("ENVIRONMENT", "development")
