@@ -28,6 +28,7 @@ def _storage(client: Any) -> S3Storage:
         secret_access_key="secret",
     )
     storage._client = client
+    storage._upload_cors_id = "assist-max-upload"
     return storage
 
 
@@ -367,6 +368,34 @@ async def test_upload_cors_is_created_and_keeps_other_rules() -> None:
     storage._upload_cors_origin = None
     await storage.ensure_upload_cors("https://bot.example")
     assert client.put is None
+
+
+@pytest.mark.asyncio
+async def test_two_cors_ids_do_not_overwrite_each_other() -> None:
+    foreign = {
+        "ID": "site",
+        "AllowedOrigins": ["https://other.example"],
+        "AllowedMethods": ["GET"],
+        "AllowedHeaders": ["*"],
+    }
+    client = _Cors(rules=[foreign])
+    first = _storage(client)
+    second = _storage(client)
+    second._upload_cors_id = "assist-vk-upload"
+    await first.ensure_upload_cors("https://max.example/upload")
+    await second.ensure_upload_cors("https://vk.example/upload")
+    rules = client._rules
+    by_id = {str(rule.get("ID")): rule for rule in rules}
+    assert by_id["site"] == foreign
+    assert by_id["assist-max-upload"]["AllowedOrigins"] == ["https://max.example"]
+    assert by_id["assist-vk-upload"]["AllowedOrigins"] == ["https://vk.example"]
+    client.put = None
+    first._upload_cors_origin = None
+    second._upload_cors_origin = None
+    await first.ensure_upload_cors("https://max.example")
+    await second.ensure_upload_cors("https://vk.example")
+    assert client.put is None
+    assert len(client._rules) == 3
 
 
 @pytest.mark.asyncio
