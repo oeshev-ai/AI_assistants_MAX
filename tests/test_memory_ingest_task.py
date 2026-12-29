@@ -140,6 +140,87 @@ async def test_pdf_ingest_writes_chunks_and_blank_scan_fails(
     assert row.error_code == "no_text_layer"
 
 
+def _encrypted_pdf() -> bytes:
+    import fitz  # type: ignore[import-untyped]
+
+    document = fitz.open()
+    page = document.new_page()
+    page.insert_text((72, 72), "secret")
+    data = document.tobytes(
+        encryption=fitz.PDF_ENCRYPT_AES_256,
+        user_pw="secret",
+        owner_pw="owner",
+    )
+    document.close()
+    return data
+
+
+@pytest.mark.asyncio
+async def test_encrypted_and_broken_pdf_fail_as_parse() -> None:
+    store = FakeFileStorage(dim=3)
+    cases = (
+        (_encrypted_pdf(), "locked.pdf", "a" * 64),
+        (b"not-a-pdf", "bad.pdf", "b" * 64),
+    )
+    for payload, name, digest in cases:
+        file_id = (
+            await store.insert_queued(
+                NewMemoryFile(
+                    user_id=1,
+                    filename=name,
+                    mime="application/pdf",
+                    size_bytes=10,
+                    sha256=digest,
+                    s3_key=f"memory/1/{name}",
+                    kind="pdf",
+                )
+            )
+        ).id
+        status = await run_ingest(
+            store=store,
+            storage=_Disk(payload),
+            embedder=_Embed(),
+            file_id=file_id,
+            user_id=1,
+            s3_key=f"memory/1/{name}",
+            kind="pdf",
+            filename=name,
+        )
+        assert status == "parse"
+        row = await store.get(1, file_id)
+        assert row is not None and row.status == "failed"
+        assert row.error_code == "parse"
+
+
+@pytest.mark.asyncio
+async def test_encrypted_scan_ingest_fails_as_parse() -> None:
+    store = FakeFileStorage(dim=3)
+    file_id = await store.insert_queued(
+        NewMemoryFile(
+            user_id=1,
+            filename="locked.pdf",
+            mime="application/pdf",
+            size_bytes=10,
+            sha256="a" * 64,
+            s3_key="memory/1/locked.pdf",
+            kind="scan",
+        )
+    )
+    status = await run_ingest(
+        store=store,
+        storage=_Disk(_encrypted_pdf()),
+        embedder=_Embed(),
+        file_id=file_id.id,
+        user_id=1,
+        s3_key="memory/1/locked.pdf",
+        kind="scan",
+        filename="locked.pdf",
+    )
+    assert status == "parse"
+    row = await store.get(1, file_id.id)
+    assert row is not None and row.error_code == "parse"
+
+
 @pytest.mark.asyncio
 async def test_too_many_chunks_and_budget_fail(
     monkeypatch: pytest.MonkeyPatch,

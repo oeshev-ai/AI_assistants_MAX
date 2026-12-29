@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 import time
 from collections.abc import Awaitable, Callable
@@ -238,7 +239,7 @@ async def offer_pdf_memory(
 
     if not get_settings().memory_enabled:
         return
-    overview = pdf_overview(data)
+    overview = await asyncio.to_thread(pdf_overview, data)
     if overview is None:
         return
     has_text, pages = overview

@@ -77,6 +77,8 @@ def test_broken_json_and_third_op_are_invalid() -> None:
     parsed = parse_fact_ops(json.dumps(three), active_ids=set(), min_confidence=0.7)
     assert parsed.invalid is True
     assert parsed.ops == ()
+    assert parsed.ops_returned_raw == 3
+    assert parsed.ops_rejected_reason == "too_many_ops"
 
 
 def test_imperative_and_foreign_id_and_low_confidence_are_dropped() -> None:
