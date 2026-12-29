@@ -26,3 +26,5 @@ app/docs/
 *.webp
 .assistant_core_deploy_key
 audit
+delivery
+dist

@@ -19,6 +19,7 @@ from app.bot.states import RememberSG
 from app.infra.settings import get_settings
 from app.llm.assist_ai import AssistAIClient
 from app.max.types import BotCommand
+from app.memory.cleanup import log_retention
 from app.memory.embeddings import MemoryEmbeddings
 from app.memory.extractor import remember_explicit
 from app.memory.storage import FactStore
@@ -270,6 +271,7 @@ async def on_memory_delete(
         return
     await query.answer()
     logger.info("memory_fact_deleted", user_id=user_id)
+    log_retention(policy="user_request", kind="fact", count=1)
     await _show(message, memory_store, user_id, page)
 
 
@@ -309,6 +311,7 @@ async def on_memory_forget_yes(
         return
     await query.answer()
     logger.info("memory_facts_cleared", user_id=user_id, removed=removed)
+    log_retention(policy="user_request", kind="fact", count=int(removed))
     await _show(message, memory_store, user_id, 0)
 
 

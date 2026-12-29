@@ -7,7 +7,11 @@ import logging
 
 import structlog
 
-from app.infra.logging_setup import configure_logging
+from app.infra.logging_setup import (
+    bind_request_context,
+    clear_request_context,
+    configure_logging,
+)
 
 
 def _json_records(raw: str) -> list[dict[str, object]]:
@@ -19,7 +23,8 @@ def _json_records(raw: str) -> list[dict[str, object]]:
     return records
 
 
-def test_percent_s_is_interpolated_into_json_event(capsys) -> None:
+def test_percent_s_is_interpolated_into_json_event(capsys, monkeypatch) -> None:
+    monkeypatch.setenv("LOG_REDACT_IDS", "0")
     root = logging.getLogger()
     previous_handlers = list(root.handlers)
     previous_level = root.level
@@ -53,3 +58,32 @@ def test_percent_s_is_interpolated_into_json_event(capsys) -> None:
     )
     assert foreign["event"] == "file a.txt"
     assert "positional_args" not in foreign
+
+
+def test_default_logging_hides_raw_identifiers(capsys, monkeypatch) -> None:
+    monkeypatch.delenv("LOG_REDACT_IDS", raising=False)
+    root = logging.getLogger()
+    previous_handlers = list(root.handlers)
+    previous_level = root.level
+    configure_logging()
+    try:
+        bind_request_context(user_id=712345678901, chat_id=9988776655)
+        structlog.get_logger("test.redact").info(
+            "turn chat_id=%s", 9988776655, peer_id=44556677
+        )
+        logging.getLogger("test.foreign").info("user_id=%s", 712345678901)
+        out = capsys.readouterr().out
+    finally:
+        clear_request_context()
+        root.handlers.clear()
+        for handler in previous_handlers:
+            root.addHandler(handler)
+        root.setLevel(previous_level)
+
+    for raw in ("712345678901", "9988776655", "44556677"):
+        assert raw not in out
+    record = next(
+        item for item in _json_records(out) if item.get("logger") == "test.redact"
+    )
+    for key in ("user_id", "chat_id", "peer_id"):
+        assert str(record[key]).startswith("id:")
