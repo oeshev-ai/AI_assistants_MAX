@@ -111,6 +111,33 @@ def test_imperative_and_foreign_id_and_low_confidence_are_dropped() -> None:
     assert _ops(kept) == ("Пользователь любит чай",)
 
 
+def test_low_confidence_reject_is_distinct_from_empty_ops() -> None:
+    fact = "Пользователь любит чай"
+    low = parse_fact_ops(
+        '{"ops":[{"op":"add","fact":"'
+        + fact
+        + '","replaces_id":null,"confidence":0.6}]}',
+        active_ids=set(),
+        min_confidence=0.7,
+        source_kind="file",
+    )
+    empty = parse_fact_ops(
+        '{"ops":[]}',
+        active_ids=set(),
+        min_confidence=0.7,
+        source_kind="file",
+    )
+    assert low.ops_returned_raw == 1
+    assert low.ops == ()
+    assert low.ops_rejected_reason == "confidence_low"
+    assert low.ops_rejected_by_reason == {"confidence_low": 1}
+    assert empty.ops_returned_raw == 0
+    assert empty.ops == ()
+    assert empty.ops_rejected_reason is None
+    assert empty.ops_rejected_by_reason == {}
+    assert low.ops_rejected_reason != empty.ops_rejected_reason
+
+
 class _SameVector:
     async def embed(
         self, texts: Sequence[str], *, user_id: int | None = None
