@@ -143,7 +143,7 @@ async def _ingest_body(
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "source"
             await storage.download_file(s3_key, path, max_bytes=limit)
-            pages = _pages(path, kind)
+            pages = await asyncio.to_thread(_pages, path, kind)
             chunks = chunk_pages(
                 pages,
                 target_chars=int(
@@ -229,8 +229,12 @@ async def _ingest_vision(
             data = path.read_bytes()
             row = await store.get(user_id, file_id)
             mime = row.mime if row is not None and row.mime else "image/jpeg"
-            images = _vision_images(
-                data, kind, settings.memory_vision_max_pages, mime=mime
+            images = await asyncio.to_thread(
+                _vision_images,
+                data,
+                kind,
+                settings.memory_vision_max_pages,
+                mime=mime,
             )
             if assistant is None:
                 raise VisionFailed("vision")

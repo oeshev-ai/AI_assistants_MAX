@@ -87,6 +87,8 @@ class FactOp:
 class ParseResult:
     ops: tuple[FactOp, ...]
     invalid: bool
+    ops_returned_raw: int = 0
+    ops_rejected_reason: str | None = None
 
 
 def plain_text(content: object) -> str:
@@ -132,19 +134,22 @@ def parse_fact_ops(
     try:
         payload = json.loads(raw)
     except json.JSONDecodeError:
-        return ParseResult((), True)
+        return ParseResult((), True, 0, "invalid_json")
     if not isinstance(payload, dict):
-        return ParseResult((), True)
+        return ParseResult((), True, 0, "invalid_payload")
     ops = payload.get("ops")
-    if not isinstance(ops, list) or len(ops) > 2:
-        return ParseResult((), True)
+    if not isinstance(ops, list):
+        return ParseResult((), True, 0, "invalid_ops")
+    raw_count = len(ops)
+    if raw_count > 2:
+        return ParseResult((), True, raw_count, "too_many_ops")
     accepted: list[FactOp] = []
     for item in ops:
         parsed = _one_op(item, active_ids=active_ids, min_confidence=min_confidence)
         if parsed is None:
             continue
         accepted.append(parsed)
-    return ParseResult(tuple(accepted), False)
+    return ParseResult(tuple(accepted), False, raw_count, None)
 
 
 def _one_op(

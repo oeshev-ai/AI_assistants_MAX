@@ -59,6 +59,23 @@ docker compose --profile backup run --rm redis-backup
 
 CI на push и pull request в `main`: сверка lock с `.in`, ruff, format, mypy, pytest, установка `requirements-prod.txt`, сборка Docker-образа.
 
+### Общий ресурс: сначала все писатели, потом миграция
+
+Бакет `aiassistantsupload` пишут MAX, TG и VK. Фикс общего состояния
+нельзя мигрировать, пока хоть один писатель ещё на старом коде: старый
+процесс на старте запишет прежнее состояние обратно.
+
+Порядок обязателен:
+
+1. Выложить новый код на все стеки, которые пишут этот ресурс.
+2. Убедиться, что bot и worker каждого стека уже на новом образе.
+3. Один раз выполнить миграцию состояния.
+4. Перечитать состояние и проверить, что оно держится.
+
+Так закрывали префикс `memory/<platform>/` и CORS ID правил загрузки.
+Обратный порядок даёт откат чужой рукой: старый VK снова перепишет
+`assist-max-upload`, старый sweep снова увидит чужие ключи `memory/`.
+
 После ручного запуска или пуша тега `v*` workflow Deploy публикует `ghcr.io/oeshev-ai/ai_assistants_max:latest` и тег по SHA проверенного коммита (имя = lower-case `github.repository`). На VPS `docker compose --profile arq pull` сначала скачивает этот SHA (тег только в окружении команды). После успешного pull тот же тег записывается в уже существующий `.env`. Если файла нет, деплой останавливается: пустой `.env` поднял бы стек без токенов и бюджетов. Так на хосте оказывается образ, который прошёл CI, а не плавающий `latest`. Оборванный pull оставляет прежний `APP_IMAGE`. Откат — поставить в `APP_IMAGE` SHA предыдущего зелёного деплоя и снова `compose up`. Второй деплой ждёт, пока первый закончит SSH. `up -d` идёт с профилем `arq`, только если контейнер `worker` уже `running` или `restarting`; иначе поднимаются бот и Redis, а очередь не стартует. Без `APP_IMAGE` Compose собирает локальный тег `ai-assistans:local`.
 
 Без секретов `SSH_HOST`, `SSH_USER` и `SSH_PRIVATE_KEY` этот шаг роняет job уже после публикации образа.
@@ -93,11 +110,11 @@ VPS: пользователь `deploy`, каталог `/home/deploy/AI_assistan
 ## assistant-core (приватный git)
 
 Пакет `assistant-core` ставится из приватного репозитория
-`oeshev-ai/assistant-core` по commit SHA `4190ff6421e67e0934b8050393bb395cb0d65b1b`.
+`oeshev-ai/assistant-core` по commit SHA `b975dd8e15c6a33385b970ebd92273ff3269c067`.
 В `requirements.in` и `requirements-prod.in`:
 
 ```text
-assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@4190ff6421e67e0934b8050393bb395cb0d65b1b
+assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@b975dd8e15c6a33385b970ebd92273ff3269c067
 ```
 
 Lock пересобирается `pip-compile` как обычно. Для clone нужен read-only
@@ -130,5 +147,5 @@ docker compose up -d --build
 Deploy workflow передаёт тот же secret в `docker/build-push-action`.
 
 Альтернатива без SSH: `GIT_CONFIG` `url.https://x-access-token:<token>@github.com/.insteadOf`
-`https://github.com/` и зависимость `git+https://github.com/oeshev-ai/assistant-core.git@4190ff6421e67e0934b8050393bb395cb0d65b1b`.
+`https://github.com/` и зависимость `git+https://github.com/oeshev-ai/assistant-core.git@b975dd8e15c6a33385b970ebd92273ff3269c067`.
 Токен в lock и в слои образа не записывается. Сейчас канон — deploy key и `git+ssh`.

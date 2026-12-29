@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 from collections.abc import Sequence
 
 import pytest
@@ -383,6 +384,46 @@ async def test_known_fact_rerun_is_distinct_from_empty_ops(
     assert int(empty_done["ops_skipped_duplicate"]) == 0
     assert int(empty_done["ops_written"]) == 0
     assert known_done["ops_returned"] != empty_done["ops_returned"]
+
+
+@pytest.mark.asyncio
+async def test_too_many_ops_keeps_raw_count_and_writes_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_EMBEDDING_DIM", "3")
+    monkeypatch.setenv("MEMORY_FILE_FACTS_WINDOW_CHARS", "200")
+    files = FakeFileStorage(dim=3)
+    facts = FakeMemoryStorage(dim=3)
+    file_id = await _ready_file(files, 1, ["заметка"])
+    three = {
+        "ops": [
+            {
+                "op": "add",
+                "fact": f"Пользователь факт {index}",
+                "replaces_id": None,
+                "confidence": 0.95,
+            }
+            for index in range(3)
+        ]
+    }
+    assert await files.claim_facts(1, file_id) is True
+    with structlog.testing.capture_logs() as logs:
+        result = await run_file_facts(
+            files=files,
+            facts=facts,
+            assistant=None,
+            file_id=file_id,
+            user_id=1,
+            embedder=_Embed(),
+            complete=_Model([json.dumps(three)]),
+        )
+    done = _done_event(logs)
+    assert result["added"] == 0
+    assert int(done["ops_returned_raw"]) == 3
+    assert int(done["ops_written"]) == 0
+    assert done["ops_rejected_reason"] == "too_many_ops"
+    assert await facts.list_active(1) == []
 
 
 @pytest.mark.asyncio

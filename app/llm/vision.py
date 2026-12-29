@@ -69,11 +69,8 @@ def build_image_content(
     }
 
 
-def _page_pixel_area(page: Any, *, dpi: int) -> float:
-    """Сколько пикселей даст ``get_pixmap(dpi=...)`` до выделения буфера."""
-    rect = page.rect
-    width = float(rect.width)
-    height = float(rect.height)
+def _page_pixel_area(width: float, height: float, *, dpi: int) -> float:
+    """Сколько пикселей даст рендер при ``scale = dpi/72`` до выделения буфера."""
     if (
         width <= 0
         or height <= 0
@@ -91,38 +88,54 @@ def process_pdf(data: bytes, max_pages: int = MAX_PDF_PAGES) -> list[bytes]:
     Страница, чей растр превысил бы ``MAX_PDF_PIXELS``, не рендерится.
     """
     try:
-        import fitz  # type: ignore[import-untyped]
+        from assistant_core.memory.pdfium_backend import locked_document
     except ImportError as exc:
-        raise VisionError(
-            "Обработка PDF недоступна: установите пакет PyMuPDF."
-        ) from exc
+        raise VisionError("Обработка PDF недоступна.") from exc
     if max_pages < 1:
         raise VisionError("Число страниц PDF должно быть не меньше 1.")
     try:
-        document = fitz.open(stream=data, filetype="pdf")
+        with locked_document(data) as document:
+            page_count = len(document)
+            limit = min(max_pages, page_count)
+            pages: list[bytes] = []
+            scale = _PDF_RENDER_DPI / 72.0
+            for index in range(limit):
+                page = document[index]
+                bitmap = None
+                try:
+                    width, height = page.get_size()
+                    pixels = _page_pixel_area(
+                        float(width), float(height), dpi=_PDF_RENDER_DPI
+                    )
+                    if pixels > MAX_PDF_PIXELS:
+                        logger.warning(
+                            "PDF: страница %s слишком большая (%.0f px)",
+                            index + 1,
+                            pixels,
+                        )
+                        raise VisionError(
+                            "Страница PDF слишком большая для распознавания."
+                        )
+                    bitmap = page.render(scale=scale)
+                    image = bitmap.to_pil().convert("RGB")
+                    buffer = io.BytesIO()
+                    image.save(buffer, format="PNG")
+                    pages.append(buffer.getvalue())
+                finally:
+                    if bitmap is not None:
+                        bitmap.close()
+                    page.close()
+            logger.info("PDF: страниц=%s, отправлено=%s", page_count, len(pages))
+            if not pages:
+                raise VisionError("PDF не содержит страниц.")
+            return pages
+    except VisionError:
+        raise
+    except ImportError as exc:
+        raise VisionError("Обработка PDF недоступна.") from exc
     except Exception as exc:
         logger.exception("Не удалось открыть PDF")
         raise VisionError("Не удалось прочитать PDF.") from exc
-    try:
-        page_count = document.page_count
-        limit = min(max_pages, page_count)
-        pages: list[bytes] = []
-        for index in range(limit):
-            page = document.load_page(index)
-            pixels = _page_pixel_area(page, dpi=_PDF_RENDER_DPI)
-            if pixels > MAX_PDF_PIXELS:
-                logger.warning(
-                    "PDF: страница %s слишком большая (%.0f px)", index + 1, pixels
-                )
-                raise VisionError("Страница PDF слишком большая для распознавания.")
-            pixmap = page.get_pixmap(dpi=_PDF_RENDER_DPI)
-            pages.append(pixmap.tobytes("png"))
-        logger.info("PDF: страниц=%s, отправлено=%s", page_count, len(pages))
-        if not pages:
-            raise VisionError("PDF не содержит страниц.")
-        return pages
-    finally:
-        document.close()
 
 
 def extract_image_from_message(message: Any) -> tuple[str, str, str] | str:

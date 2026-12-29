@@ -370,6 +370,45 @@ async def test_scan_over_the_page_limit_is_refused(
     assert await store.list_files(1) == []
 
 
+def _encrypted_pdf() -> bytes:
+    import fitz  # type: ignore[import-untyped]
+
+    document = fitz.open()
+    page = document.new_page()
+    page.insert_text((72, 72), "secret")
+    data = document.tobytes(
+        encryption=fitz.PDF_ENCRYPT_AES_256,
+        user_pw="secret",
+        owner_pw="owner",
+    )
+    document.close()
+    return data
+
+
+@pytest.mark.asyncio
+async def test_encrypted_and_broken_scan_are_refused_without_traceback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    from app.memory.file_errors import failure_text
+
+    store = FakeFileStorage(dim=3)
+    for payload, name in ((_encrypted_pdf(), "locked.pdf"), (b"not-a-pdf", "bad.pdf")):
+        offer = put_offer(
+            user_id=1,
+            chat_id=70,
+            filename=name,
+            mime="application/pdf",
+            kind="scan",
+            size_bytes=len(payload),
+            data=payload,
+        )
+        text = await accept_save(offer.token, 1, storage=_Bucket(payload), store=store)
+        assert text == failure_text("parse")
+        assert "Traceback" not in text
+    assert await store.list_files(1) == []
+
+
 @pytest.mark.asyncio
 async def test_duplicate_vision_bytes_are_refused(
     monkeypatch: pytest.MonkeyPatch,

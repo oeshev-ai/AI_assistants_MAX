@@ -64,14 +64,7 @@ def test_process_pdf_renders_pages() -> None:
 
 
 def test_giant_mediabox_exceeds_pixel_cap() -> None:
-    class _Rect:
-        width = 20_000
-        height = 20_000
-
-    class _Page:
-        rect = _Rect()
-
-    area = vision._page_pixel_area(_Page(), dpi=vision._PDF_RENDER_DPI)
+    area = vision._page_pixel_area(20_000, 20_000, dpi=vision._PDF_RENDER_DPI)
     assert area > vision.MAX_PDF_PIXELS
 
 
