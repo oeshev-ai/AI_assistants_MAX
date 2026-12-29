@@ -95,7 +95,9 @@ def main() -> int:
         origin = run(["git", "rev-parse", "origin/main"], cwd=root)
         declared = compose_default(root)
         pin = core_pin(root)
-        bot_image = run(["docker", "inspect", "-f", "{{.Config.Image}}", str(stack["bot"])])
+        bot_image = run(
+            ["docker", "inspect", "-f", "{{.Config.Image}}", str(stack["bot"])]
+        )
         worker_image = run(
             ["docker", "inspect", "-f", "{{.Config.Image}}", str(stack["worker"])]
         )
