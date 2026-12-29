@@ -9,7 +9,7 @@ import hashlib
 import json
 import unicodedata
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 import structlog
@@ -89,6 +89,7 @@ class ParseResult:
     invalid: bool
     ops_returned_raw: int = 0
     ops_rejected_reason: str | None = None
+    ops_rejected_by_reason: dict[str, int] = field(default_factory=dict)
 
 
 def plain_text(content: object) -> str:
@@ -129,27 +130,65 @@ def parse_fact_ops(
     *,
     active_ids: set[str],
     min_confidence: float,
+    source_kind: str = "dialogue",
 ) -> ParseResult:
     """Годные операции. Сломанный контракт — пустой список и ``invalid``."""
     try:
         payload = json.loads(raw)
     except json.JSONDecodeError:
-        return ParseResult((), True, 0, "invalid_json")
+        return _payload_reject("invalid_json", 0, min_confidence, source_kind)
     if not isinstance(payload, dict):
-        return ParseResult((), True, 0, "invalid_payload")
+        return _payload_reject("invalid_payload", 0, min_confidence, source_kind)
     ops = payload.get("ops")
     if not isinstance(ops, list):
-        return ParseResult((), True, 0, "invalid_ops")
+        return _payload_reject("invalid_ops", 0, min_confidence, source_kind)
     raw_count = len(ops)
     if raw_count > 2:
-        return ParseResult((), True, raw_count, "too_many_ops")
+        return _payload_reject("too_many_ops", raw_count, min_confidence, source_kind)
     accepted: list[FactOp] = []
+    counts: dict[str, int] = {}
     for item in ops:
-        parsed = _one_op(item, active_ids=active_ids, min_confidence=min_confidence)
+        parsed, reason = _one_op(
+            item,
+            active_ids=active_ids,
+            min_confidence=min_confidence,
+            source_kind=source_kind,
+        )
         if parsed is None:
+            branch = reason or "rejected"
+            counts[branch] = counts.get(branch, 0) + 1
             continue
         accepted.append(parsed)
-    return ParseResult(tuple(accepted), False, raw_count, None)
+    summary: str | None = None
+    if not accepted and counts:
+        summary = next(iter(counts)) if len(counts) == 1 else "mixed"
+    return ParseResult(tuple(accepted), False, raw_count, summary, counts)
+
+
+def _payload_reject(
+    reason: str,
+    raw_count: int,
+    min_confidence: float,
+    source_kind: str,
+) -> ParseResult:
+    logger.info(
+        "memory_fact_ops_rejected",
+        branch=reason,
+        confidence=None,
+        threshold=min_confidence,
+        op=None,
+        source_kind=source_kind,
+        fact_hash=None,
+        ops_returned_raw=raw_count,
+    )
+    counted = raw_count if reason == "too_many_ops" else 1
+    return ParseResult((), True, raw_count, reason, {reason: counted})
+
+
+def _logged_confidence(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
 
 
 def _one_op(
@@ -157,34 +196,64 @@ def _one_op(
     *,
     active_ids: set[str],
     min_confidence: float,
-) -> FactOp | None:
+    source_kind: str,
+) -> tuple[FactOp | None, str | None]:
+    op_name: str | None = None
+    fact_hash: str | None = None
+    confidence_logged: float | None = None
+    if isinstance(item, dict):
+        raw_op = item.get("op")
+        op_name = raw_op if isinstance(raw_op, str) else None
+        raw_fact = item.get("fact")
+        if isinstance(raw_fact, str) and raw_fact.strip():
+            fact_hash = fact_text_hash(raw_fact)
+        confidence_logged = _logged_confidence(item.get("confidence"))
+
+    def reject(reason: str) -> tuple[None, str]:
+        logger.info(
+            "memory_fact_op_rejected",
+            branch=reason,
+            confidence=confidence_logged,
+            threshold=min_confidence,
+            op=op_name,
+            source_kind=source_kind,
+            fact_hash=fact_hash,
+        )
+        return None, reason
+
     if not isinstance(item, dict):
-        return None
+        return reject("not_object")
     op = item.get("op")
     if op not in _OPS:
-        return None
+        return reject("unknown_op")
     if op == "skip":
-        return None
+        return reject("skip")
     fact = item.get("fact")
     if not isinstance(fact, str) or _rejected_fact(fact):
-        return None
+        return reject("fact_rejected")
     confidence = item.get("confidence")
     if (
         isinstance(confidence, bool)
         or not isinstance(confidence, (int, float))
         or not 0.0 <= float(confidence) <= 1.0
-        or float(confidence) < min_confidence
     ):
-        return None
+        return reject("confidence_invalid")
+    if float(confidence) < min_confidence:
+        return reject("confidence_low")
     replaces = item.get("replaces_id")
     replaces_id = replaces if isinstance(replaces, str) and replaces else None
-    if op == "replace" and (replaces_id is None or replaces_id not in active_ids):
-        return None
-    return FactOp(
-        op=str(op),
-        fact=fact.strip(),
-        replaces_id=replaces_id if op == "replace" else None,
-        confidence=float(confidence),
+    if op == "replace" and replaces_id is None:
+        return reject("replace_id_missing")
+    if op == "replace" and replaces_id not in active_ids:
+        return reject("replace_id_unknown")
+    return (
+        FactOp(
+            op=str(op),
+            fact=fact.strip(),
+            replaces_id=replaces_id if op == "replace" else None,
+            confidence=float(confidence),
+        ),
+        None,
     )
 
 
@@ -299,6 +368,7 @@ async def extract_turn(
         raw,
         active_ids={fact.id for fact in active},
         min_confidence=settings.memory_extract_confidence,
+        source_kind="dialogue",
     )
     if parsed.invalid:
         note_memory_extract("invalid")

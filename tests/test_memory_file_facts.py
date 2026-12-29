@@ -427,6 +427,75 @@ async def test_too_many_ops_keeps_raw_count_and_writes_nothing(
 
 
 @pytest.mark.asyncio
+async def test_low_confidence_reject_is_distinct_from_empty_ops(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_EMBEDDING_DIM", "3")
+    monkeypatch.setenv("MEMORY_EXTRACT_CONFIDENCE", "0.7")
+    monkeypatch.setenv("MEMORY_FILE_FACTS_WINDOW_CHARS", "200")
+    files = FakeFileStorage(dim=3)
+    facts = FakeMemoryStorage(dim=3)
+    fact = "Пользователь любит чай"
+    low_answer = (
+        '{"ops":[{"op":"add","fact":"'
+        + fact
+        + '","replaces_id":null,"confidence":0.6}]}'
+    )
+    file_id = await _ready_file(files, 1, ["заметка"])
+    assert await files.claim_facts(1, file_id) is True
+    with structlog.testing.capture_logs() as low_logs:
+        low = await run_file_facts(
+            files=files,
+            facts=facts,
+            assistant=None,
+            file_id=file_id,
+            user_id=1,
+            embedder=_Embed(),
+            complete=_Model([low_answer]),
+        )
+    low_done = _done_event(low_logs)
+    rejected = [
+        row for row in low_logs if row.get("event") == "memory_fact_op_rejected"
+    ]
+    assert low["added"] == 0
+    assert int(low_done["ops_returned_raw"]) == 1
+    assert int(low_done["ops_written"]) == 0
+    assert low_done["ops_rejected_reason"] == "confidence_low"
+    assert low_done["ops_rejected_by_reason"] == {"confidence_low": 1}
+    assert rejected
+    assert rejected[-1]["branch"] == "confidence_low"
+    assert rejected[-1]["confidence"] == 0.6
+    assert rejected[-1]["threshold"] == 0.7
+    assert rejected[-1]["op"] == "add"
+    assert rejected[-1]["source_kind"] == "file"
+    assert rejected[-1]["fact_hash"]
+    blob = " ".join(str(value) for row in low_logs for value in row.values())
+    assert fact not in blob
+    assert await facts.list_active(1) == []
+
+    empty_id = await _ready_file(files, 1, ["другая заметка"])
+    assert await files.claim_facts(1, empty_id) is True
+    with structlog.testing.capture_logs() as empty_logs:
+        empty = await run_file_facts(
+            files=files,
+            facts=facts,
+            assistant=None,
+            file_id=empty_id,
+            user_id=1,
+            embedder=_Embed(),
+            complete=_Model(['{"ops":[]}']),
+        )
+    empty_done = _done_event(empty_logs)
+    assert empty["added"] == 0
+    assert int(empty_done["ops_returned_raw"]) == 0
+    assert int(empty_done["ops_written"]) == 0
+    assert empty_done["ops_rejected_reason"] is None
+    assert empty_done["ops_rejected_by_reason"] == {}
+    assert low_done["ops_rejected_reason"] != empty_done["ops_rejected_reason"]
+
+
+@pytest.mark.asyncio
 async def test_model_failure_marks_failed_and_budget_is_recorded(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
