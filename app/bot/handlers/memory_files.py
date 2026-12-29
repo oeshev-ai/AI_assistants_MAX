@@ -23,6 +23,7 @@ from app.bot.screens.memory import MEMORY_PAGE_SIZE
 from app.bot.states import MemoryFileSG
 from app.infra.settings import get_settings
 from app.llm.assist_ai import AssistAIClient
+from app.memory.cleanup import log_retention
 from app.memory.file_storage import FileStore
 from app.memory.save_flow import _SAVING, SAVING_PROGRESS, accept_save
 from app.memory.storage import FactStore
@@ -201,6 +202,7 @@ async def on_memory_file_delete(
         await s3_storage.delete_object(removed.s3_key)
     await query.answer()
     logger.info("memory_file_deleted", user_id=user_id)
+    log_retention(policy="user_request", kind="memory_file", count=1)
     await _files_screen(message, memory_files, user_id, page)
 
 
@@ -613,6 +615,7 @@ async def delete_user_files(
     if delete_all is None:
         return
     keys = await delete_all(user_id)
+    log_retention(policy="user_request", kind="memory_file", count=len(keys))
     delete_object = getattr(s3_storage, "delete_object", None)
     if delete_object is None:
         return
