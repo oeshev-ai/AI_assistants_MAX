@@ -150,3 +150,8 @@ def require_valid_settings() -> None:
             logger.error("invalid_setting", error=item)
         raise SystemExit(1)
     _snapshot = loaded
+    if loaded.get("memory_enabled"):
+        logger.info(
+            "memory_s3_prefix",
+            prefix=str(loaded.get("memory_s3_prefix") or ""),
+        )
