@@ -138,3 +138,21 @@ def test_require_valid_settings_exits_when_production_memory_has_no_db(
     monkeypatch.delenv("MEMORY_DB_URL", raising=False)
     with pytest.raises(SystemExit):
         require_valid_settings()
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [None, "", "   ", "memory/"],
+)
+def test_require_valid_settings_exits_on_bad_memory_prefix(
+    monkeypatch: pytest.MonkeyPatch, prefix: str | None
+) -> None:
+    from app.infra.settings import require_valid_settings
+
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    if prefix is None:
+        monkeypatch.delenv("MEMORY_S3_PREFIX", raising=False)
+    else:
+        monkeypatch.setenv("MEMORY_S3_PREFIX", prefix)
+    with pytest.raises(SystemExit):
+        require_valid_settings()

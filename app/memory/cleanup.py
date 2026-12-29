@@ -138,16 +138,17 @@ async def _drop_orphans(
 ) -> int:
     if blobs is None:
         return 0
-    listed = await blobs.list_prefix("memory/")
+    prefix = get_settings().memory_s3_prefix
+    listed = await blobs.list_prefix(prefix)
     if listed is None:
         return 0
     cutoff = now - _ORPHAN_AGE
     aged = [
         key
         for key, modified in listed
-        if key.startswith("memory/") and _aware(modified) < cutoff
+        if key.startswith(prefix) and _aware(modified) < cutoff
     ]
-    known = await files.s3_keys_among(aged)
+    known = await files.s3_keys_among(aged, prefix=prefix)
     removed = 0
     for key in aged:
         if key in known:

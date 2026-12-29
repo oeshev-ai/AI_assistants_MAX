@@ -81,7 +81,14 @@ def _safe_name(filename: str) -> str:
 
 
 def memory_object_key(user_id: int, file_id: str, filename: str) -> str:
-    return f"memory/{user_id}/{file_id}/{_safe_name(filename)}"
+    from assistant_core.memory.s3_prefix import memory_object_key as build_key
+
+    return build_key(
+        get_settings().memory_s3_prefix,
+        user_id,
+        file_id,
+        _safe_name(filename),
+    )
 
 
 def _kind_ok(offer: SaveOffer) -> bool:

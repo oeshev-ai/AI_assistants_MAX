@@ -74,6 +74,7 @@ def _isolate_provider_env(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(name, raising=False)
     # Production fail-closed paths (Redis eval, budgets) must not inherit .env.
     monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("MEMORY_S3_PREFIX", "memory/max/")
 
 
 @pytest.fixture(autouse=True)
