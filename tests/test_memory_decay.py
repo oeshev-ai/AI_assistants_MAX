@@ -68,7 +68,7 @@ async def test_cleanup_keeps_explicit_and_ready_and_young_orphans(
             mime="text/plain",
             size_bytes=4,
             sha256="a" * 64,
-            s3_key="memory/1/keep",
+            s3_key="memory/max/1/keep",
             kind="text",
         )
     )
@@ -81,7 +81,7 @@ async def test_cleanup_keeps_explicit_and_ready_and_young_orphans(
             mime="text/plain",
             size_bytes=4,
             sha256="b" * 64,
-            s3_key="memory/1/bad",
+            s3_key="memory/max/1/bad",
             kind="text",
         )
     )
@@ -91,10 +91,12 @@ async def test_cleanup_keeps_explicit_and_ready_and_young_orphans(
     await facts.touch(1, [fresh.id])
     blobs = _Blobs(
         {
-            "memory/1/keep": moment["at"],
-            "memory/1/bad": moment["at"],
-            "memory/orphan-old": now - timedelta(hours=48),
-            "memory/orphan-new": now - timedelta(hours=2),
+            "memory/max/1/keep": moment["at"],
+            "memory/max/1/bad": moment["at"],
+            "memory/max/orphan-old": now - timedelta(hours=48),
+            "memory/max/orphan-new": now - timedelta(hours=2),
+            "memory/tg/1/foreign": now - timedelta(hours=48),
+            "memory/vk/1/foreign": now - timedelta(hours=48),
         }
     )
     counts = await run_cleanup(facts, files, blobs, now=now)
@@ -108,10 +110,12 @@ async def test_cleanup_keeps_explicit_and_ready_and_young_orphans(
     names = {row.filename for row in await files.list_files(1)}
     assert "keep.md" in names
     assert "bad.md" not in names
-    assert "memory/1/bad" in blobs.deleted
-    assert "memory/orphan-old" in blobs.deleted
-    assert "memory/orphan-new" not in blobs.deleted
-    assert "memory/1/keep" not in blobs.deleted
+    assert "memory/max/1/bad" in blobs.deleted
+    assert "memory/max/orphan-old" in blobs.deleted
+    assert "memory/max/orphan-new" not in blobs.deleted
+    assert "memory/max/1/keep" not in blobs.deleted
+    assert "memory/tg/1/foreign" not in blobs.deleted
+    assert "memory/vk/1/foreign" not in blobs.deleted
 
 
 @pytest.mark.asyncio
