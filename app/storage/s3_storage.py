@@ -146,9 +146,9 @@ def _cors_origin(public_base_url: str) -> str | None:
     return origin
 
 
-def _upload_cors_rule(origin: str) -> dict[str, Any]:
+def _upload_cors_rule(origin: str, rule_id: str = _UPLOAD_CORS_ID) -> dict[str, Any]:
     return {
-        "ID": _UPLOAD_CORS_ID,
+        "ID": rule_id,
         "AllowedOrigins": [origin],
         "AllowedMethods": ["PUT", "HEAD", "GET"],
         "AllowedHeaders": ["*"],
@@ -238,6 +238,7 @@ class S3Storage:
         self.config = config
         self._client = _build_client(config)
         self._transcript_lifecycle_ready = False
+        self._upload_cors_id = _UPLOAD_CORS_ID
 
     async def create_presigned_put(self, *, object_key: str, content_type: str) -> str:
         def _sign() -> str:
@@ -343,15 +344,14 @@ class S3Storage:
 
         def _apply() -> None:
             current = self._cors_rules()
-            wanted = _upload_cors_rule(origin)
+            rule_id = getattr(self, "_upload_cors_id", _UPLOAD_CORS_ID)
+            wanted = _upload_cors_rule(origin, rule_id)
             existing = [
-                rule for rule in current if str(rule.get("ID") or "") == _UPLOAD_CORS_ID
+                rule for rule in current if str(rule.get("ID") or "") == rule_id
             ]
             if len(existing) == 1 and _cors_rule_matches(existing[0], wanted):
                 return
-            others = [
-                rule for rule in current if str(rule.get("ID") or "") != _UPLOAD_CORS_ID
-            ]
+            others = [rule for rule in current if str(rule.get("ID") or "") != rule_id]
             self._client.put_bucket_cors(
                 Bucket=self.config.bucket,
                 CORSConfiguration={"CORSRules": [*others, wanted]},
