@@ -200,9 +200,6 @@ async def _store_offer(
         removed = await files.delete(user_id, existing.id)
         if removed is not None:
             await _drop(storage, removed.s3_key)
-            from app.memory.cleanup import log_retention
-
-            log_retention(policy="replace_failed_file", kind="memory_file", count=1)
     if not await rate_limiter.check_memory_ingest_limit(user_id):
         note_memory_ingest("rejected")
         return failure_text("hourly")

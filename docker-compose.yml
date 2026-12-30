@@ -1,9 +1,9 @@
 name: ai_assistants_max
 
 # APP_IMAGE: тег GHCR, который публикует workflow Deploy (docker compose pull).
-# Локальный pin этого checkout: ai-assistans-max:c28b947.
+# Локальный pin этого checkout: ai-assistans-max:74e73b7.
 x-app: &app
-  image: ${APP_IMAGE:-ai-assistans-max:c28b947}
+  image: ${APP_IMAGE:-ai-assistans-max:74e73b7}
   build:
     context: .
     secrets:

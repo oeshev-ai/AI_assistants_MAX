@@ -73,26 +73,6 @@ async def _remember(moment: datetime, redis: object | None) -> None:
         logger.warning("memory_cleanup_stamp_failed", error=type(exc).__name__)
 
 
-def log_retention(
-    *,
-    policy: str,
-    kind: str,
-    count: int,
-    at: datetime | None = None,
-) -> None:
-    """Доказательство ретенции: политика, вид, число и момент. Без содержимого."""
-    if count <= 0:
-        return
-    moment = at or datetime.now(UTC)
-    logger.info(
-        "retention_executed",
-        policy=policy,
-        kind=kind,
-        count=count,
-        at=moment.isoformat(),
-    )
-
-
 def _aware(moment: datetime) -> datetime:
     if moment.tzinfo is None:
         return moment.replace(tzinfo=UTC)
@@ -144,25 +124,6 @@ async def run_cleanup(
         failed_file=len(failed_keys),
         orphan_s3=orphans,
     )
-    log_retention(
-        policy=f"superseded_keep_{settings.memory_superseded_keep_days}d",
-        kind="fact",
-        count=superseded,
-        at=moment,
-    )
-    log_retention(
-        policy=f"fact_decay_{settings.memory_fact_decay_days}d",
-        kind="dialogue_or_file_fact",
-        count=dialogue,
-        at=moment,
-    )
-    log_retention(
-        policy=f"failed_file_keep_{settings.memory_failed_keep_days}d",
-        kind="memory_file",
-        count=len(failed_keys),
-        at=moment,
-    )
-    log_retention(policy="orphan_object_24h", kind="object", count=orphans, at=moment)
     return {
         "superseded": superseded,
         "fact_decay": dialogue,
