@@ -336,7 +336,14 @@ async def _one_window(
     if len(query) != 1:
         note_memory_file_facts("invalid")
         return 0, 0, False, 0, 0, 0, None, {}
-    nearest = await facts.nearest(user_id, query[0], limit=10, min_cosine=0.0)
+    nearest = await facts.nearest(
+        user_id,
+        query[0],
+        limit=10,
+        min_cosine=0.0,
+        source_kinds=("file",),
+        file_id=file_id,
+    )
     active = [fact for fact, _score in nearest]
     raw = await complete(window, active)
     parsed = parse_fact_ops(

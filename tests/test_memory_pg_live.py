@@ -26,6 +26,7 @@ from app.memory.storage import (
     FakeMemoryStorage,
     MemoryFactMissing,
     MemoryFactStorage,
+    MemoryPoolFull,
     NewFact,
     parse_vector,
     vector_literal,
@@ -180,19 +181,19 @@ async def test_live_replace_overflow_evicts_oldest(pool: asyncpg.Pool) -> None:
     assert new_present == 1
     assert cycles == 0
 
-    third = await store.add(
-        _fact(3, "третий", _pad(1.0, 1.0, 0.0), kind="explicit"), facts_limit=2
-    )
+    with pytest.raises(MemoryPoolFull):
+        await store.add(
+            _fact(3, "третий", _pad(1.0, 1.0, 0.0), kind="explicit"), facts_limit=2
+        )
     active = await store.list_active(3)
     facts = {row.fact for row in active}
-    assert third.fact == "третий"
-    assert facts == {"замена", "третий"}
+    assert facts == {"первый", "замена"}
     async with pool.acquire() as conn:
         first_status = await conn.fetchval(
             "SELECT status FROM memory_facts WHERE id = $1::uuid",
             uuid.UUID(first.id),
         )
-    assert first_status == "superseded"
+    assert first_status == "active"
 
 
 @pytest.mark.asyncio

@@ -1,4 +1,4 @@
-"""Факты из файла затухают, явные остаются."""
+"""Факты из файла не затухают по сроку диалога, явные остаются."""
 
 from __future__ import annotations
 
@@ -62,10 +62,10 @@ async def test_file_facts_decay_and_explicit_stays(
     assert "Пользователь пьёт чай" in left
     assert "Пользователь ведёт блог" in left
     assert "Пользователь живёт в Казани" in left
-    assert "Пользователь пишет на Go" not in left
+    assert "Пользователь пишет на Go" in left
     assert explicit.id in {row.id for row in await facts.list_active(1)}
     assert fresh.id in {row.id for row in await facts.list_active(1)}
     assert current.id in {row.id for row in await facts.list_active(1)}
-    assert stale.id not in {row.id for row in await facts.list_active(1)}
-    assert removed["fact_decay"] >= 1
-    assert removed["superseded"] >= 1
+    assert stale.id in {row.id for row in await facts.list_active(1)}
+    assert removed["fact_decay"] == 0
+    assert removed["superseded"] == 0
