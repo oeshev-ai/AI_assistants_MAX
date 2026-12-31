@@ -71,13 +71,40 @@ async def test_replace_is_transactional() -> None:
 async def test_limit_evicts_least_recently_used() -> None:
     moment = {"at": datetime(2026, 1, 1, tzinfo=UTC)}
     store = FakeMemoryStorage(dim=_DIM, clock=lambda: moment["at"])
-    first = await store.add(_new(1, "Пользователь знает Python"), facts_limit=2)
+    first = await store.add(
+        NewFact(
+            user_id=1,
+            fact="Пользователь знает Python",
+            embedding=(1.0, 0.0, 0.0),
+            embedding_model="baai/bge-m3",
+            source_kind="dialogue",
+        ),
+        facts_limit=2,
+    )
     moment["at"] = datetime(2026, 1, 2, tzinfo=UTC)
-    second = await store.add(_new(1, "Пользователь знает Go"), facts_limit=2)
+    second = await store.add(
+        NewFact(
+            user_id=1,
+            fact="Пользователь знает Go",
+            embedding=(1.0, 0.0, 0.0),
+            embedding_model="baai/bge-m3",
+            source_kind="dialogue",
+        ),
+        facts_limit=2,
+    )
     moment["at"] = datetime(2026, 1, 3, tzinfo=UTC)
     await store.touch(1, [first.id])
     moment["at"] = datetime(2026, 1, 4, tzinfo=UTC)
-    third = await store.add(_new(1, "Пользователь знает Rust"), facts_limit=2)
+    third = await store.add(
+        NewFact(
+            user_id=1,
+            fact="Пользователь знает Rust",
+            embedding=(1.0, 0.0, 0.0),
+            embedding_model="baai/bge-m3",
+            source_kind="dialogue",
+        ),
+        facts_limit=2,
+    )
 
     active = {row.id for row in await store.list_active(1)}
     assert active == {first.id, third.id}

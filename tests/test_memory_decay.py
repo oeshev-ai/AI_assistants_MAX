@@ -137,7 +137,7 @@ async def test_decay_disabled_deletes_nothing(monkeypatch: pytest.MonkeyPatch) -
 
 
 @pytest.mark.asyncio
-async def test_superseded_explicit_is_kept(
+async def test_superseded_facts_of_all_kinds_are_purged(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("MEMORY_ENABLED", "1")
@@ -167,9 +167,9 @@ async def test_superseded_explicit_is_kept(
         None,
         now=moment + timedelta(days=200),
     )
-    assert counts["superseded"] == 1
+    assert counts["superseded"] == 2
     _active, superseded = await facts.summary(1)
-    assert superseded == 1
+    assert superseded == 0
     texts = {item.fact for item in await facts.list_active(1)}
     assert texts == {"Пользователь живёт в Томске"}
 

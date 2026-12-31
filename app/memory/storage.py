@@ -10,6 +10,7 @@ from assistant_core.memory.storage import (
     _SOURCE_KINDS as _SOURCE_KINDS,
     _DECAY_KINDS as _DECAY_KINDS,
     MemoryFactMissing as MemoryFactMissing,
+    MemoryPoolFull as MemoryPoolFull,
     NewFact as NewFact,
     StoredFact as StoredFact,
     FactStore as FactStore,
@@ -38,6 +39,7 @@ from assistant_core.memory.storage import (
 __all__ = [
     "logger",
     "MemoryFactMissing",
+    "MemoryPoolFull",
     "NewFact",
     "StoredFact",
     "FactStore",

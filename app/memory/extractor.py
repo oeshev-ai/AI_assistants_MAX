@@ -29,6 +29,7 @@ from app.memory.embeddings import MemoryEmbeddings
 from app.memory.storage import (
     FactStore,
     MemoryFactMissing,
+    MemoryPoolFull,
     NewFact,
     StoredFact,
 )
@@ -304,19 +305,25 @@ async def remember_explicit(
         return "invalid"
     if len(vectors) != 1:
         return "invalid"
-    if await _is_duplicate(store, user_id, vectors[0], ignore_id=None):
+    if await _is_duplicate(
+        store, user_id, vectors[0], ignore_id=None, source_kind="explicit"
+    ):
         note_memory_extract("skipped")
         return "duplicate"
-    await store.add(
-        _new_fact(
-            user_id,
-            text.strip(),
-            vectors[0],
-            source_kind="explicit",
-            confidence=1.0,
-        ),
-        facts_limit=settings.memory_facts_limit,
-    )
+    try:
+        await store.add(
+            _new_fact(
+                user_id,
+                text.strip(),
+                vectors[0],
+                source_kind="explicit",
+                confidence=1.0,
+            ),
+            facts_limit=settings.memory_facts_limit,
+        )
+    except MemoryPoolFull:
+        note_memory_extract("pool_full")
+        return "pool_full"
     note_memory_extract("added")
     return "added"
 
@@ -356,7 +363,13 @@ async def extract_turn(
     if len(query) != 1:
         note_memory_extract("invalid")
         return
-    nearest = await store.nearest(user_id, query[0], limit=10, min_cosine=0.0)
+    nearest = await store.nearest(
+        user_id,
+        query[0],
+        limit=10,
+        min_cosine=0.0,
+        source_kinds=("explicit", "dialogue"),
+    )
     active = [fact for fact, _score in nearest]
     try:
         raw = await _complete(assistant, dialogue, active, user_id=user_id)
@@ -403,11 +416,19 @@ async def write_fact_op(
     У счётчика файлов нет отдельной метки replace: записанный факт — это added.
     """
     settings = get_settings()
+    file_id = source_ref if source_kind == "file" else None
+    facts_limit = (
+        settings.memory_document_facts_limit
+        if source_kind == "file"
+        else settings.memory_facts_limit
+    )
     if await _is_duplicate(
         store,
         user_id,
         vector,
         ignore_id=op.replaces_id,
+        source_kind=source_kind,
+        file_id=file_id,
     ):
         note("skipped")
         outcome = "skipped"
@@ -419,21 +440,23 @@ async def write_fact_op(
             source_kind=source_kind,
             source_ref=source_ref,
             confidence=op.confidence,
+            file_id=file_id,
         )
         try:
             if op.op == "replace" and op.replaces_id is not None:
-                await store.replace(
-                    op.replaces_id, new, facts_limit=settings.memory_facts_limit
-                )
+                await store.replace(op.replaces_id, new, facts_limit=facts_limit)
                 note("replaced" if source_kind == "dialogue" else "added")
                 outcome = "replaced"
             else:
-                await store.add(new, facts_limit=settings.memory_facts_limit)
+                await store.add(new, facts_limit=facts_limit)
                 note("added")
                 outcome = "added"
         except MemoryFactMissing:
             note("invalid")
             outcome = "invalid"
+        except MemoryPoolFull:
+            note("pool_full")
+            outcome = "pool_full"
     logger.info(
         "memory_fact_op",
         op=op.op,
@@ -459,9 +482,27 @@ async def _is_duplicate(
     vector: Sequence[float],
     *,
     ignore_id: str | None,
+    source_kind: str,
+    file_id: str | None = None,
 ) -> bool:
     threshold = get_settings().memory_dedup_cosine
-    hits = await store.nearest(user_id, vector, limit=4, min_cosine=threshold)
+    if source_kind == "file":
+        hits = await store.nearest(
+            user_id,
+            vector,
+            limit=4,
+            min_cosine=threshold,
+            source_kinds=("file",),
+            file_id=file_id,
+        )
+    else:
+        hits = await store.nearest(
+            user_id,
+            vector,
+            limit=4,
+            min_cosine=threshold,
+            source_kinds=("explicit", "dialogue"),
+        )
     return any(fact.id != ignore_id for fact, _score in hits)
 
 
@@ -473,6 +514,7 @@ def _new_fact(
     source_kind: str,
     confidence: float,
     source_ref: str | None = None,
+    file_id: str | None = None,
 ) -> NewFact:
     return NewFact(
         user_id=user_id,
@@ -482,6 +524,7 @@ def _new_fact(
         source_kind=source_kind,
         source_ref=source_ref,
         confidence=confidence,
+        file_id=file_id,
     )
 
 
