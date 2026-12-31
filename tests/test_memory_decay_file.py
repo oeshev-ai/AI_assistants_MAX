@@ -68,4 +68,4 @@ async def test_file_facts_decay_and_explicit_stays(
     assert current.id in {row.id for row in await facts.list_active(1)}
     assert stale.id in {row.id for row in await facts.list_active(1)}
     assert removed["fact_decay"] == 0
-    assert removed["superseded"] == 0
+    assert removed["superseded"] == 1
