@@ -156,3 +156,37 @@ def test_require_valid_settings_exits_on_bad_memory_prefix(
         monkeypatch.setenv("MEMORY_S3_PREFIX", prefix)
     with pytest.raises(SystemExit):
         require_valid_settings()
+
+
+def test_memory_effective_log_has_required_fields(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from assistant_core.memory.effective import MEMORY_EFFECTIVE_FIELDS
+    from structlog.testing import capture_logs
+
+    from app.infra.settings import require_valid_settings
+
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_S3_PREFIX", "memory/max/")
+    monkeypatch.setenv(
+        "MEMORY_DB_URL", "postgresql://memory:memory@127.0.0.1:5432/memory"
+    )
+    with capture_logs() as logs:
+        require_valid_settings()
+    rows = [item for item in logs if item["event"] == "memory_effective"]
+    assert len(rows) == 1
+    row = rows[0]
+    for name in MEMORY_EFFECTIVE_FIELDS:
+        assert name in row
+    assert row["pin_limit"] == 20
+    assert row["pin_kinds"] == ["explicit", "dialogue"]
+    assert row["personal_tokens"] == 400
+    assert row["document_tokens"] == 200
+    assert row["document_min_cosine"] == 0.0
+    assert row["max_ops"] == 5
+    assert row["inline"] is False
+    assert row["embed_retries"] == 2
+    assert row["embed_retry_base"] == 1.0
+    assert row["s3_prefix"] == "memory/max/"
+    assert [item["event"] for item in logs].count("memory_s3_prefix") == 0
