@@ -169,7 +169,6 @@ def require_valid_settings() -> None:
         raise SystemExit(1)
     _snapshot = loaded
     if loaded.get("memory_enabled"):
-        logger.info(
-            "memory_s3_prefix",
-            prefix=str(loaded.get("memory_s3_prefix") or ""),
-        )
+        from assistant_core.memory.effective import memory_effective_payload
+
+        logger.info("memory_effective", **memory_effective_payload(settings))
