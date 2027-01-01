@@ -1,6 +1,28 @@
 name: CI memory Postgres
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/memory/**"
+      - "app/infra/cost_tracker.py"
+      - "app/infra/cost_port.py"
+      - "app/infra/llm_port.py"
+      - "migrations/**"
+      - "tests/test_memory_pg_live.py"
+      - "tests/test_memory_contract.py"
+      - ".github/workflows/ci-memory-pg.yml"
+  push:
+    branches: [main]
+    paths:
+      - "app/memory/**"
+      - "app/infra/cost_tracker.py"
+      - "app/infra/cost_port.py"
+      - "app/infra/llm_port.py"
+      - "migrations/**"
+      - "tests/test_memory_pg_live.py"
+      - "tests/test_memory_contract.py"
+      - ".github/workflows/ci-memory-pg.yml"
   workflow_dispatch:
 
 jobs:

@@ -1,7 +1,7 @@
 name: ai_assistants_max
 
 # APP_IMAGE: тег GHCR, который публикует workflow Deploy (docker compose pull).
-# Локальный тег: ai-assistans-max:${IMAGE_TAG}, IMAGE_TAG = CORE_PIN[:7] из .env.
+# Локальный тег: ai-assistans-max:${IMAGE_TAG}, IMAGE_TAG = app short HEAD из .env.
 x-app: &app
   image: ${APP_IMAGE:-ai-assistans-max:${IMAGE_TAG:?}}
   build:

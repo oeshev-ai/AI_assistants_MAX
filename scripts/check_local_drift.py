@@ -4,7 +4,7 @@ Blocking:
 - memory schema behind prod version 7, or CHECK memory_facts_file_id_kind missing
 - container assistant-core pin != lock
 - CORE_PIN in .env != SHA in requirements-prod.in
-- IMAGE_TAG in .env != CORE_PIN[:7]
+- IMAGE_TAG in .env != app git short HEAD (or <app7>-<core7>)
 - running image != compose default
 - ambient APP_IMAGE
 
@@ -31,6 +31,23 @@ IMAGE_RE = re.compile(r"image:\s*\$\{APP_IMAGE:-([A-Za-z0-9._-]+:\$\{IMAGE_TAG:\
 PIN_IN_RE = PIN_RE
 PROD_SCHEMA_VERSION = 7
 CHECK_NAME = "memory_facts_file_id_kind"
+
+
+def expected_image_tag(head: str) -> str:
+    """Local IMAGE_TAG follows the application commit, not CORE_PIN."""
+    return (head or "")[:7]
+
+
+def image_tag_matches(image_tag: str, head: str, core_pin: str = "") -> bool:
+    """Accept app7 or app7-core7. CORE_PIN stays a requirements check."""
+    app7 = expected_image_tag(head)
+    if not image_tag or not app7:
+        return False
+    if image_tag == app7:
+        return True
+    core7 = (core_pin or "")[:7]
+    return bool(core7) and image_tag == f"{app7}-{core7}"
+
 
 STACKS = (
     {
@@ -228,8 +245,8 @@ def evaluate(observation: dict) -> dict[str, list[str]]:
             blocking.append(f"{label}:core_pin_ne_requirements")
         if not image_tag:
             blocking.append(f"{label}:image_tag_missing")
-        elif env_pin and image_tag != env_pin[:7]:
-            blocking.append(f"{label}:image_tag_ne_core_pin")
+        elif not image_tag_matches(image_tag, str(stack.get("head") or ""), env_pin):
+            blocking.append(f"{label}:image_tag_ne_app_head")
         if stack["bot_image"] != stack["compose_default"]:
             blocking.append(f"{label}:bot_image_ne_compose")
         if stack["worker_image"] != stack["compose_default"]:
