@@ -93,7 +93,7 @@ async def test_timeout_and_budget_fall_back(
     async def broke(*_args: object, **_kwargs: object) -> None:
         raise BudgetExceededError("лимит")
 
-    monkeypatch.setattr("app.memory.rerank.cost_tracker.check_budget", broke)
+    monkeypatch.setattr("app.infra.cost_tracker.cost_tracker.check_budget", broke)
     denied = await rerank_chunks(_Model("{}"), "запрос", chunks, user_id=1)
     assert [item.filename for item in denied] == ["a.md", "b.md"]
     assert _counter("fallback") >= before + 2

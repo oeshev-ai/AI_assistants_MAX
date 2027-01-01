@@ -15,14 +15,9 @@ from typing import Protocol
 
 import structlog
 
-from app.infra.cost_tracker import (
-    BudgetExceededError,
-    chat_cost_usd,
-    cost_tracker,
-    isolated_budget_reservation,
-)
+from app.infra.cost_port import current_cost_recorder
+from app.infra.cost_tracker import BudgetExceededError
 from app.infra.metrics import note_memory_ingest
-from app.infra.rate_limiter import rate_limiter
 from app.infra.settings import get_settings
 from app.memory.file_errors import failure_text
 from app.memory.file_storage import (
@@ -40,6 +35,7 @@ from app.memory.parse import (
     is_pdf_document,
     is_text_document,
 )
+from app.memory.runtime_ports import INGEST_GUARD
 from app.memory.save_offer import SaveOffer, peek_offer, take_offer
 
 logger = structlog.get_logger("memory.save")
@@ -200,7 +196,7 @@ async def _store_offer(
         removed = await files.delete(user_id, existing.id)
         if removed is not None:
             await _drop(storage, removed.s3_key)
-    if not await rate_limiter.check_memory_ingest_limit(user_id):
+    if not await INGEST_GUARD(user_id):
         note_memory_ingest("rejected")
         return failure_text("hourly")
     key = memory_object_key(user_id, file_id, offer.filename)
@@ -360,16 +356,17 @@ async def _probe_budget(
     config = getattr(assistant, "config", None)
     if config is not None:
         rub = float(getattr(config, "rub_per_usd", rub))
+    cost = current_cost_recorder()
     if pages > 0:
         settings = get_settings()
-        vision_cost, _, _ = chat_cost_usd(
+        vision_cost, _, _ = cost.chat_cost_usd(
             usage=None,
             provider=provider,
             rub_per_usd=rub,
             prompt_tokens=pages * (settings.image_token_estimate + 200),
             completion_tokens=pages * settings.memory_vision_caption_tokens,
         )
-        embed_cost, _, _ = chat_cost_usd(
+        embed_cost, _, _ = cost.chat_cost_usd(
             usage=None,
             provider=provider,
             rub_per_usd=rub,
@@ -379,7 +376,7 @@ async def _probe_budget(
         )
         estimated = vision_cost + embed_cost
     else:
-        estimated, _, _ = chat_cost_usd(
+        estimated, _, _ = cost.chat_cost_usd(
             usage=None,
             provider=provider,
             rub_per_usd=rub,
@@ -387,8 +384,8 @@ async def _probe_budget(
         )
     if estimated <= 0:
         return
-    async with isolated_budget_reservation():
-        await cost_tracker.check_budget(user_id, estimated=estimated)
+    async with cost.isolated_budget_reservation():
+        await cost.check_budget(user_id, estimated=estimated)
 
 
 async def _drop(storage: _Uploader, key: str) -> None:

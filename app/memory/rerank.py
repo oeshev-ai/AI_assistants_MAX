@@ -13,12 +13,9 @@ from typing import Any
 
 import structlog
 
-from app.infra.cost_tracker import (
-    BudgetExceededError,
-    chat_cost_usd,
-    cost_tracker,
-    isolated_budget_reservation,
-)
+from app.infra.cost_port import current_cost_recorder
+from app.infra.cost_tracker import BudgetExceededError
+from app.infra.llm_port import as_llm_port
 from app.infra.metrics import note_memory_rerank
 from app.infra.settings import get_settings
 from app.memory.file_storage import StoredChunk
@@ -118,24 +115,26 @@ async def rerank_chunks(
     if get_provider is None or post_json is None:
         note_memory_rerank("fallback")
         return ordered
+    llm = as_llm_port(assistant)
+    cost = current_cost_recorder()
     settings = get_settings()
     model = settings.memory_rerank_model
     prompt = _prompt(query, ordered)
     try:
-        provider = get_provider("polza")
+        provider = llm.get_provider("polza")
         config = getattr(assistant, "config", None)
         rub = float(getattr(config, "rub_per_usd", 100.0))
-        estimated, _, _ = chat_cost_usd(
+        estimated, _, _ = cost.chat_cost_usd(
             usage=None,
             provider=provider,
             rub_per_usd=rub,
             input_chars=len(prompt),
             output_chars=400,
         )
-        async with isolated_budget_reservation():
-            await cost_tracker.check_budget(user_id, estimated=estimated)
+        async with cost.isolated_budget_reservation():
+            await cost.check_budget(user_id, estimated=estimated)
             payload = await asyncio.wait_for(
-                post_json(
+                llm.post_json(
                     _CHAT_PATH,
                     {
                         "model": model,
@@ -159,14 +158,14 @@ async def rerank_chunks(
             usage = (
                 payload.get("usage") if isinstance(payload.get("usage"), dict) else None
             )
-            amount, source, cost_rub = chat_cost_usd(
+            amount, source, cost_rub = cost.chat_cost_usd(
                 usage=usage,
                 provider=provider,
                 rub_per_usd=rub,
                 input_chars=len(prompt),
                 output_chars=len(answer),
             )
-            await cost_tracker.record(
+            await cost.record(
                 kind="memory",
                 amount_usd=amount,
                 user_id=user_id,

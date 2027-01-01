@@ -13,14 +13,10 @@ from typing import Any
 
 import structlog
 
-from app.infra.cost_tracker import (
-    BudgetExceededError,
-    chat_cost_usd,
-    cost_tracker,
-    isolated_budget_reservation,
-)
+from app.infra.cost_port import current_cost_recorder
+from app.infra.cost_tracker import BudgetExceededError
+from app.infra.llm_port import as_llm_port
 from app.infra.metrics import note_memory_file_facts, note_memory_file_facts_job
-from app.infra.rate_limiter import rate_limiter
 from app.infra.settings import get_settings
 from app.llm.assist_ai import AssistAIClient
 from app.llm.errors import AssistAIError
@@ -33,6 +29,7 @@ from app.memory.extractor import (
 )
 from app.memory.file_storage import FileStore, current_file_store
 from app.memory.notices import watch_file_facts
+from app.memory.runtime_ports import FILE_FACTS_ENQUEUE, FILE_FACTS_GUARD
 from app.memory.storage import FactStore, StoredFact
 
 logger = structlog.get_logger("memory.file_facts")
@@ -135,7 +132,7 @@ async def request_file_facts(
         return "Файл не найден."
     if row.status != "ready":
         return "Файл ещё не готов."
-    if not await rate_limiter.check_memory_file_facts_limit(user_id):
+    if not await FILE_FACTS_GUARD(user_id):
         note_memory_file_facts("limited")
         return "Слишком много выделений за час."
     try:
@@ -443,17 +440,19 @@ async def _file_complete(
         {"role": "system", "content": FILE_FACTS_SYSTEM},
         {"role": "user", "content": _window_user(window, known)},
     ]
-    provider = assistant.get_provider("polza")
-    estimated, _, _ = chat_cost_usd(
+    llm = as_llm_port(assistant)
+    cost = current_cost_recorder()
+    provider = llm.get_provider("polza")
+    estimated, _, _ = cost.chat_cost_usd(
         usage=None,
         provider=provider,
-        rub_per_usd=assistant.config.rub_per_usd,
+        rub_per_usd=llm.rub_per_usd,
         input_chars=len(window),
         output_chars=400,
     )
-    async with isolated_budget_reservation():
-        await cost_tracker.check_budget(user_id, estimated=estimated)
-        data = await assistant.post_json(
+    async with cost.isolated_budget_reservation():
+        await cost.check_budget(user_id, estimated=estimated)
+        data = await llm.post_json(
             _CHAT_PATH,
             {
                 "model": model,
@@ -466,16 +465,16 @@ async def _file_complete(
         content = choice_text(data)
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else None
         prompt_tokens, completion_tokens = token_pair(usage)
-        amount, source, cost_rub = chat_cost_usd(
+        amount, source, cost_rub = cost.chat_cost_usd(
             usage=usage,
             provider=provider,
-            rub_per_usd=assistant.config.rub_per_usd,
+            rub_per_usd=llm.rub_per_usd,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
             input_chars=sum(len(str(item.get("content", ""))) for item in messages),
             output_chars=len(content),
         )
-        await cost_tracker.record(
+        await cost.record(
             kind="memory",
             amount_usd=amount,
             user_id=user_id,
@@ -565,9 +564,7 @@ async def drain_file_facts() -> None:
 
 
 async def _enqueue(file_id: str, user_id: int) -> str | None:
-    from app.infra.job_queue import enqueue_memory_file_facts
-
-    return await enqueue_memory_file_facts(file_id=file_id, user_id=user_id)
+    return await FILE_FACTS_ENQUEUE(file_id, user_id)
 
 
 async def _finish_quiet(
