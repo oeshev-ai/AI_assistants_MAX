@@ -10,7 +10,7 @@ lupa>=2.0
 respx>=0.22
 ruff>=0.17
 mypy>=1.15
-assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@7ddaa6018e46110bdbcd611e4f89b1ea7b107d98
+assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@f2ab45ac5be0835a61265337431e8112bb9d7d17
 import-linter>=2.0
 # Генерация фикстур в тестах. В прод-образ не входит.
 PyMuPDF>=1.24,<2
