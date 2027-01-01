@@ -11,6 +11,10 @@ from collections.abc import Sequence
 from typing import Any
 
 import structlog
+from assistant_core.memory.runtime import bind_fact_store as bind_core_fact_store
+from assistant_core.memory.runtime import (
+    current_fact_store as core_current_fact_store,
+)
 
 from app.infra.metrics import note_memory_extract
 from app.infra.settings import get_settings
@@ -30,10 +34,11 @@ def bind_fact_store(store: FactStore | None) -> None:
     """Пул памяти для фона. ``None`` — извлекать нечего."""
     global _store
     _store = store
+    bind_core_fact_store(store)
 
 
 def current_fact_store() -> FactStore | None:
-    return _store
+    return core_current_fact_store()
 
 
 def schedule_turn_extract(

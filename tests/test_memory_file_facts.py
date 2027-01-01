@@ -602,7 +602,7 @@ async def test_task_payload_is_only_ids(
         seen.update(kwargs)
         return {"file_id": file_id, "status": "done", "added": 0}
 
-    monkeypatch.setattr("app.memory.file_facts.run_file_facts", _run)
+    monkeypatch.setattr("assistant_core.memory.file_facts.run_file_facts", _run)
     result = await extract_file_facts_task(
         {"memory_files": files, "memory_facts": facts, "assistant": assist_client},
         file_id,
@@ -633,8 +633,8 @@ async def test_without_queue_button_does_not_wait_for_the_model(
         await release.wait()
         return {"file_id": kwargs["file_id"], "status": "done", "added": 0}
 
-    monkeypatch.setattr("app.memory.file_facts._enqueue", _no_queue)
-    monkeypatch.setattr("app.memory.file_facts.run_file_facts", _slow)
+    monkeypatch.setattr("assistant_core.memory.file_facts._enqueue", _no_queue)
+    monkeypatch.setattr("assistant_core.memory.file_facts.run_file_facts", _slow)
     files = FakeFileStorage(dim=3)
     facts = FakeMemoryStorage(dim=3)
     file_id = await _ready_file(files, 1, ["текст"])
@@ -674,7 +674,7 @@ async def test_without_queue_and_model_marks_failed(
         del file_id, user_id
         return None
 
-    monkeypatch.setattr("app.memory.file_facts._enqueue", _no_queue)
+    monkeypatch.setattr("assistant_core.memory.file_facts._enqueue", _no_queue)
     files = FakeFileStorage(dim=3)
     facts = FakeMemoryStorage(dim=3)
     file_id = await _ready_file(files, 1, ["текст"])

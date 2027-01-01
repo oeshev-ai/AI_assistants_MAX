@@ -98,7 +98,7 @@ async def test_button_guard_and_foreign_callback(
         del file_id, user_id
         return "job-1"
 
-    monkeypatch.setattr("app.memory.file_facts._enqueue", _queued)
+    monkeypatch.setattr("assistant_core.memory.file_facts._enqueue", _queued)
     message = _message()
     own = _Query(f"mem:facts:{file_id}", 1, message)
     await on_memory_file_facts(
@@ -144,7 +144,7 @@ async def test_hourly_limit_and_notice_and_source_label(
         del file_id, user_id
         return "job-2"
 
-    monkeypatch.setattr("app.memory.file_facts._enqueue", _queued)
+    monkeypatch.setattr("assistant_core.memory.file_facts._enqueue", _queued)
     first = await request_file_facts(
         909, file_id, files=files, facts=facts, assistant=None, chat_id=70
     )

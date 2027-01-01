@@ -109,13 +109,28 @@ def bind_core() -> None:
     from assistant_core.config import bind
     from assistant_core.config.access import bind_access
     from assistant_core.config.sandbox import bind_sandbox
+    from assistant_core.memory.runtime import bind_memory_runtime
 
     from app.infra import access as access_mod
-    from app.memory.runtime_ports import SANDBOX
+    from app.infra.llm_port import as_llm_port
+    from app.memory.notices import watch_file_facts
+    from app.memory.runtime_ports import (
+        EXTRACT_GUARD,
+        FILE_FACTS_ENQUEUE,
+        FILE_FACTS_GUARD,
+        SANDBOX,
+    )
 
     bind(_SETTINGS)
     bind_access(access_mod)
     bind_sandbox(SANDBOX)
+    bind_memory_runtime(
+        extract_guard=EXTRACT_GUARD,
+        file_facts_guard=FILE_FACTS_GUARD,
+        enqueue=FILE_FACTS_ENQUEUE,
+        watch_file_facts=watch_file_facts,
+        llm_adapter=as_llm_port,
+    )
 
 
 def _settings_properties() -> list[str]:
