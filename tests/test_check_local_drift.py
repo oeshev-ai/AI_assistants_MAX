@@ -13,7 +13,7 @@ assert SPEC is not None and SPEC.loader is not None
 drift = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(drift)
 
-PIN = "0a3269f471d215e5104890775f4143ba32d5879b"
+PIN = "7ddaa6018e46110bdbcd611e4f89b1ea7b107d98"
 HEAD = "f5c79446f44676629def4a49654cdd6d59fac4a6"
 IMAGE = "ai-assistans-max:f5c7944"
 

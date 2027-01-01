@@ -66,6 +66,9 @@ ignore = [
 "app/llm/speechkit_tts.py" = ["F401", "F403", "I001", "RUF022"]
 "app/infra/cost_tracker.py" = ["F401", "F403", "I001", "RUF022"]
 "app/memory/embeddings.py" = ["F401", "F403", "I001", "RUF022"]
+"app/memory/extractor.py" = ["F401", "F403", "I001", "RUF022"]
+"app/memory/retrieve.py" = ["F401", "F403", "I001", "RUF022"]
+"app/memory/file_facts.py" = ["F401", "F403", "I001", "RUF022"]
 
 [tool.mypy]
 python_version = "3.11"
