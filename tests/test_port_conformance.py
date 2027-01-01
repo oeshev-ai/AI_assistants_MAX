@@ -4,12 +4,16 @@ from __future__ import annotations
 
 from assistant_core.conformance import assert_conforms
 from assistant_core.ports import (
+    CostRecorder,
     FileStoragePort,
+    LlmPort,
     MemoryFactStoragePort,
     PendingMediaStoragePort,
     S3StoragePort,
 )
 
+from app.infra.cost_port import AppCostRecorder
+from app.infra.llm_port import AssistLlmAdapter
 from app.memory.file_storage import FakeFileStorage, PostgresFileStorage
 from app.memory.storage import FakeMemoryStorage, MemoryFactStorage
 from app.storage.pending_media import (
@@ -36,3 +40,8 @@ def test_pending_media_match_protocol() -> None:
 
 def test_s3_storage_matches_protocol() -> None:
     assert_conforms(S3Storage, S3StoragePort)
+
+
+def test_llm_and_cost_adapters_match_protocol() -> None:
+    assert_conforms(AssistLlmAdapter, LlmPort)
+    assert_conforms(AppCostRecorder, CostRecorder)

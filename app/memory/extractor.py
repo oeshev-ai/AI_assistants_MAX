@@ -14,18 +14,15 @@ from typing import Any, Protocol
 
 import structlog
 
-from app.infra.cost_tracker import (
-    BudgetExceededError,
-    chat_cost_usd,
-    cost_tracker,
-    isolated_budget_reservation,
-)
+from app.infra.cost_port import current_cost_recorder
+from app.infra.cost_tracker import BudgetExceededError
+from app.infra.llm_port import as_llm_port
 from app.infra.metrics import note_memory_extract
-from app.infra.rate_limiter import rate_limiter
 from app.infra.settings import get_settings
 from app.llm.assist_ai import AssistAIClient
 from app.llm.errors import AssistAIError
 from app.memory.embeddings import MemoryEmbeddings
+from app.memory.runtime_ports import EXTRACT_GUARD
 from app.memory.storage import (
     FactStore,
     MemoryFactMissing,
@@ -350,7 +347,7 @@ async def extract_turn(
     if not dialogue:
         return
     settings = get_settings()
-    if not await rate_limiter.check_memory_extract_limit(user_id):
+    if not await EXTRACT_GUARD(user_id):
         note_memory_extract("limited")
         return
     embedder = MemoryEmbeddings(assistant)
@@ -542,18 +539,20 @@ async def _complete(
         {"role": "system", "content": EXTRACTOR_SYSTEM},
         {"role": "user", "content": _extractor_user(dialogue, facts)},
     ]
-    provider = assistant.get_provider("polza")
-    estimated, _, _ = chat_cost_usd(
+    llm = as_llm_port(assistant)
+    cost = current_cost_recorder()
+    provider = llm.get_provider("polza")
+    estimated, _, _ = cost.chat_cost_usd(
         usage=None,
         provider=provider,
-        rub_per_usd=assistant.config.rub_per_usd,
+        rub_per_usd=llm.rub_per_usd,
         # Резерв чуть занижен: только реплики, без системного промпта и фактов.
         input_chars=sum(len(text) for _role, text in dialogue),
         output_chars=400,
     )
-    async with isolated_budget_reservation():
-        await cost_tracker.check_budget(user_id, estimated=estimated)
-        data = await assistant.post_json(
+    async with cost.isolated_budget_reservation():
+        await cost.check_budget(user_id, estimated=estimated)
+        data = await llm.post_json(
             _CHAT_PATH,
             {
                 "model": model,
@@ -566,10 +565,10 @@ async def _complete(
         content = choice_text(data)
         usage = data.get("usage") if isinstance(data.get("usage"), dict) else None
         prompt_tokens, completion_tokens = token_pair(usage)
-        amount, source, cost_rub = chat_cost_usd(
+        amount, source, cost_rub = cost.chat_cost_usd(
             usage=usage,
             provider=provider,
-            rub_per_usd=assistant.config.rub_per_usd,
+            rub_per_usd=llm.rub_per_usd,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
             input_chars=sum(
@@ -579,7 +578,7 @@ async def _complete(
             ),
             output_chars=len(content),
         )
-        await cost_tracker.record(
+        await cost.record(
             kind="memory",
             amount_usd=amount,
             user_id=user_id,

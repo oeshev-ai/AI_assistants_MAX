@@ -14,12 +14,9 @@ from typing import Any
 
 import structlog
 
-from app.infra.cost_tracker import (
-    BudgetExceededError,
-    chat_cost_usd,
-    cost_tracker,
-    isolated_budget_reservation,
-)
+from app.infra.cost_port import current_cost_recorder
+from app.infra.cost_tracker import BudgetExceededError
+from app.infra.llm_port import AssistLlmAdapter, as_llm_port
 from app.infra.metrics import note_memory_embed
 from app.infra.settings import get_settings
 from app.llm import retry
@@ -39,8 +36,9 @@ _PATH = "v1/embeddings"
 class MemoryEmbeddings:
     """Один клиент Polza. Вызов не тратит резерв родительского хода."""
 
-    def __init__(self, assistant: AssistAIClient) -> None:
-        self._assistant = assistant
+    def __init__(self, assistant: AssistAIClient | AssistLlmAdapter) -> None:
+        self._assistant = as_llm_port(assistant)
+        self._cost = current_cost_recorder()
 
     async def embed(
         self,
@@ -85,22 +83,22 @@ class MemoryEmbeddings:
         user_id: int | None,
     ) -> tuple[tuple[float, ...], ...]:
         payload = _payload(provider, texts, model=model, dim=dim)
-        rub_per_usd = self._assistant.config.rub_per_usd
-        estimated, _, _ = chat_cost_usd(
+        rub_per_usd = self._assistant.rub_per_usd
+        estimated, _, _ = self._cost.chat_cost_usd(
             usage=None,
             provider=provider,
             rub_per_usd=rub_per_usd,
             input_chars=sum(len(text) for text in texts),
         )
         try:
-            async with isolated_budget_reservation():
-                await cost_tracker.check_budget(user_id, estimated=estimated)
+            async with self._cost.isolated_budget_reservation():
+                await self._cost.check_budget(user_id, estimated=estimated)
                 data = await _post_with_retry(self._assistant, provider, payload)
                 usage = (
                     data.get("usage") if isinstance(data.get("usage"), dict) else None
                 )
                 prompt_tokens, completion_tokens = _token_counts(usage)
-                amount, source, cost_rub = chat_cost_usd(
+                amount, source, cost_rub = self._cost.chat_cost_usd(
                     usage=usage,
                     provider=provider,
                     rub_per_usd=rub_per_usd,
@@ -108,7 +106,7 @@ class MemoryEmbeddings:
                     completion_tokens=completion_tokens,
                     input_chars=sum(len(text) for text in texts),
                 )
-                await cost_tracker.record(
+                await self._cost.record(
                     kind="embedding",
                     amount_usd=amount,
                     user_id=user_id,
@@ -126,7 +124,7 @@ class MemoryEmbeddings:
         return vectors
 
 
-def _polza(assistant: AssistAIClient) -> ProviderConfig:
+def _polza(assistant: AssistLlmAdapter) -> ProviderConfig:
     try:
         return assistant.get_provider("polza")
     except KeyError as exc:
@@ -204,7 +202,7 @@ def _finite_vector(raw: object, dim: int) -> tuple[float, ...]:
 
 
 async def _post_with_retry(
-    assistant: AssistAIClient,
+    assistant: AssistLlmAdapter,
     provider: ProviderConfig,
     payload: dict[str, Any],
 ) -> dict[str, Any]:

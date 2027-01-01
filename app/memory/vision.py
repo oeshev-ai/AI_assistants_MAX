@@ -10,12 +10,9 @@ from typing import Any
 
 import structlog
 
-from app.infra.cost_tracker import (
-    BudgetExceededError,
-    chat_cost_usd,
-    cost_tracker,
-    isolated_budget_reservation,
-)
+from app.infra.cost_port import current_cost_recorder
+from app.infra.cost_tracker import BudgetExceededError
+from app.infra.llm_port import as_llm_port
 from app.infra.settings import get_settings
 from app.llm.errors import AssistAIError
 from app.llm.vision import build_image_content
@@ -136,8 +133,10 @@ async def describe_image(
     post_json = getattr(assistant, "post_json", None)
     if get_provider is None or post_json is None:
         raise VisionFailed("vision")
+    llm = as_llm_port(assistant)
+    cost = current_cost_recorder()
     try:
-        provider = get_provider("polza")
+        provider = llm.get_provider("polza")
     except Exception as exc:
         raise VisionFailed("vision") from exc
     config = getattr(assistant, "config", None)
@@ -145,7 +144,7 @@ async def describe_image(
     if config is not None:
         rub = float(getattr(config, "rub_per_usd", rub))
     image_tokens = settings.image_token_estimate
-    estimated, _, _ = chat_cost_usd(
+    estimated, _, _ = cost.chat_cost_usd(
         usage=None,
         provider=provider,
         rub_per_usd=rub,
@@ -153,8 +152,8 @@ async def describe_image(
         completion_tokens=settings.memory_vision_caption_tokens,
     )
     try:
-        async with isolated_budget_reservation():
-            await cost_tracker.check_budget(user_id, estimated=estimated)
+        async with cost.isolated_budget_reservation():
+            await cost.check_budget(user_id, estimated=estimated)
             body: dict[str, object] = {
                 "model": model,
                 "messages": messages,
@@ -164,7 +163,7 @@ async def describe_image(
                 body["reasoning"] = {"effort": "none"}
             try:
                 try:
-                    payload = await post_json(
+                    payload = await llm.post_json(
                         _CHAT_PATH,
                         body,
                         provider=provider,
@@ -174,7 +173,7 @@ async def describe_image(
                         raise
                     logger.info("memory_vision_reasoning_kept", model=model)
                     body.pop("reasoning", None)
-                    payload = await post_json(
+                    payload = await llm.post_json(
                         _CHAT_PATH,
                         body,
                         provider=provider,
@@ -196,7 +195,7 @@ async def describe_image(
             completion_tokens = (
                 usage.get("completion_tokens") if isinstance(usage, dict) else None
             )
-            amount, source, cost_rub = chat_cost_usd(
+            amount, source, cost_rub = cost.chat_cost_usd(
                 usage=usage if isinstance(usage, dict) else None,
                 provider=provider,
                 rub_per_usd=rub,
@@ -207,7 +206,7 @@ async def describe_image(
                 input_chars=len(prompt) + image_tokens * 4,
                 output_chars=len(raw),
             )
-            await cost_tracker.record(
+            await cost.record(
                 kind="memory",
                 amount_usd=amount,
                 user_id=user_id,

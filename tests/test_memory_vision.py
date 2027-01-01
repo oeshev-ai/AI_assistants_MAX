@@ -119,8 +119,10 @@ async def test_gemini_vision_does_not_disable_reasoning(
     async def record(*_args: object, **_kwargs: object) -> None:
         return None
 
-    monkeypatch.setattr("app.memory.vision.cost_tracker.check_budget", check_budget)
-    monkeypatch.setattr("app.memory.vision.cost_tracker.record", record)
+    monkeypatch.setattr(
+        "app.infra.cost_tracker.cost_tracker.check_budget", check_budget
+    )
+    monkeypatch.setattr("app.infra.cost_tracker.cost_tracker.record", record)
     calls: list[dict[str, object]] = []
 
     class _Client(_Vision):
@@ -158,8 +160,10 @@ async def test_gemini_empty_content_uses_reasoning_caption(
     async def record(*_args: object, **_kwargs: object) -> None:
         return None
 
-    monkeypatch.setattr("app.memory.vision.cost_tracker.check_budget", check_budget)
-    monkeypatch.setattr("app.memory.vision.cost_tracker.record", record)
+    monkeypatch.setattr(
+        "app.infra.cost_tracker.cost_tracker.check_budget", check_budget
+    )
+    monkeypatch.setattr("app.infra.cost_tracker.cost_tracker.record", record)
 
     class _Client(_Vision):
         async def post_json(
@@ -198,8 +202,10 @@ async def test_vision_retries_without_reasoning_when_model_rejects_it(
     async def record(*_args: object, **_kwargs: object) -> None:
         return None
 
-    monkeypatch.setattr("app.memory.vision.cost_tracker.check_budget", check_budget)
-    monkeypatch.setattr("app.memory.vision.cost_tracker.record", record)
+    monkeypatch.setattr(
+        "app.infra.cost_tracker.cost_tracker.check_budget", check_budget
+    )
+    monkeypatch.setattr("app.infra.cost_tracker.cost_tracker.record", record)
     calls: list[dict[str, object]] = []
 
     class _Client(_Vision):
@@ -279,7 +285,7 @@ async def test_empty_caption_fails_and_factual_one_is_data(
         if isinstance(kind, str):
             kinds.append(kind)
 
-    monkeypatch.setattr("app.memory.vision.cost_tracker.record", record)
+    monkeypatch.setattr("app.infra.cost_tracker.cost_tracker.record", record)
     failed = await run_ingest(
         store=store,
         storage=bucket,
@@ -456,7 +462,9 @@ async def test_vision_reserve_uses_image_tokens(
         del user_id
         seen.append(estimated)
 
-    monkeypatch.setattr("app.memory.save_flow.cost_tracker.check_budget", check_budget)
+    monkeypatch.setattr(
+        "app.infra.cost_tracker.cost_tracker.check_budget", check_budget
+    )
     data = b"photo-bytes"
     store = FakeFileStorage(dim=3)
     offer = put_offer(
