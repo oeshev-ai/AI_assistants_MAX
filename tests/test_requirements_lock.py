@@ -54,7 +54,7 @@ def test_locks_pin_every_package_and_share_prod_versions() -> None:
     for name in full:
         if name != "assistant-core":
             assert full_hashes[name] >= 1
-    assert prod["assistant-core"].endswith("7ddaa6018e46110bdbcd611e4f89b1ea7b107d98")
+    assert prod["assistant-core"].endswith("f2ab45ac5be0835a61265337431e8112bb9d7d17")
     assert "--generate-hashes" in (ROOT / "requirements-prod.txt").read_text(
         encoding="utf-8"
     )

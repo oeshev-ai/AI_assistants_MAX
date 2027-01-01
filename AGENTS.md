@@ -31,3 +31,12 @@ the condition, including negative cases. Apply on an empty database
 checks syntax, not semantics. Migration 0006 dropped the `source_kind`
 filter from the spec, and the empty apply did not show it because the
 positive path never ran.
+
+## Unification deletes preservation-wave parameters
+
+A unification wave deletes the app overrides that a previous wave added
+to preserve behaviour. Changing only the core default leaves the old
+override in force. 3b-1c added TG pin kinds, retrieve min cosine, chat
+parser, and reserve window. 3b-1b added VK embed retry 5/5.0. 3b-2
+removed those overrides. `MEMORY_FILE_FACTS_INLINE` stays per platform
+on purpose.

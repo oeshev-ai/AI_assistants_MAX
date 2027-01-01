@@ -404,7 +404,7 @@ async def test_too_many_ops_keeps_raw_count_and_writes_nothing(
                 "replaces_id": None,
                 "confidence": 0.95,
             }
-            for index in range(3)
+            for index in range(6)
         ]
     }
     assert await files.claim_facts(1, file_id) is True
@@ -420,7 +420,7 @@ async def test_too_many_ops_keeps_raw_count_and_writes_nothing(
         )
     done = _done_event(logs)
     assert result["added"] == 0
-    assert int(done["ops_returned_raw"]) == 3
+    assert int(done["ops_returned_raw"]) == 6
     assert int(done["ops_written"]) == 0
     assert done["ops_rejected_reason"] == "too_many_ops"
     assert await facts.list_active(1) == []

@@ -101,6 +101,33 @@ from app.bot.ui_chrome import _append_chrome, _delete_bot_message, _release_outg
 from app.llm.video_settings import VideoSettingsScope, video_settings_from
 
 
+async def _save_chat_memory(
+    assistant: AssistAIClient, user_id: int, user_text: str
+) -> None:
+    """«Запомни: …» пишет факт сразу, до ответа и до смены темы."""
+    from app.infra.settings import get_settings
+    from app.memory.embeddings import MemoryEmbeddings
+    from app.memory.extract_jobs import current_fact_store
+    from app.memory.extractor import explicit_memory_text, remember_explicit
+
+    if not get_settings().memory_explicit_chat_parser:
+        return
+    fact = explicit_memory_text(user_text)
+    if fact is None or not get_settings().memory_enabled:
+        return
+    store = current_fact_store()
+    if store is None:
+        return
+    try:
+        outcome = await remember_explicit(
+            store, MemoryEmbeddings(assistant), user_id, fact
+        )
+    except Exception as exc:
+        logger.warning("memory_explicit_chat_failed", error=type(exc).__name__)
+        return
+    logger.info("memory_explicit_chat", outcome=outcome)
+
+
 def _interrupted_answer(parts: list[str]) -> str:
     """Уже полученный текст с пометкой обрыва. Пусто, если ответа ещё не было."""
     text = "".join(parts).strip()
@@ -259,6 +286,7 @@ async def _process_user_message_locked(
             await message.answer(exc.message)
             await _rollback_user(chat_id, profile.id, topic_storage, topic_id, message)
             return
+        await _save_chat_memory(assistant, user_id, user_text)
         history_limit = M._history_limit(profile)
         text_model = M._text_model_of(profile, assistant, chat_id=chat_id)
         logger.info(
