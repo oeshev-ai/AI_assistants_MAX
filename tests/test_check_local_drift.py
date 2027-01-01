@@ -13,9 +13,9 @@ assert SPEC is not None and SPEC.loader is not None
 drift = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(drift)
 
-PIN = "4ba2fbd593a2a40b6660f5394060f0a50271ff72"
+PIN = "0a3269f471d215e5104890775f4143ba32d5879b"
 HEAD = "f5c79446f44676629def4a49654cdd6d59fac4a6"
-IMAGE = "ai-assistans-max:4ba2fbd"
+IMAGE = "ai-assistans-max:f5c7944"
 
 
 def _stack(**overrides: object) -> dict:
@@ -27,7 +27,7 @@ def _stack(**overrides: object) -> dict:
         "pin": PIN,
         "pin_in": PIN,
         "core_pin_env": PIN,
-        "image_tag": PIN[:7],
+        "image_tag": HEAD[:7],
         "bot_pin": PIN,
         "worker_pin": PIN,
         "compose_default": IMAGE,
@@ -94,17 +94,34 @@ def test_core_pin_mismatch_is_blocking() -> None:
 
 
 def test_image_tag_mismatch_is_blocking() -> None:
-    result = drift.evaluate(_obs(_stack(image_tag="f5c7944")))
-    assert "MAX:image_tag_ne_core_pin" in result["blocking"]
+    result = drift.evaluate(_obs(_stack(image_tag=PIN[:7])))
+    assert "MAX:image_tag_ne_app_head" in result["blocking"]
+
+
+def test_app_head_change_without_pin_change_yields_different_tag() -> None:
+    other_head = "8732f65295704d67dc07060ee58663435608450c"
+    tag_before = drift.expected_image_tag(HEAD)
+    tag_after = drift.expected_image_tag(other_head)
+    assert tag_before != tag_after
+    assert tag_before != PIN[:7]
+    assert drift.image_tag_matches(tag_before, HEAD, PIN)
+    assert not drift.image_tag_matches(PIN[:7], HEAD, PIN)
+    assert drift.image_tag_matches(f"{HEAD[:7]}-{PIN[:7]}", HEAD, PIN)
 
 
 def test_head_ahead_on_feature_branch_is_informational() -> None:
+    ahead = "8732f65295704d67dc07060ee58663435608450c"
+    image = f"ai-assistans-max:{ahead[:7]}"
     result = drift.evaluate(
         _obs(
             _stack(
-                head="8732f65295704d67dc07060ee58663435608450c",
+                head=ahead,
                 origin_main=HEAD,
                 branch="fix/memory-0007-file-id-kind",
+                image_tag=ahead[:7],
+                compose_default=image,
+                bot_image=image,
+                worker_image=image,
             )
         )
     )

@@ -202,7 +202,7 @@ arq==0.28.0 \
     #   -r requirements-prod.in
 # WARNING: pip install will require the following package to be hashed.
 # Consider using a hashable URL like https://github.com/pypa/pip-tools/archive/SOMECOMMIT.zip
-assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@4ba2fbd593a2a40b6660f5394060f0a50271ff72
+assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@0a3269f471d215e5104890775f4143ba32d5879b
     # via
     #   -c requirements-prod.txt
     #   -r requirements-prod.in
