@@ -17,3 +17,17 @@ cmd /c "set APP_IMAGE=ai-assistans-max:<sha7>&& docker compose --profile arq --p
 
 After a build, check `direct_url.json` and the digest of bot and worker.
 Before smoke, run `python scripts/check_local_drift.py`.
+
+## Memory contract on both implementations
+
+A new behaviour policy belongs in the contract suite on both Fake and
+Postgres, not only on Fake. The replace FK failure and the min_cosine
+float32 mismatch stayed invisible while only Fake was asserted.
+
+## Migration DML needs seeded branches
+
+Every migration with DML is checked on seeded rows for every branch of
+the condition, including negative cases. Apply on an empty database
+checks syntax, not semantics. Migration 0006 dropped the `source_kind`
+filter from the spec, and the empty apply did not show it because the
+positive path never ran.
