@@ -40,8 +40,13 @@ def test_max_1c_defaults() -> None:
     assert parser is not None
     assert inline is not None
     assert reserve is not None
-    assert pin == ()
+    assert pin == ("explicit", "dialogue")
     assert cosine == 0.0
-    assert parser is False
+    assert parser is True
     assert inline is False
-    assert reserve is False
+    assert reserve is True
+    assert settings.memory_retrieve_pin_limit == 20
+    assert settings.memory_prompt_tokens_personal == 400
+    assert settings.memory_prompt_tokens_document == 200
+    assert settings.memory_document_min_cosine == 0.0
+    assert settings.memory_extract_max_ops == 5

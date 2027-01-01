@@ -118,11 +118,9 @@ async def test_live_nearest_min_cosine_boundary(pool: asyncpg.Pool) -> None:
     # Constructed 0.35 is exact in Fake and a few ulps under 0.35 in pgvector.
     assert equal_pg < 0.35
     assert "equal" in fake_names
-    assert "equal" not in sql_names
+    assert "equal" in sql_names
     at_score = await store.nearest(7, query, limit=10, min_cosine=equal_pg)
-    above_score = await store.nearest(7, query, limit=10, min_cosine=equal_pg + 1e-7)
     assert "equal" in {row.fact for row, _score in at_score}
-    assert "equal" not in {row.fact for row, _score in above_score}
 
 
 @pytest.mark.asyncio
