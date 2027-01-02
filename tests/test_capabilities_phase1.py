@@ -87,6 +87,7 @@ def test_hidden_preset_stays_addressable(monkeypatch: pytest.MonkeyPatch) -> Non
         ["--profile", "no_memory"],
         ["--profile", "rag_only"],
         ["--profile", "docs_only"],
+        ["--profile", "no_external"],
     ],
 )
 def test_profile_smoke_exits_zero(args: list[str]) -> None:

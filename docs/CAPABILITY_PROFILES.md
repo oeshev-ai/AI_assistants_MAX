@@ -9,6 +9,12 @@
 Ключ провайдера включает `web_search`, `weather` и `currency` только когда
 нет явного `CAPABILITY_*` и нет `CAPABILITY_PROFILE`.
 
+Capability гранулярна по семейству инструментов, не по интенту пользователя.
+Выключенная возможность может быть замещена другой включённой: запрос
+погоды при `weather=off` уходит в `web_search`, если поиск остаётся в реестре.
+Чтобы закрыть внешние данные целиком, нужен профиль `no_external` или явный
+off всех трёх семейств `web_search`, `weather` и `currency`.
+
 ## all_on
 
 Полный продукт. Ничего не выключено профилем. При заданном профиле
@@ -48,6 +54,9 @@ Tools: погода, `convert_currency`, `web_search`, `generate_image`, `edit_i
 Документы и поиск по ним. Personal, auto extract и file facts выключены.
 `fact_decay` остаётся на `memory_store`. Медиа оставлено осознанно: голос,
 картинка и расшифровка вокруг документов входят в этот набор.
+Внешние данные остаются: `web_search`, погода и валюты. Для контура без
+внешних данных этот профиль не подходит — нужен `no_external` либо
+`docs_only` вместе с явным off трёх семейств.
 
 Tools: погода, `convert_currency`, `web_search`, медиа, `search_memory`.
 
@@ -55,6 +64,16 @@ Tools: погода, `convert_currency`, `web_search`, медиа, `search_memor
 
 Тот же документный контур, что у `rag_only`, без медиа и без vision.
 Для регулируемого заказчика, которому нельзя отдавать генерацию, правку,
-видео, STT, TTS и разбор картинок.
+видео, STT, TTS и разбор картинок. Внешние данные остаются включёнными:
+запрет медиа не равен запрету поиска, погоды и курсов.
 
 Tools: погода, `convert_currency`, `web_search`, `search_memory`.
+
+## no_external
+
+Полный продукт без внешних данных. Выключены вместе `web_search`,
+`weather` и `currency`. Память, медиа и локальные tools остаются.
+Ключи Tavily, OpenWeather и ExchangeRate не требуются.
+
+Tools: `generate_image`, `edit_image`, `generate_video`, `transcribe_media`,
+`synthesize_speech`, `request_large_media_upload`, `search_memory`.

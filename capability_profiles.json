@@ -97,5 +97,13 @@
       "file_retention",
       "orphan_sweep"
     ]
+  },
+  "no_external": {
+    "off": [
+      "web_search",
+      "weather",
+      "currency"
+    ],
+    "on": []
   }
 }

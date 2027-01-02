@@ -12,7 +12,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
-PROFILES = ("all_on", "text_only", "office", "no_memory", "rag_only", "docs_only")
+PROFILES = (
+    "all_on",
+    "text_only",
+    "office",
+    "no_memory",
+    "rag_only",
+    "docs_only",
+    "no_external",
+)
 NEGATIVES = (
     "rag_without_s3",
     "save_offer_without_rag",
@@ -38,8 +46,12 @@ def _base_env() -> None:
 
 def _apply_profile(profile: str) -> None:
     os.environ["CAPABILITY_PROFILE"] = profile
-    if profile in {"all_on", "office", "rag_only", "docs_only"}:
+    if profile in {"all_on", "office", "rag_only", "docs_only", "no_external"}:
         os.environ["MEMORY_ENABLED"] = "1"
+    if profile == "no_external":
+        os.environ.pop("TAVILY_API_KEY", None)
+        os.environ.pop("OPENWEATHER_API_KEY", None)
+        os.environ.pop("EXCHANGERATE_API_KEY", None)
     if profile in {"text_only", "no_memory"}:
         os.environ["MEMORY_ENABLED"] = "0"
 

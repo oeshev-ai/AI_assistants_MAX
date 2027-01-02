@@ -6,7 +6,7 @@ import argparse
 import json
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +22,7 @@ def _known_tails() -> tuple[str, ...]:
     except Exception:
         path = ROOT / "prompts" / "known_tails.json"
         if not path.is_file():
-            path = Path("/tmp/known_tails.json")
+            path = Path("/tmp/known_tails.json")  # noqa: S108
         raw = json.loads(path.read_text(encoding="utf-8"))
         return tuple(str(item) for item in raw)
 
@@ -43,7 +43,7 @@ def _persona_default() -> str:
     except Exception:
         path = ROOT / "prompts" / "persona_default.txt"
         if not path.is_file():
-            path = Path("/tmp/persona_default.txt")
+            path = Path("/tmp/persona_default.txt")  # noqa: S108
         return path.read_text(encoding="utf-8").strip()
 
 
@@ -157,7 +157,7 @@ def main() -> None:
         json.dumps(
             {
                 "dry_run": True,
-                "as_of_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "as_of_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "scanned": scanned,
                 "already_v2": already_v2,
                 "would_change": would_change,
