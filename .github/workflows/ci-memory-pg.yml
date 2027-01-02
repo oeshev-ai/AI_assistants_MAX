@@ -11,7 +11,12 @@ on:
       - "migrations/**"
       - "tests/test_memory_pg_live.py"
       - "tests/test_memory_contract.py"
-      - ".github/workflows/ci-memory-pg.yml"
+      - "requirements-prod.in"
+      - "requirements-prod.txt"
+      - "requirements.txt"
+      - "requirements.in"
+      - "docker-compose.yml"
+      - ".github/workflows/**"
   push:
     branches: [main]
     paths:
@@ -22,7 +27,12 @@ on:
       - "migrations/**"
       - "tests/test_memory_pg_live.py"
       - "tests/test_memory_contract.py"
-      - ".github/workflows/ci-memory-pg.yml"
+      - "requirements-prod.in"
+      - "requirements-prod.txt"
+      - "requirements.txt"
+      - "requirements.in"
+      - "docker-compose.yml"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 jobs:
