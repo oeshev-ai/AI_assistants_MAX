@@ -189,4 +189,22 @@ def test_memory_effective_log_has_required_fields(
     assert row["embed_retries"] == 2
     assert row["embed_retry_base"] == 1.0
     assert row["s3_prefix"] == "memory/max/"
+    assert row["memory_enabled"] is True
+    assert [item["event"] for item in logs].count("memory_s3_prefix") == 0
+
+
+def test_memory_effective_log_when_memory_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from structlog.testing import capture_logs
+
+    from app.infra.settings import require_valid_settings
+
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("MEMORY_ENABLED", "0")
+    with capture_logs() as logs:
+        require_valid_settings()
+    rows = [item for item in logs if item["event"] == "memory_effective"]
+    assert len(rows) == 1
+    assert rows[0]["memory_enabled"] is False
     assert [item["event"] for item in logs].count("memory_s3_prefix") == 0

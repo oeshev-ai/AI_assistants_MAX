@@ -168,7 +168,6 @@ def require_valid_settings() -> None:
             logger.error("invalid_setting", error=item)
         raise SystemExit(1)
     _snapshot = loaded
-    if loaded.get("memory_enabled"):
-        from assistant_core.memory.effective import memory_effective_payload
+    from assistant_core.memory.effective import memory_effective_payload
 
-        logger.info("memory_effective", **memory_effective_payload(settings))
+    logger.info("memory_effective", **memory_effective_payload(settings))

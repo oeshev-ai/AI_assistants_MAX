@@ -6,9 +6,11 @@ import argparse
 import json
 import subprocess
 import sys
-from datetime import UTC, datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+
+STALE_AFTER = timedelta(hours=36)
 
 
 def collation_matches(recorded: str | None, actual: str | None) -> bool:
@@ -20,21 +22,40 @@ def parse_collation_row(row: str) -> tuple[str, str]:
     return recorded, actual
 
 
-def backup_status(path: Path) -> dict[str, Any]:
+def parse_utc(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        stamp = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return stamp.astimezone(timezone.utc)
+
+
+def backup_status(path: Path, now: datetime | None = None) -> dict[str, Any]:
     if not path.is_file():
-        return {"present": False}
+        return {"present": False, "stale": True}
     text = path.read_text(encoding="utf-8").strip()
     try:
         payload = json.loads(text)
     except ValueError:
-        return {"present": True, "error": "unreadable"}
+        return {"present": True, "error": "unreadable", "stale": True}
     if not isinstance(payload, dict):
-        return {"present": True, "error": "unreadable"}
+        return {"present": True, "error": "unreadable", "stale": True}
+    current = now or datetime.now(timezone.utc)
+    last_success = parse_utc(payload.get("last_success_at") if isinstance(payload.get("last_success_at"), str) else None)
+    stale = last_success is None or (current - last_success) > STALE_AFTER
     return {
         "present": True,
         "ok": bool(payload.get("ok")),
         "last_success_at": payload.get("last_success_at"),
         "stamp": payload.get("stamp"),
+        "stale": stale,
     }
 
 
@@ -72,16 +93,28 @@ def read_collation(container: str) -> tuple[str, str]:
 def collect(container: str, status_path: Path) -> dict[str, Any]:
     recorded, actual = read_collation(container)
     match = collation_matches(recorded, actual)
+    backup = backup_status(status_path)
     return {
-        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "collation": {
             "database": "memory",
             "datcollversion": recorded,
             "actual": actual,
             "match": match,
         },
-        "backup": backup_status(status_path),
+        "backup": backup,
     }
+
+
+def diagnostics_ok(bundle: dict[str, Any]) -> bool:
+    backup = bundle.get("backup") or {}
+    if not bundle.get("collation", {}).get("match"):
+        return False
+    if not backup.get("present") or backup.get("error") or not backup.get("ok"):
+        return False
+    if backup.get("stale"):
+        return False
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -104,7 +137,9 @@ def main(argv: list[str] | None = None) -> int:
         args.out.write_text(payload + "\n", encoding="utf-8")
     else:
         print(payload)
-    if not bundle["collation"]["match"]:
+    if bundle["backup"].get("stale"):
+        print("backup status stale", file=sys.stderr)
+    if not diagnostics_ok(bundle):
         return 1
     return 0
 

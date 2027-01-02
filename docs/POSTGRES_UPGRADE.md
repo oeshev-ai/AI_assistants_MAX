@@ -46,3 +46,6 @@ WHERE datname = current_database();
 `pg_index.indisvalid`: при сбое индекс может остаться invalid.
 
 Порядок: reindex раньше refresh.
+
+После пересоздания Postgres сначала дождаться healthy у `postgres`,
+затем поднимать bot и worker. Приложения не стартовать раньше базы.
