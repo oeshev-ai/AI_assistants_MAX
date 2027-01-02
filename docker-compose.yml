@@ -184,6 +184,9 @@ services:
         condition: service_healthy
       redis-queue:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
+        required: false
 
   # docker compose --profile memory up -d и MEMORY_ENABLED=1.
   # Порт наружу не публикуется. Тот же сервис нужен бэкапу.

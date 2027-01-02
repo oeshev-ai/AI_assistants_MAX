@@ -90,7 +90,14 @@ def help_for_capabilities() -> str:
     data_on = snapshot.enabled("weather") and snapshot.enabled("currency")
     upload_on = snapshot.enabled("large_upload")
     albums_on = snapshot.enabled("albums")
-    if media_on and data_on and upload_on and albums_on:
+    personal_on = snapshot.enabled("memory_personal")
+    rag_on = snapshot.enabled("memory_rag")
+    offer_on = snapshot.enabled("save_offer")
+    extract_on = snapshot.enabled("memory_auto_extract")
+    memory_slices_on = (not memory_on) or (
+        personal_on and rag_on and offer_on and extract_on
+    )
+    if media_on and data_on and upload_on and albums_on and memory_slices_on:
         return help_text(memory_on, search_on, file_facts_on)
     abilities = [
         "📖 Что я умею",
@@ -102,10 +109,14 @@ def help_for_capabilities() -> str:
         "Длина истории задаётся в настройках персоны; "
         "понижение обрезает старые сообщения.",
     ]
-    if snapshot.enabled("image_gen") or snapshot.enabled("image_edit"):
+    if snapshot.enabled("image_gen") and snapshot.enabled("image_edit"):
         abilities.append(
             "🎨 Картинки — «нарисуй закат над морем» или фото с подписью «убери фон»."
         )
+    elif snapshot.enabled("image_gen"):
+        abilities.append("🎨 Картинки — «нарисуй закат над морем».")
+    elif snapshot.enabled("image_edit"):
+        abilities.append("🎨 Картинки — фото с подписью «убери фон».")
     if snapshot.enabled("video"):
         abilities.append("🎬 Видео — короткий ролик по описанию.")
     if snapshot.enabled("stt") and snapshot.enabled("tts"):
@@ -131,23 +142,34 @@ def help_for_capabilities() -> str:
         abilities.append("🔎 Поиск — ищу в интернете свежие сведения.")
     sections = ["\n".join(abilities)]
     if memory_on:
-        files_line = (
-            "• Файлы — сохраняются по кнопке под ответом или «Добавить файл»: "
-            "PDF, DOCX, текст, расшифровки, фото и сканы."
-        )
-        if file_facts_on:
-            files_line += " Кнопка «Выделить факты» извлекает факты из готового файла."
-        sections.append(
-            "🧠 Память\n"
-            "Запоминаю важное о вас из диалога автоматически. "
-            "Память общая для всех персон.\n"
-            "Управление: Настройки → Память.\n"
-            "• Факты — список, кнопка «Запомни» для явной фразы, "
-            "удаление по одному, «Забудь всё».\n"
-            f"{files_line}\n"
-            "• Сводка — счётчики, объём, статус очистки.\n"
-            "По сохранённым файлам ищу сам, когда вопрос про них."
-        )
+        memory_lines = [
+            "🧠 Память",
+            "Память общая для всех персон.",
+            "Управление: Настройки → Память.",
+        ]
+        if extract_on:
+            memory_lines.insert(1, "Запоминаю важное о вас из диалога автоматически.")
+        if personal_on:
+            memory_lines.append(
+                "• Факты — список, кнопка «Запомни» для явной фразы, "
+                "удаление по одному, «Забудь всё»."
+            )
+        if rag_on:
+            files_line = (
+                "• Файлы — сохраняются по кнопке под ответом или «Добавить файл»: "
+                "PDF, DOCX, текст, расшифровки, фото и сканы."
+                if offer_on
+                else "• Файлы — «Добавить файл»: "
+                "PDF, DOCX, текст, расшифровки, фото и сканы."
+            )
+            if file_facts_on:
+                files_line += (
+                    " Кнопка «Выделить факты» извлекает факты из готового файла."
+                )
+            memory_lines.append(files_line)
+            memory_lines.append("По сохранённым файлам ищу сам, когда вопрос про них.")
+        memory_lines.append("• Сводка — счётчики, объём, статус очистки.")
+        sections.append("\n".join(memory_lines))
     sections.append("Команды учить не надо: я сам выбираю нужное действие.")
     navigation = [
         "🧭 Навигация",
@@ -202,7 +224,7 @@ def help_for_capabilities() -> str:
         samples.append("«Переведи 200 евро в рубли»")
     if search_on:
         samples.append("«Найди свежие новости о …»")
-    if memory_on:
+    if snapshot.enabled("memory_personal"):
         samples.append("«Запомни, что мой проект на Postgres»")
     if samples:
         if len(samples) == 1:

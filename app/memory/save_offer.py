@@ -116,7 +116,7 @@ async def offer_file_message(
     from app.memory.file_storage import current_file_store
 
     settings = get_settings()
-    if not settings.memory_enabled:
+    if not settings.capabilities.enabled("save_offer"):
         return False
     store = current_file_store()
     if store is None:
@@ -171,7 +171,7 @@ async def offer_images(
     from app.memory.file_storage import current_file_store
 
     settings = get_settings()
-    if not settings.memory_enabled or not images:
+    if not settings.capabilities.enabled("save_offer") or not images:
         return False
     store = current_file_store()
     if store is None:
@@ -237,7 +237,7 @@ async def offer_pdf_memory(
     from app.infra.settings import get_settings
     from app.memory.parse import pdf_overview
 
-    if not get_settings().memory_enabled:
+    if not get_settings().capabilities.enabled("save_offer"):
         return
     overview = await asyncio.to_thread(pdf_overview, data)
     if overview is None:

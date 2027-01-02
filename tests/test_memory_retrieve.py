@@ -23,6 +23,14 @@ from app.memory.retrieve import (
 )
 from app.memory.storage import FakeMemoryStorage, NewFact, StoredFact
 from app.storage.assistant_storage import AssistantProfile
+
+
+@pytest.fixture(autouse=True)
+def _memory_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_S3_PREFIX", "memory/max/")
+
+
 from app.storage.topic_history import InMemoryTopicStorage
 from tests.test_input_limits import _profile
 

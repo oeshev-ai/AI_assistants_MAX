@@ -88,6 +88,8 @@ def _isolate_provider_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("YC_ACCESS_KEY_ID", "id")
     monkeypatch.setenv("YC_SECRET_ACCESS_KEY", "secret")
     monkeypatch.setenv("UPLOAD_PUBLIC_BASE_URL", "https://example.test")
+    monkeypatch.setenv("START_DEPENDENCY_RETRIES", "1")
+    monkeypatch.setenv("START_DEPENDENCY_BACKOFF_SECONDS", "0")
 
 
 @pytest.fixture(autouse=True)
