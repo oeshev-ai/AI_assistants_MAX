@@ -82,6 +82,10 @@ jobs:
             echo "search_without_key should fail" >&2
             exit 1
           fi
+          if python scripts/capability_start_smoke.py --negative all_on_without_optional_key; then
+            echo "all_on_without_optional_key should fail" >&2
+            exit 1
+          fi
 
       - name: Import leak ratchet
         run: |

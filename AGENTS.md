@@ -49,3 +49,9 @@ override in force. 3b-1c added TG pin kinds, retrieve min cosine, chat
 parser, and reserve window. 3b-1b added VK embed retry 5/5.0. 3b-2
 removed those overrides. `MEMORY_FILE_FACTS_INLINE` stays per platform
 on purpose.
+
+## Drift blocking before a wave
+
+`python scripts/check_local_drift.py` with blocking != 0 is fixed before
+the wave starts. A worktree is allowed only when the canon is clean and
+HEAD equals origin/main.
