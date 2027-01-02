@@ -108,3 +108,61 @@ async def test_each_off_hides_tool_and_slice(
         assert caps.enabled(capability) is False
     finally:
         await client.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "capability,tool,slice_name",
+    [
+        ("web_search", "web_search", "web_search"),
+        ("weather", "get_weather_by_city", "weather"),
+        ("currency", "convert_currency", "currency"),
+        ("memory_rag", "search_memory", "memory_rag"),
+    ],
+)
+async def test_legacy_explicit_zero_hides_tool_and_slice(
+    capability: str,
+    tool: str,
+    slice_name: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in list(_KEYS):
+        if name.startswith("CAPABILITY_"):
+            monkeypatch.delenv(name, raising=False)
+    monkeypatch.delenv("CAPABILITY_PROFILE", raising=False)
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
+    monkeypatch.setenv("MEMORY_S3_PREFIX", "memory/max/")
+    monkeypatch.setenv("TAVILY_API_KEY", "tvly-test")
+    monkeypatch.setenv("OPENWEATHER_API_KEY", "owm-test")
+    monkeypatch.setenv("EXCHANGERATE_API_KEY", "fx-test")
+    monkeypatch.setenv("YC_BUCKET_NAME", "bucket")
+    monkeypatch.setenv("YC_ACCESS_KEY_ID", "id")
+    monkeypatch.setenv("YC_SECRET_ACCESS_KEY", "secret")
+    monkeypatch.setenv("UPLOAD_PUBLIC_BASE_URL", "https://example.test")
+    if capability == "memory_rag":
+        monkeypatch.setenv("CAPABILITY_MEMORY_STORE", "1")
+        monkeypatch.setenv("CAPABILITY_MEMORY_PERSONAL", "1")
+        monkeypatch.setenv("CAPABILITY_SAVE_OFFER", "0")
+        monkeypatch.setenv("CAPABILITY_MEMORY_FILE_FACTS", "0")
+        monkeypatch.setenv("CAPABILITY_MEMORY_RERANK", "0")
+        monkeypatch.setenv("CAPABILITY_FILE_RETENTION", "0")
+        monkeypatch.setenv("CAPABILITY_ORPHAN_SWEEP", "0")
+    monkeypatch.setenv(f"CAPABILITY_{capability.upper()}", "0")
+    reset_settings_cache()
+    caps = get_settings().capabilities
+    assert caps.enabled(capability) is False
+    assert caps.provenance[capability] == "explicit"
+    client = _client()
+    try:
+        names = set(registered_tool_names(client))
+        assert tool not in names
+        schema_names = {
+            item.get("function", {}).get("name") for item in client.get_tools_schema()
+        }
+        assert tool not in schema_names
+        tail = assemble_system_tail(tool_names=sorted(names))
+        slice_text = read_prompt(f"system/{slice_name}.txt").strip()
+        if slice_text:
+            assert slice_text not in tail
+    finally:
+        await client.close()

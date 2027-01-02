@@ -70,5 +70,32 @@
       "file_retention",
       "orphan_sweep"
     ]
+  },
+  "docs_only": {
+    "off": [
+      "vision_in",
+      "image_gen",
+      "image_edit",
+      "video",
+      "stt",
+      "tts",
+      "albums",
+      "large_upload",
+      "memory_personal",
+      "memory_auto_extract",
+      "memory_file_facts",
+      "demo_pass",
+      "demo_tour_fixtures"
+    ],
+    "on": [
+      "memory_store",
+      "memory_rag",
+      "s3",
+      "save_offer",
+      "memory_rerank",
+      "fact_decay",
+      "file_retention",
+      "orphan_sweep"
+    ]
   }
 }

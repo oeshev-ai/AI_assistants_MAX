@@ -17,8 +17,6 @@ def register_capability_tools(
     memory_store: object | None = None,
 ) -> None:
     """Регистрирует только tools включённых capability. Off — нет в schema()."""
-    from assistant_core.config.capabilities import strict_capability_mode
-
     caps = get_settings().capabilities
     registry = getattr(client, "_tools", None)
     if registry is None:
@@ -26,14 +24,9 @@ def register_capability_tools(
 
     def _key(capability: str, config_key: str) -> str:
         key = (config_key or "").strip()
-        if not key:
+        if not key or not caps.enabled(capability):
             return ""
-        if caps.enabled(capability):
-            return key
-        # Тесты передают ключ в AssistAIConfig, не в окружение.
-        if not strict_capability_mode():
-            return key
-        return ""
+        return key
 
     client._weather_client = register_data_tools(
         registry,
