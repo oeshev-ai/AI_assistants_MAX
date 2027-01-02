@@ -45,10 +45,11 @@ def test_collect_diagnostics_collation_row_and_backup_status(tmp_path: Path) -> 
     recorded, actual = parse_collation_row("2.41 2.41")
     assert collation_matches(recorded, actual) is True
     missing = backup_status(tmp_path / "absent.json")
-    assert missing == {"present": False, "stale": True}
+    assert missing == {"present": False, "stale": True, "drill_stale": True}
     status = tmp_path / "status.json"
     status.write_text(
-        '{"ok": true, "last_success_at": "2027-01-02T02:15:00Z", "stamp": "x"}\n',
+        '{"ok": true, "last_success_at": "2027-01-02T02:15:00Z",'
+        ' "last_offsite_drill_at": "2027-01-02T02:20:00Z", "stamp": "x"}\n',
         encoding="utf-8",
     )
     now = datetime(2027, 1, 2, 3, 0, tzinfo=timezone.utc)
@@ -56,6 +57,10 @@ def test_collect_diagnostics_collation_row_and_backup_status(tmp_path: Path) -> 
     assert got["present"] is True
     assert got["ok"] is True
     assert got["last_success_at"] == "2027-01-02T02:15:00Z"
+    assert got["last_offsite_drill_at"] == "2027-01-02T02:20:00Z"
     assert got["stale"] is False
+    assert got["drill_stale"] is False
     stale = backup_status(status, now=now + timedelta(hours=37))
     assert stale["stale"] is True
+    drill_stale = backup_status(status, now=now + timedelta(days=36))
+    assert drill_stale["drill_stale"] is True

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 STALE_AFTER = timedelta(hours=36)
+DRILL_STALE_AFTER = timedelta(days=35)
 
 
 def collation_matches(recorded: str | None, actual: str | None) -> bool:
@@ -39,24 +40,29 @@ def parse_utc(value: str | None) -> datetime | None:
 
 def backup_status(path: Path, now: datetime | None = None) -> dict[str, Any]:
     if not path.is_file():
-        return {"present": False, "stale": True}
+        return {"present": False, "stale": True, "drill_stale": True}
     text = path.read_text(encoding="utf-8").strip()
     try:
         payload = json.loads(text)
     except ValueError:
-        return {"present": True, "error": "unreadable", "stale": True}
+        return {"present": True, "error": "unreadable", "stale": True, "drill_stale": True}
     if not isinstance(payload, dict):
-        return {"present": True, "error": "unreadable", "stale": True}
+        return {"present": True, "error": "unreadable", "stale": True, "drill_stale": True}
     current = now or datetime.now(timezone.utc)
     raw_success = payload.get("last_success_at")
     last_success = parse_utc(raw_success if isinstance(raw_success, str) else None)
     stale = last_success is None or (current - last_success) > STALE_AFTER
+    raw_drill = payload.get("last_offsite_drill_at")
+    last_drill = parse_utc(raw_drill if isinstance(raw_drill, str) else None)
+    drill_stale = last_drill is None or (current - last_drill) > DRILL_STALE_AFTER
     return {
         "present": True,
         "ok": bool(payload.get("ok")),
         "last_success_at": payload.get("last_success_at"),
+        "last_offsite_drill_at": payload.get("last_offsite_drill_at"),
         "stamp": payload.get("stamp"),
         "stale": stale,
+        "drill_stale": drill_stale,
     }
 
 
@@ -113,7 +119,7 @@ def diagnostics_ok(bundle: dict[str, Any]) -> bool:
         return False
     if not backup.get("present") or backup.get("error") or not backup.get("ok"):
         return False
-    if backup.get("stale"):
+    if backup.get("stale") or backup.get("drill_stale"):
         return False
     return True
 
@@ -140,6 +146,8 @@ def main(argv: list[str] | None = None) -> int:
         print(payload)
     if bundle["backup"].get("stale"):
         print("backup status stale", file=sys.stderr)
+    if bundle["backup"].get("drill_stale"):
+        print("offsite drill stale", file=sys.stderr)
     if not diagnostics_ok(bundle):
         return 1
     return 0
