@@ -18,6 +18,7 @@ NEGATIVES = (
     "save_offer_without_rag",
     "albums_without_vision",
     "search_without_key",
+    "all_on_without_optional_key",
 )
 
 
@@ -64,6 +65,8 @@ def _apply_negative(name: str) -> None:
         os.environ["CAPABILITY_IMAGE_EDIT"] = "0"
     elif name == "search_without_key":
         os.environ["CAPABILITY_WEB_SEARCH"] = "1"
+        os.environ.pop("TAVILY_API_KEY", None)
+    elif name == "all_on_without_optional_key":
         os.environ.pop("TAVILY_API_KEY", None)
     else:
         raise SystemExit(f"unknown negative {name}")
