@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from scripts.check_postgres_preflight import (
@@ -44,13 +45,17 @@ def test_collect_diagnostics_collation_row_and_backup_status(tmp_path: Path) -> 
     recorded, actual = parse_collation_row("2.41 2.41")
     assert collation_matches(recorded, actual) is True
     missing = backup_status(tmp_path / "absent.json")
-    assert missing == {"present": False}
+    assert missing == {"present": False, "stale": True}
     status = tmp_path / "status.json"
     status.write_text(
         '{"ok": true, "last_success_at": "2027-01-02T02:15:00Z", "stamp": "x"}\n',
         encoding="utf-8",
     )
-    got = backup_status(status)
+    now = datetime(2027, 1, 2, 3, 0, tzinfo=timezone.utc)
+    got = backup_status(status, now=now)
     assert got["present"] is True
     assert got["ok"] is True
     assert got["last_success_at"] == "2027-01-02T02:15:00Z"
+    assert got["stale"] is False
+    stale = backup_status(status, now=now + timedelta(hours=37))
+    assert stale["stale"] is True
