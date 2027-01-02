@@ -61,9 +61,16 @@ jobs:
             ${{ steps.image.outputs.name }}:${{ github.sha }}
 
       # Каталог на VPS: /home/deploy/AI_assistants_MAX. Секреты: SSH_HOST, SSH_USER, SSH_PRIVATE_KEY.
-      # pull всегда с профилем arq, чтобы образ воркера не оставался старым.
-      # up с профилем — только если контейнер worker уже running или restarting:
-      # остановленный или ни разу не созданный воркер деплой не поднимает.
+      # Compose копируется с проверяемого SHA. Секрет сборки на VPS не кладётся:
+      # прод поднимает готовый образ, docker compose build там не вызывается.
+      - name: Copy compose to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: docker-compose.yml
+          target: /home/deploy/AI_assistants_MAX
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1
         with:
@@ -80,27 +87,40 @@ jobs:
               echo ".env нет в /home/deploy/AI_assistants_MAX. Деплой его не создаёт: там токены и бюджеты." >&2
               exit 1
             fi
+            ref='pgvector/pgvector@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30'
+            if ! grep -q "$ref" docker-compose.yml; then
+              echo "compose postgres digest does not match the running pin" >&2
+              exit 1
+            fi
+            # Compare resolved image IDs. Config.Image is a tag string and
+            # Compose v5 recreates the container when that string changes.
+            target_id="$(docker image inspect -f '{{.Id}}' "$ref")"
+            running_id="$(docker inspect -f '{{.Image}}' ai_assistants_max-postgres-1)"
+            if [ "$target_id" != "$running_id" ]; then
+              echo "postgres image id $running_id != target $target_id" >&2
+              exit 1
+            fi
+            coll="$(docker exec ai_assistants_max-postgres-1 psql -U postgres -d memory -Atc "SELECT datcollversion || ' ' || pg_database_collation_actual_version(oid) FROM pg_database WHERE datname = current_database();")"
+            recorded="${coll%% *}"
+            actual="${coll##* }"
+            if [ "$recorded" != "$actual" ]; then
+              echo "collation mismatch recorded=$recorded actual=$actual" >&2
+              exit 1
+            fi
             image='${{ steps.image.outputs.name }}:${{ github.sha }}'
             # Тег только в окружении этой команды. .env меняется после pull:
             # оборванная загрузка оставляет прежний образ.
-            APP_IMAGE="$image" docker compose --profile arq pull
+            # Postgres не pull: digest уже на хосте. Recreate допустим,
+            # если image ID совпал: это те же бинарники.
+            APP_IMAGE="$image" docker compose --profile arq --profile memory pull bot worker redis redis-queue
             if grep -q '^APP_IMAGE=' .env; then
               sed -i "s|^APP_IMAGE=.*|APP_IMAGE=${image}|" .env
             else
               printf '\nAPP_IMAGE=%s\n' "$image" >> .env
             fi
-            update_worker=0
-            for id in $(docker compose --profile arq ps -aq worker); do
-              state="$(docker inspect -f '{{.State.Status}}' "$id")"
-              case "$state" in
-                running|restarting) update_worker=1 ;;
-              esac
-            done
-            if [ "$update_worker" -eq 1 ]; then
-              docker compose --profile arq up -d
-            else
-              docker compose up -d
-            fi
+            dry="$(docker compose --profile memory --profile arq up -d --dry-run --no-build --pull never 2>&1 || true)"
+            printf '%s\n' "$dry"
+            docker compose --profile memory --profile arq up -d --no-build --pull never
 
       - name: Remove assistant-core deploy key
         if: always()

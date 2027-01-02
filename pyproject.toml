@@ -40,6 +40,8 @@ ignore = [
 "tests/*" = ["S101"]
 "scripts/install_locked.py" = ["S603"]
 "scripts/check_local_drift.py" = ["S603", "S607", "S608"]
+"scripts/check_postgres_preflight.py" = ["S603", "S607"]
+"scripts/collect_diagnostics.py" = ["S603", "S607"]
 # Shared re-export hub for bot modules (imports look unused locally).
 "app/bot/constants.py" = ["F401"]
 "app/bot/photo_routing.py" = ["F401", "F403", "I001", "RUF022"]
