@@ -45,9 +45,19 @@ def backup_status(path: Path, now: datetime | None = None) -> dict[str, Any]:
     try:
         payload = json.loads(text)
     except ValueError:
-        return {"present": True, "error": "unreadable", "stale": True, "drill_stale": True}
+        return {
+            "present": True,
+            "error": "unreadable",
+            "stale": True,
+            "drill_stale": True,
+        }
     if not isinstance(payload, dict):
-        return {"present": True, "error": "unreadable", "stale": True, "drill_stale": True}
+        return {
+            "present": True,
+            "error": "unreadable",
+            "stale": True,
+            "drill_stale": True,
+        }
     current = now or datetime.now(timezone.utc)
     raw_success = payload.get("last_success_at")
     last_success = parse_utc(raw_success if isinstance(raw_success, str) else None)
