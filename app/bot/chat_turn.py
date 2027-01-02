@@ -115,6 +115,8 @@ async def _save_chat_memory(
     fact = explicit_memory_text(user_text)
     if fact is None or not get_settings().memory_enabled:
         return
+    if not get_settings().capabilities.enabled("memory_personal"):
+        return
     store = current_fact_store()
     if store is None:
         return

@@ -325,7 +325,13 @@ class _OrphanCapabilityState(BaseMiddleware):
         state = data.get("state")
         if isinstance(state, FSMContext):
             current = await state.get_state()
-            if current in _MEMORY_STATES and not capability_on("memory_store"):
+            personal_orphan = current == RememberSG.text.state and not capability_on(
+                "memory_personal"
+            )
+            store_orphan = current in _MEMORY_STATES and not capability_on(
+                "memory_store"
+            )
+            if personal_orphan or store_orphan:
                 await state.clear()
                 if isinstance(event, Message):
                     await event.answer(_ORPHAN_FSM)

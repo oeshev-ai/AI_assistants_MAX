@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from prometheus_client import REGISTRY
 
-from app.bot.capability_gate import help_for_capabilities
+from app.bot.capability_gate import help_for_capabilities, welcome_for_capabilities
 from app.bot.handlers.register import _register_handlers
 from app.infra.settings import (
     get_settings,
@@ -198,9 +198,17 @@ def test_remaining_each_off(
     names = _handlers()
     if absent_handler:
         assert absent_handler not in names
+    if capability == "memory_personal":
+        assert "on_memory_remember" not in names
+        assert "sg_remember_text" not in names
+        assert "cmd_memory" in names
+    if capability == "save_offer":
+        assert "on_memory_save" not in names
     body = help_for_capabilities()
+    start = welcome_for_capabilities()
     if help_gone:
         assert help_gone not in body
+        assert help_gone not in start
     caps = get_settings().capabilities
     assert caps.enabled(capability) is False
     assert caps.enabled(neighbor) is True

@@ -41,14 +41,18 @@ def memory_commands() -> list[BotCommand]:
     """В меню команд бота только при включённой памяти."""
     if not get_settings().capabilities.enabled("memory_store"):
         return []
-    return [
-        BotCommand(command="memory", description="Сохранённые факты"),
-        BotCommand(command="remember", description="Запомнить фразу"),
-    ]
+    commands = [BotCommand(command="memory", description="Сохранённые факты")]
+    if get_settings().capabilities.enabled("memory_personal"):
+        commands.append(BotCommand(command="remember", description="Запомнить фразу"))
+    return commands
 
 
 def _ready(store: FactStore | None) -> bool:
     return get_settings().memory_enabled and store is not None
+
+
+def _personal_ready(store: FactStore | None) -> bool:
+    return _ready(store) and get_settings().capabilities.enabled("memory_personal")
 
 
 def _actor(message: Message) -> int:
@@ -113,6 +117,9 @@ async def _save(
     memory_store: FactStore,
     text: str,
 ) -> None:
+    if not get_settings().capabilities.enabled("memory_personal"):
+        await message.answer(_OFF)
+        return
     user_id = _actor(message)
     try:
         status = await remember_explicit(
@@ -134,7 +141,7 @@ async def cmd_remember(
     memory_store: FactStore | None = None,
 ) -> None:
     """``/remember текст`` пишет сразу. Без текста ждёт следующую фразу."""
-    if not _ready(memory_store) or memory_store is None or assistant is None:
+    if not _personal_ready(memory_store) or memory_store is None or assistant is None:
         await message.answer(_OFF)
         return
     body = _command_body(message.text)
@@ -154,7 +161,7 @@ async def sg_remember_text(
     memory_store: FactStore | None = None,
 ) -> None:
     """Фраза после «Запомнить». Экстрактор для этого пути не вызывается."""
-    if not _ready(memory_store) or memory_store is None or assistant is None:
+    if not _personal_ready(memory_store) or memory_store is None or assistant is None:
         await R._reset_flow(state)
         await message.answer(_OFF)
         return
@@ -321,7 +328,7 @@ async def on_memory_remember(
     if message is None:
         await query.answer()
         return
-    if not _ready(memory_store):
+    if not _personal_ready(memory_store):
         await query.answer(_OFF, show_alert=True)
         return
     await R._drop_flow(state)

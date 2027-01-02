@@ -94,9 +94,23 @@ def _memory_home_markup() -> tuple[str, InlineKeyboardMarkup]:
     return "Память", InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+def _empty_memory_text() -> str:
+    from app.bot.capability_gate import capability_on
+
+    personal = capability_on("memory_personal")
+    extract = capability_on("memory_auto_extract")
+    if personal and extract:
+        return _EMPTY
+    if personal:
+        return "Память пуста.\n\nНажмите «Запомни», чтобы добавить фразу о себе."
+    if extract:
+        return "Память пуста.\n\nПросто общайтесь — я запомню важное сам."
+    return "Память пуста."
+
+
 def _memory_text(facts: list[StoredFact], page: int) -> str:
     if not facts:
-        return _EMPTY
+        return _empty_memory_text()
     current, total, start = _page_bounds(len(facts), page)
     shown = facts[start : start + MEMORY_PAGE_SIZE]
     lines = ["Факты"]
@@ -124,7 +138,12 @@ def _memory_keyboard(facts: list[StoredFact], page: int) -> InlineKeyboardMarkup
     if pager is not None:
         rows.append(pager)
     rows.append([InlineKeyboardButton(text="Забудь всё", callback_data="mem:forget")])
-    rows.append([InlineKeyboardButton(text="Запомни", callback_data="mem:remember")])
+    from app.bot.capability_gate import capability_on
+
+    if capability_on("memory_personal"):
+        rows.append(
+            [InlineKeyboardButton(text="Запомни", callback_data="mem:remember")]
+        )
     rows.append(_back_row())
     return InlineKeyboardMarkup(inline_keyboard=rows)
 

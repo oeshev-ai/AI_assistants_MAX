@@ -225,10 +225,12 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
             on_memory_forget_yes, F.data == "mem:forget:yes"
         )
         dispatcher.callback_query.register(on_memory_list, F.data == "mem:list")
+    if capability_on("memory_personal"):
         dispatcher.callback_query.register(on_memory_remember, F.data == "mem:remember")
         dispatcher.callback_query.register(
             on_memory_remember_cancel, F.data == "mem:remember:cancel"
         )
+    if capability_on("memory_store"):
         dispatcher.callback_query.register(on_memory_done, F.data == "mem:done")
     dispatcher.callback_query.register(
         on_assistants_page, F.data.startswith("asst_page:")
