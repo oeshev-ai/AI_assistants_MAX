@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from scripts.check_postgres_preflight import (
@@ -9,8 +10,6 @@ from scripts.check_postgres_preflight import (
     compose_image_ref,
     image_ids_match,
 )
-from datetime import datetime, timedelta, timezone
-
 from scripts.collect_diagnostics import backup_status, parse_collation_row
 
 DIGEST = "sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30"

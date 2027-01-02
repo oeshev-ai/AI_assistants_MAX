@@ -48,7 +48,8 @@ def backup_status(path: Path, now: datetime | None = None) -> dict[str, Any]:
     if not isinstance(payload, dict):
         return {"present": True, "error": "unreadable", "stale": True}
     current = now or datetime.now(timezone.utc)
-    last_success = parse_utc(payload.get("last_success_at") if isinstance(payload.get("last_success_at"), str) else None)
+    raw_success = payload.get("last_success_at")
+    last_success = parse_utc(raw_success if isinstance(raw_success, str) else None)
     stale = last_success is None or (current - last_success) > STALE_AFTER
     return {
         "present": True,
