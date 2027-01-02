@@ -3,6 +3,12 @@
 from __future__ import annotations
 
 from app.bot import runtime as R
+from app.bot.capability_gate import (
+    _OrphanCapabilityState,
+    capability_on,
+    reply_stt_disabled,
+    reply_vision_disabled,
+)
 from app.bot.constants import (
     EditAssistantSG,
     MemoryFileSG,
@@ -141,13 +147,16 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
     """
     dispatcher.message.middleware(R._CleanChat())
     dispatcher.callback_query.middleware(R._CleanChat())
+    dispatcher.message.middleware(_OrphanCapabilityState())
+    dispatcher.callback_query.middleware(_OrphanCapabilityState())
     dispatcher.message.middleware(_CommandLeavesWizard())
     dispatcher.message.register(cmd_start, CommandStart())
     dispatcher.message.register(cmd_help, Command("help"))
     dispatcher.message.register(cmd_menu, Command("menu"))
     dispatcher.message.register(cmd_cancel, Command("cancel"))
-    dispatcher.message.register(cmd_memory, Command("memory"))
-    dispatcher.message.register(cmd_remember, Command("remember"))
+    if capability_on("memory_store"):
+        dispatcher.message.register(cmd_memory, Command("memory"))
+        dispatcher.message.register(cmd_remember, Command("remember"))
     dispatcher.callback_query.register(
         on_menu_assistants_button, F.data == "menu:assistants"
     )
@@ -155,48 +164,65 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
     dispatcher.callback_query.register(
         on_menu_settings_button, F.data == "menu:settings"
     )
-    dispatcher.callback_query.register(on_menu_memory, F.data == "menu:memory")
-    dispatcher.callback_query.register(on_memory_page, F.data.startswith("mem:page:"))
-    dispatcher.callback_query.register(
-        on_memory_delete_ask, F.data.startswith("mem:askdel:")
-    )
-    dispatcher.callback_query.register(on_memory_delete, F.data.startswith("mem:del:"))
-    dispatcher.callback_query.register(
-        on_memory_files_page, F.data.startswith("mem:fpage:")
-    )
-    dispatcher.callback_query.register(
-        on_memory_file_delete_ask, F.data.startswith("mem:askfdel:")
-    )
-    dispatcher.callback_query.register(
-        on_memory_file_delete, F.data.startswith("mem:fdel:")
-    )
-    dispatcher.callback_query.register(
-        on_memory_facts_cancel, F.data == "mem:facts:cancel"
-    )
-    dispatcher.callback_query.register(
-        on_memory_facts_ask, F.data.startswith("mem:facts:ask:")
-    )
-    dispatcher.callback_query.register(
-        on_memory_file_facts, F.data.startswith("mem:facts:")
-    )
-    dispatcher.callback_query.register(on_memory_add_file, F.data == "mem:file:add")
-    dispatcher.callback_query.register(
-        on_memory_file_cancel, F.data == "mem:file:cancel"
-    )
-    dispatcher.callback_query.register(on_memory_home, F.data == "mem:home")
-    dispatcher.callback_query.register(on_memory_settings, F.data == "mem:settings")
-    dispatcher.callback_query.register(on_memory_files_tab, F.data == "mem:tab:files")
-    dispatcher.callback_query.register(on_memory_facts_tab, F.data == "mem:tab:facts")
-    dispatcher.callback_query.register(on_memory_stats_tab, F.data == "mem:tab:stats")
-    dispatcher.callback_query.register(on_memory_save, F.data.startswith("mem:save:"))
-    dispatcher.callback_query.register(on_memory_forget_ask, F.data == "mem:forget")
-    dispatcher.callback_query.register(on_memory_forget_yes, F.data == "mem:forget:yes")
-    dispatcher.callback_query.register(on_memory_list, F.data == "mem:list")
-    dispatcher.callback_query.register(on_memory_remember, F.data == "mem:remember")
-    dispatcher.callback_query.register(
-        on_memory_remember_cancel, F.data == "mem:remember:cancel"
-    )
-    dispatcher.callback_query.register(on_memory_done, F.data == "mem:done")
+    if capability_on("memory_store"):
+        dispatcher.callback_query.register(on_menu_memory, F.data == "menu:memory")
+        dispatcher.callback_query.register(
+            on_memory_page, F.data.startswith("mem:page:")
+        )
+        dispatcher.callback_query.register(
+            on_memory_delete_ask, F.data.startswith("mem:askdel:")
+        )
+        dispatcher.callback_query.register(
+            on_memory_delete, F.data.startswith("mem:del:")
+        )
+        dispatcher.callback_query.register(on_memory_home, F.data == "mem:home")
+        dispatcher.callback_query.register(on_memory_settings, F.data == "mem:settings")
+        dispatcher.callback_query.register(
+            on_memory_stats_tab, F.data == "mem:tab:stats"
+        )
+        dispatcher.callback_query.register(on_memory_forget_ask, F.data == "mem:forget")
+        dispatcher.callback_query.register(
+            on_memory_forget_yes, F.data == "mem:forget:yes"
+        )
+        dispatcher.callback_query.register(on_memory_list, F.data == "mem:list")
+        dispatcher.callback_query.register(on_memory_remember, F.data == "mem:remember")
+        dispatcher.callback_query.register(
+            on_memory_remember_cancel, F.data == "mem:remember:cancel"
+        )
+        dispatcher.callback_query.register(on_memory_done, F.data == "mem:done")
+    if capability_on("memory_rag"):
+        dispatcher.callback_query.register(
+            on_memory_files_page, F.data.startswith("mem:fpage:")
+        )
+        dispatcher.callback_query.register(
+            on_memory_file_delete_ask, F.data.startswith("mem:askfdel:")
+        )
+        dispatcher.callback_query.register(
+            on_memory_file_delete, F.data.startswith("mem:fdel:")
+        )
+        dispatcher.callback_query.register(on_memory_add_file, F.data == "mem:file:add")
+        dispatcher.callback_query.register(
+            on_memory_file_cancel, F.data == "mem:file:cancel"
+        )
+        dispatcher.callback_query.register(
+            on_memory_files_tab, F.data == "mem:tab:files"
+        )
+        dispatcher.callback_query.register(
+            on_memory_facts_tab, F.data == "mem:tab:facts"
+        )
+        dispatcher.callback_query.register(
+            on_memory_save, F.data.startswith("mem:save:")
+        )
+    if capability_on("memory_file_facts"):
+        dispatcher.callback_query.register(
+            on_memory_facts_cancel, F.data == "mem:facts:cancel"
+        )
+        dispatcher.callback_query.register(
+            on_memory_facts_ask, F.data.startswith("mem:facts:ask:")
+        )
+        dispatcher.callback_query.register(
+            on_memory_file_facts, F.data.startswith("mem:facts:")
+        )
     dispatcher.callback_query.register(
         on_assistants_page, F.data.startswith("asst_page:")
     )
@@ -215,9 +241,10 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
     dispatcher.callback_query.register(
         on_topic_delete_yes, F.data.startswith("topic_del_yes:")
     )
-    dispatcher.callback_query.register(
-        on_upload_cancel, F.data.startswith("upload:cancel:")
-    )
+    if capability_on("large_upload"):
+        dispatcher.callback_query.register(
+            on_upload_cancel, F.data.startswith("upload:cancel:")
+        )
     dispatcher.message.register(cmd_unknown, F.text.startswith("/"))
     # Только текст: иначе голос, аудио и видео съедает шаг мастера
     # раньше своих хендлеров, и _reject_if_busy не вызывается.
@@ -228,11 +255,14 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
     dispatcher.message.register(sg_new_assistant_models, NewAssistantSG.models, F.text)
     dispatcher.message.register(sg_new_topic_name, NewTopicSG.name, F.text)
     dispatcher.message.register(sg_rename_topic_name, RenameTopicSG.name, F.text)
-    dispatcher.message.register(sg_remember_text, RememberSG.text, F.text)
-    dispatcher.message.register(sg_memory_file_wait, MemoryFileSG.upload, F.text)
-    dispatcher.message.register(
-        sg_memory_facts_number, MemoryFileSG.facts_number, F.text
-    )
+    if capability_on("memory_store"):
+        dispatcher.message.register(sg_remember_text, RememberSG.text, F.text)
+    if capability_on("memory_rag"):
+        dispatcher.message.register(sg_memory_file_wait, MemoryFileSG.upload, F.text)
+    if capability_on("memory_file_facts"):
+        dispatcher.message.register(
+            sg_memory_facts_number, MemoryFileSG.facts_number, F.text
+        )
     dispatcher.callback_query.register(on_asst_use, F.data.startswith("asst:use:"))
     dispatcher.callback_query.register(
         on_asst_del_ask, F.data.startswith("asst:del_ask:")
@@ -288,11 +318,16 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
         on_settings_persona, F.data == "settings:persona"
     )
     dispatcher.callback_query.register(on_set_text_menu, F.data == "set_text_menu")
-    dispatcher.callback_query.register(on_set_image_menu, F.data == "set_image_menu")
-    dispatcher.callback_query.register(on_video_menu, F.data == "video_menu")
-    dispatcher.callback_query.register(on_set_video, F.data.startswith("video:"))
+    if capability_on("image_gen") or capability_on("image_edit"):
+        dispatcher.callback_query.register(
+            on_set_image_menu, F.data == "set_image_menu"
+        )
+    if capability_on("video"):
+        dispatcher.callback_query.register(on_video_menu, F.data == "video_menu")
+        dispatcher.callback_query.register(on_set_video, F.data.startswith("video:"))
     dispatcher.callback_query.register(on_picker_done, F.data.startswith("picker:done"))
-    dispatcher.callback_query.register(on_voice_menu, F.data == "voice_menu")
+    if capability_on("tts"):
+        dispatcher.callback_query.register(on_voice_menu, F.data == "voice_menu")
     dispatcher.callback_query.register(
         on_set_persona_size, F.data.startswith("set_size:")
     )
@@ -302,25 +337,43 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
     dispatcher.callback_query.register(
         on_set_history, F.data.startswith("set_history:")
     )
-    dispatcher.callback_query.register(
-        on_set_persona_background, F.data.startswith("set_bg:")
-    )
-    dispatcher.callback_query.register(
-        on_set_image_file, F.data.startswith("set_file:")
-    )
-    dispatcher.callback_query.register(on_voice_mode, F.data.startswith("voice_mode:"))
-    dispatcher.callback_query.register(on_voice_name, F.data.startswith("voice_name:"))
-    dispatcher.callback_query.register(on_voice_role, F.data.startswith("voice_role:"))
+    if capability_on("image_gen") or capability_on("image_edit"):
+        dispatcher.callback_query.register(
+            on_set_persona_background, F.data.startswith("set_bg:")
+        )
+        dispatcher.callback_query.register(
+            on_set_image_file, F.data.startswith("set_file:")
+        )
+        dispatcher.callback_query.register(
+            on_set_image_model, F.data.startswith("set_image:")
+        )
+    if capability_on("tts"):
+        dispatcher.callback_query.register(
+            on_voice_mode, F.data.startswith("voice_mode:")
+        )
+        dispatcher.callback_query.register(
+            on_voice_name, F.data.startswith("voice_name:")
+        )
+        dispatcher.callback_query.register(
+            on_voice_role, F.data.startswith("voice_role:")
+        )
+        dispatcher.callback_query.register(
+            on_set_tts_model, F.data.startswith("set_tts:")
+        )
     dispatcher.callback_query.register(
         on_set_text_model, F.data.startswith("set_text:")
     )
-    dispatcher.callback_query.register(
-        on_set_image_model, F.data.startswith("set_image:")
-    )
-    dispatcher.callback_query.register(on_set_tts_model, F.data.startswith("set_tts:"))
-    dispatcher.message.register(handle_voice, F.voice)
-    dispatcher.message.register(handle_audio, F.audio)
-    dispatcher.message.register(handle_video_file, F.video | F.video_note)
-    dispatcher.message.register(handle_photo, F.photo)
+    if capability_on("stt"):
+        dispatcher.message.register(handle_voice, F.voice)
+        dispatcher.message.register(handle_audio, F.audio)
+        dispatcher.message.register(handle_video_file, F.video | F.video_note)
+    else:
+        dispatcher.message.register(reply_stt_disabled, F.voice)
+        dispatcher.message.register(reply_stt_disabled, F.audio)
+        dispatcher.message.register(reply_stt_disabled, F.video | F.video_note)
+    if capability_on("vision_in"):
+        dispatcher.message.register(handle_photo, F.photo)
+    else:
+        dispatcher.message.register(reply_vision_disabled, F.photo)
     dispatcher.message.register(handle_document, F.document)
     dispatcher.message.register(handle_text, F.text & ~F.text.startswith("/"))

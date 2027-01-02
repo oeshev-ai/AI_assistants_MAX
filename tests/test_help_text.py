@@ -129,8 +129,11 @@ async def test_cmd_help_answers_help_without_new_topic(
             sent["text"] = text
             sent["markup"] = reply_markup
 
-    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
-    monkeypatch.delenv("MEMORY_ENABLED", raising=False)
+    monkeypatch.setenv("CAPABILITY_WEB_SEARCH", "0")
+    monkeypatch.setenv("MEMORY_ENABLED", "0")
+    from app.infra.settings import reset_settings_cache
+
+    reset_settings_cache()
     monkeypatch.setattr("app.bot.handlers.commands.R._menu_for", menu)
     await cmd_help(
         _Message(),  # type: ignore[arg-type]
@@ -160,7 +163,10 @@ async def test_cmd_start_answers_welcome(monkeypatch: pytest.MonkeyPatch) -> Non
         async def answer(self, text: str, reply_markup: object = None) -> None:
             sent["text"] = text
 
-    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    monkeypatch.setenv("CAPABILITY_WEB_SEARCH", "0")
+    from app.infra.settings import reset_settings_cache
+
+    reset_settings_cache()
     monkeypatch.setattr("app.bot.handlers.commands.R._menu_for", menu)
     monkeypatch.setattr("app.bot.handlers.commands.R._reset_flow", reset)
     await cmd_start(

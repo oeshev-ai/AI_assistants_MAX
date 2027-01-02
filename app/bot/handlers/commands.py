@@ -14,9 +14,7 @@ from app.bot.constants import (
     MaxObject,
     Message,
     TopicHistoryStorage,
-    help_text,
     logger,
-    welcome_text,
 )
 from app.bot.handlers.memory import open_memory
 from app.bot.handlers.memory_files import open_files
@@ -28,7 +26,6 @@ from app.bot.states import (
     RememberSG,
     RenameTopicSG,
 )
-from app.infra.settings import get_settings
 from app.memory.file_storage import FileStore
 from app.memory.storage import FactStore
 from app.storage.pending_media import PendingMediaStorage
@@ -48,8 +45,9 @@ async def cmd_start(
         topic_storage,
         ensure_topic=True,
     )
-    settings = get_settings()
-    await message.answer(welcome_text(search_enabled=bool(settings.tavily_api_key)))
+    from app.bot.capability_gate import welcome_for_capabilities
+
+    await message.answer(welcome_for_capabilities())
 
 
 async def cmd_help(
@@ -59,14 +57,9 @@ async def cmd_help(
 ) -> None:
     """Справка. Тему справка не создаёт и меню не показывает."""
     await R._menu_for(message.chat.id, assistant_storage, topic_storage)
-    settings = get_settings()
-    await message.answer(
-        help_text(
-            memory_enabled=settings.memory_enabled,
-            search_enabled=bool(settings.tavily_api_key),
-            file_facts_enabled=settings.memory_file_facts_enabled,
-        )
-    )
+    from app.bot.capability_gate import help_for_capabilities
+
+    await message.answer(help_for_capabilities())
 
 
 async def cmd_menu(

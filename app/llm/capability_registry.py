@@ -17,6 +17,15 @@ def register_capability_tools(
     memory_store: object | None = None,
 ) -> None:
     """Регистрирует только tools включённых capability. Off — нет в schema()."""
+    from assistant_core.config.capabilities import bind_capability_tool_keys
+
+    config = getattr(client, "config", None)
+    if config is not None:
+        bind_capability_tool_keys(
+            tavily_api_key=getattr(config, "tavily_api_key", ""),
+            openweather_api_key=getattr(config, "openweather_api_key", ""),
+            exchangerate_api_key=getattr(config, "exchangerate_api_key", ""),
+        )
     caps = get_settings().capabilities
     registry = getattr(client, "_tools", None)
     if registry is None:

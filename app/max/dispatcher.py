@@ -142,6 +142,10 @@ class Dispatcher:
                 matched, _extra = await handler.check(current, raw_state=raw_state)
                 if matched:
                     return await _invoke(handler.callback, current, payload)
+            if isinstance(current, CallbackQuery):
+                from app.bot.capability_gate import reply_unknown_callback
+
+                await reply_unknown_callback(current)
             return None
 
         wrapped: Callable[[Any, dict[str, Any]], Awaitable[Any]] = call_next

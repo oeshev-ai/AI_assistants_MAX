@@ -214,5 +214,9 @@ async def test_open_fact_store_success_empty_url_and_system_exit(
         "assistant_core.memory.migrate.apply_migrations", fail_migrations
     )
     monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("CAPABILITY_LEGACY", "1")
     assert await open_fact_store() is None
     assert created.closed is True
+    monkeypatch.delenv("CAPABILITY_LEGACY", raising=False)
+    with pytest.raises(SystemExit):
+        await open_fact_store()

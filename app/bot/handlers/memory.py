@@ -39,7 +39,7 @@ _REPLIES = {
 
 def memory_commands() -> list[BotCommand]:
     """В меню команд бота только при включённой памяти."""
-    if not get_settings().memory_enabled:
+    if not get_settings().capabilities.enabled("memory_store"):
         return []
     return [
         BotCommand(command="memory", description="Сохранённые факты"),

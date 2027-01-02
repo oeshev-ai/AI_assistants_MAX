@@ -62,7 +62,13 @@ def _reset_settings_snapshot():
 
     reset_settings_cache()
     bind_core()
+    from assistant_core.config import capabilities as cap_mod
+
+    cap_mod.clear_capability_tool_keys()
+    cap_mod._LEGACY_WARNED = False
     yield
+    cap_mod.clear_capability_tool_keys()
+    cap_mod._LEGACY_WARNED = False
     reset_settings_cache()
     bind_core()
 
@@ -75,6 +81,13 @@ def _isolate_provider_env(monkeypatch: pytest.MonkeyPatch) -> None:
     # Production fail-closed paths (Redis eval, budgets) must not inherit .env.
     monkeypatch.setenv("ENVIRONMENT", "development")
     monkeypatch.setenv("MEMORY_S3_PREFIX", "memory/max/")
+    monkeypatch.setenv("TAVILY_API_KEY", "tvly-test")
+    monkeypatch.setenv("OPENWEATHER_API_KEY", "owm-test")
+    monkeypatch.setenv("EXCHANGERATE_API_KEY", "fx-test")
+    monkeypatch.setenv("YC_BUCKET_NAME", "bucket")
+    monkeypatch.setenv("YC_ACCESS_KEY_ID", "id")
+    monkeypatch.setenv("YC_SECRET_ACCESS_KEY", "secret")
+    monkeypatch.setenv("UPLOAD_PUBLIC_BASE_URL", "https://example.test")
 
 
 @pytest.fixture(autouse=True)
@@ -94,7 +107,7 @@ async def assist_client(
     monkeypatch: pytest.MonkeyPatch,
 ) -> AsyncIterator[AssistAIClient]:
     """Клиент ProxyAPI с фейковыми ключами и лимитом в 5 вызовов инструментов."""
-    monkeypatch.setenv("EXCHANGERATE_API_KEY", "test-fx-key")
+
     from app.infra.settings import bind_core, reset_settings_cache
 
     reset_settings_cache()

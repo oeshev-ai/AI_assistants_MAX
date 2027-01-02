@@ -115,7 +115,7 @@ jobs:
             APP_IMAGE="$image" docker compose --profile arq --profile memory pull bot worker redis redis-queue
             # Alias vs profile is refused before recreate. Start after a clean
             # deploy does not see the conflict. Values are not printed.
-            APP_IMAGE="$image" docker compose --profile memory --profile arq run --rm --no-deps --entrypoint python bot /app/scripts/check_alias_conflicts.py
+            APP_IMAGE="$image" docker compose --profile memory --profile arq run --rm --no-deps --entrypoint python bot /app/scripts/check_capability_deploy.py
             if grep -q '^APP_IMAGE=' .env; then
               sed -i "s|^APP_IMAGE=.*|APP_IMAGE=${image}|" .env
             else
