@@ -36,7 +36,16 @@ docker compose --profile memory exec -T postgres \
   < ./backups/postgres/memory-STAMP.dump
 ```
 
-Redis восстанавливается из AOF: оба инстанса пишут AOF, у состояния политика `volatile-ttl`, у очереди — `noeviction`.
+Redis состояния восстанавливается из AOF. Очередь Redis по умолчанию
+не восстанавливать: AOF может воскресить задачи с неистёкшим TTL.
+Если очередь всё же поднимают из снимка — сначала `FLUSHDB` на
+`redis-queue`.
+
+Суточный бэкап хоста: timer 02:15 UTC, cleanup памяти в 03:00 UTC.
+Дампы шифруются открытым ключом; закрытый ключ на VPS не хранится.
+Копия вне хоста кладётся в отдельный префикс, не в `memory/<platform>/`.
+
+Проверка collation и смена образа Postgres: [POSTGRES_UPGRADE.md](POSTGRES_UPGRADE.md).
 
 ## Инциденты
 

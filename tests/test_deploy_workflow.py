@@ -34,7 +34,10 @@ def test_deploy_copies_compose_and_keeps_postgres_digest() -> None:
     assert "concurrency:" in text
     assert "cancel-in-progress: false" in text
     assert DIGEST in script
-    assert "postgres-1 Recreate" in script
+    assert "docker image inspect -f '{{.Id}}'" in script
+    assert "datcollversion" in script
+    assert "Config.Image" in script
+    assert "postgres-1 Recreate" not in script
     assert "--dry-run" in script
     assert "--no-build" in script
     assert "docker compose build" not in script

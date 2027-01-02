@@ -87,20 +87,31 @@ jobs:
               echo ".env нет в /home/deploy/AI_assistants_MAX. Деплой его не создаёт: там токены и бюджеты." >&2
               exit 1
             fi
-            digest='sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30'
-            if ! grep -q "pgvector/pgvector@${digest}" docker-compose.yml; then
+            ref='pgvector/pgvector@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30'
+            if ! grep -q "$ref" docker-compose.yml; then
               echo "compose postgres digest does not match the running pin" >&2
               exit 1
             fi
-            running="$(docker inspect -f '{{.Image}}' ai_assistants_max-postgres-1)"
-            if [ "$running" != "$digest" ]; then
-              echo "running postgres digest $running != $digest" >&2
+            # Compare resolved image IDs. Config.Image is a tag string and
+            # Compose v5 recreates the container when that string changes.
+            target_id="$(docker image inspect -f '{{.Id}}' "$ref")"
+            running_id="$(docker inspect -f '{{.Image}}' ai_assistants_max-postgres-1)"
+            if [ "$target_id" != "$running_id" ]; then
+              echo "postgres image id $running_id != target $target_id" >&2
+              exit 1
+            fi
+            coll="$(docker exec ai_assistants_max-postgres-1 psql -U postgres -d memory -Atc "SELECT datcollversion || ' ' || pg_database_collation_actual_version(oid) FROM pg_database WHERE datname = current_database();")"
+            recorded="${coll%% *}"
+            actual="${coll##* }"
+            if [ "$recorded" != "$actual" ]; then
+              echo "collation mismatch recorded=$recorded actual=$actual" >&2
               exit 1
             fi
             image='${{ steps.image.outputs.name }}:${{ github.sha }}'
             # Тег только в окружении этой команды. .env меняется после pull:
             # оборванная загрузка оставляет прежний образ.
-            # Postgres не pull: digest уже на хосте, recreate запрещён.
+            # Postgres не pull: digest уже на хосте. Recreate допустим,
+            # если image ID совпал: это те же бинарники.
             APP_IMAGE="$image" docker compose --profile arq --profile memory pull bot worker redis redis-queue
             if grep -q '^APP_IMAGE=' .env; then
               sed -i "s|^APP_IMAGE=.*|APP_IMAGE=${image}|" .env
@@ -109,10 +120,6 @@ jobs:
             fi
             dry="$(docker compose --profile memory --profile arq up -d --dry-run --no-build --pull never 2>&1 || true)"
             printf '%s\n' "$dry"
-            if printf '%s\n' "$dry" | grep -E 'postgres-1 Recreate|pg-backup-1 Recreate'; then
-              echo "dry-run would recreate postgres or pg-backup" >&2
-              exit 1
-            fi
             docker compose --profile memory --profile arq up -d --no-build --pull never
 
       - name: Remove assistant-core deploy key
