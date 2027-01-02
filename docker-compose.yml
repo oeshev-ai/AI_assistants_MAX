@@ -184,7 +184,9 @@ services:
   # docker compose --profile memory up -d и MEMORY_ENABLED=1.
   # Порт наружу не публикуется. Тот же сервис нужен бэкапу.
   postgres:
-    image: pgvector/pgvector:0.8.7-pg16
+    # Running prod digest. Debian 13 / pgdg13 / glibc 2.41. Do not retag to 0.8.7-pg16:
+    # that image is Debian 12 / pgdg12 and would recreate the database container.
+    image: pgvector/pgvector@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
     profiles: ["memory", "backup"]
     restart: unless-stopped
     environment:
@@ -219,7 +221,7 @@ services:
         condition: service_healthy
 
   pg-backup:
-    image: pgvector/pgvector:0.8.7-pg16
+    image: pgvector/pgvector@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
     profiles: ["backup"]
     environment:
       PGHOST: postgres

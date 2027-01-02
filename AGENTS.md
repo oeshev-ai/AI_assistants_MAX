@@ -32,6 +32,15 @@ checks syntax, not semantics. Migration 0006 dropped the `source_kind`
 filter from the spec, and the empty apply did not show it because the
 positive path never ran.
 
+## Non-interactive SSH
+
+A remote command without a closed stdin can hang until the session is killed.
+Use `ssh -n` or redirect stdin from `/dev/null`, and set a timeout
+(`ConnectTimeout` plus a local deadline).
+
+`ssh host bash -s` reads the script from stdin, so do not pass `-n` there.
+Give that call a timeout, and never start it without the script.
+
 ## Unification deletes preservation-wave parameters
 
 A unification wave deletes the app overrides that a previous wave added
