@@ -15,12 +15,10 @@ from typing import Any
 
 import httpx
 
-from app.llm.builtin_tools import register_data_tools
 from app.llm.chat_runtime import ChatDelta, ChatRuntimeMixin
 from app.llm.config import AssistAIConfig
 from app.llm.errors import AssistAIError
 from app.llm.image_ops import (
-    GenerateImageTool,
     ImageModelScope,
     ImageOpsMixin,
     image_model_family,
@@ -37,7 +35,6 @@ from app.llm.media_api import (
 )
 from app.llm.openweather import OpenWeatherClient
 from app.llm.providers import ProviderRegistry
-from app.llm.search_tool import register_search_tool
 from app.llm.tooling import BaseTool, ToolRegistry
 
 __all__ = [
@@ -87,23 +84,6 @@ class AssistAIClient(
         self._tools: ToolRegistry = ToolRegistry()
         self._weather_client: OpenWeatherClient | None = None
         self._closed: bool = False
-        self._register_builtin_tools()
-
-    def _register_builtin_tools(self) -> None:
-        self._weather_client = register_data_tools(
-            self._tools,
-            openweather_api_key=self.config.openweather_api_key,
-            exchangerate_api_key=self.config.exchangerate_api_key,
-        )
-        register_search_tool(
-            self._tools,
-            tavily_api_key=self.config.tavily_api_key,
-        )
-        self.register_tool(GenerateImageTool(self))
-        # Late import: media_tools зависит от AssistAIClient.
-        from app.media.media_tools import register_media_tools
-
-        register_media_tools(self)
 
     def register_tool(self, tool: BaseTool) -> None:
         """Добавляет инструмент в реестр. Повторное имя заменяет предыдущий инструмент."""

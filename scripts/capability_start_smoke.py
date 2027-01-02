@@ -93,9 +93,12 @@ def main() -> None:
     dispatcher = Dispatcher()
     _register_handlers(dispatcher)
     client = AssistAIClient(AssistAIConfig.from_env())
+    from app.llm.capability_registry import register_capability_tools
+
+    register_capability_tools(client, memory_store=object())
     tools = [item.get("function", {}).get("name") for item in client.get_tools_schema()]
     settings = get_settings()
-    if not tools:
+    if settings.capabilities.enabled("text_chat") and not tools:
         raise SystemExit("no tools")
     if settings.capabilities.profile not in PROFILES:
         raise SystemExit("bad profile")

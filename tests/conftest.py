@@ -104,6 +104,9 @@ async def assist_client() -> AsyncIterator[AssistAIClient]:
             max_tool_iterations=5,
         )
     )
+    from app.llm.capability_registry import register_capability_tools
+
+    register_capability_tools(client)
     try:
         yield client
     finally:
@@ -168,6 +171,9 @@ async def multi_client_factory() -> AsyncIterator[Callable[..., AssistAIClient]]
             if audio_id in {"polza", "proxyapi"}:
                 fields["tts_provider"] = audio_id
         client = AssistAIClient(AssistAIConfig(**fields))
+        from app.llm.capability_registry import register_capability_tools
+
+        register_capability_tools(client)
         created.append(client)
         return client
 

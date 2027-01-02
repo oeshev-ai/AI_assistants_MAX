@@ -15,7 +15,11 @@ from app.infra.settings import (
 
 def test_capabilities_effective_logged(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("MEMORY_ENABLED", "1")
     monkeypatch.setenv("MEMORY_S3_PREFIX", "memory/max/")
+    monkeypatch.setenv("YC_BUCKET_NAME", "bucket")
+    monkeypatch.setenv("YC_ACCESS_KEY_ID", "id")
+    monkeypatch.setenv("YC_SECRET_ACCESS_KEY", "secret")
     with capture_logs() as logs:
         require_valid_settings()
     rows = [item for item in logs if item["event"] == "capabilities_effective"]
@@ -25,6 +29,9 @@ def test_capabilities_effective_logged(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "tools" in row
     assert "prompt_hash" in row
     assert "text_chat" in row
+    assert "strict" in row
+    assert "provenance" in row
+    assert "search_memory" in row["tools"]
     memory_at = [item["event"] for item in logs].index("memory_effective")
     caps_at = [item["event"] for item in logs].index("capabilities_effective")
     assert caps_at == memory_at + 1

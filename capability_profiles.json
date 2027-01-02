@@ -1,0 +1,74 @@
+{
+  "all_on": {"off": [], "on": []},
+  "text_only": {
+    "off": [
+      "vision_in",
+      "image_gen",
+      "image_edit",
+      "video",
+      "stt",
+      "tts",
+      "albums",
+      "web_search",
+      "memory_store",
+      "memory_personal",
+      "memory_rag",
+      "memory_auto_extract",
+      "memory_file_facts",
+      "memory_rerank",
+      "fact_decay",
+      "file_retention",
+      "orphan_sweep",
+      "save_offer",
+      "large_upload",
+      "s3",
+      "demo_pass",
+      "demo_tour_fixtures"
+    ],
+    "on": []
+  },
+  "office": {
+    "off": [
+      "video",
+      "large_upload",
+      "web_search",
+      "demo_pass",
+      "demo_tour_fixtures"
+    ],
+    "on": []
+  },
+  "no_memory": {
+    "off": [
+      "memory_store",
+      "memory_personal",
+      "memory_rag",
+      "memory_auto_extract",
+      "memory_file_facts",
+      "memory_rerank",
+      "fact_decay",
+      "file_retention",
+      "orphan_sweep",
+      "save_offer"
+    ],
+    "on": []
+  },
+  "rag_only": {
+    "off": [
+      "memory_personal",
+      "memory_auto_extract",
+      "memory_file_facts",
+      "demo_pass",
+      "demo_tour_fixtures"
+    ],
+    "on": [
+      "memory_store",
+      "memory_rag",
+      "s3",
+      "save_offer",
+      "memory_rerank",
+      "fact_decay",
+      "file_retention",
+      "orphan_sweep"
+    ]
+  }
+}

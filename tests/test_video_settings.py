@@ -87,7 +87,7 @@ def test_generate_audio_string_is_stored_as_bool() -> None:
 
 
 def test_system_prompt_points_at_persona_video_settings() -> None:
-    assert "настроек персоны" in DEFAULT_SYSTEM_PROMPT
+    assert "настроек персоны" in str(DEFAULT_SYSTEM_PROMPT)
 
 
 @pytest.mark.asyncio

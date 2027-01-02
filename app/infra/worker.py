@@ -123,6 +123,9 @@ async def startup(ctx: dict[str, Any]) -> None:
     from app.storage.s3_storage import get_storage
 
     ctx["memory_files"], ctx["memory_facts"] = await open_worker_memory()
+    from app.llm.capability_registry import register_capability_tools
+
+    register_capability_tools(ctx["assistant"], memory_store=ctx["memory_files"])
     ctx["s3"] = get_storage()
     cost_tracker.require_llm_budgets_configured()
     redis_url = get_settings().redis_url
@@ -320,31 +323,46 @@ def _worker_settings_class() -> type:
     _prepare_worker_process()
     require_valid_settings()
     scheduled: list[object] = []
-    if get_settings().memory_enabled:
+    caps = get_settings().capabilities
+    if caps.enabled("memory_store") and (
+        caps.enabled("memory_personal") or caps.enabled("memory_rag")
+    ):
         from app.memory.cleanup import memory_cleanup_task, memory_stale_task
 
-        scheduled.append(
-            cron(
-                memory_cleanup_task,
-                hour=get_settings().memory_cleanup_cron_hour,
-                minute=0,
+        if (
+            caps.enabled("fact_decay")
+            or caps.enabled("file_retention")
+            or caps.enabled("orphan_sweep")
+        ):
+            scheduled.append(
+                cron(
+                    memory_cleanup_task,
+                    hour=get_settings().memory_cleanup_cron_hour,
+                    minute=0,
+                )
             )
-        )
         scheduled.append(cron(memory_stale_task, minute=0))
+
+    task_functions: list[object] = []
+    if caps.enabled("image_gen"):
+        task_functions.append(func(generate_image_task, keep_result=180))
+    if caps.enabled("image_edit"):
+        task_functions.append(func(edit_image_task, keep_result=180))
+    if caps.enabled("tts"):
+        task_functions.append(synthesize_speech_task)
+    if caps.enabled("stt"):
+        task_functions.append(transcribe_audio_task)
+    if caps.enabled("memory_rag"):
+        task_functions.append(ingest_file_task)
+    if caps.enabled("memory_file_facts"):
+        task_functions.append(extract_file_facts_task)
 
     class WorkerSettings:
         """Settings consumed by ``arq worker.WorkerSettings``."""
 
         # Картинка может дописаться после ответа бота. 180 с покрывают тик
         # доставки (20 с) с запасом; TTS и STT остаются на keep_result класса.
-        functions: ClassVar[list] = [
-            func(generate_image_task, keep_result=180),
-            func(edit_image_task, keep_result=180),
-            synthesize_speech_task,
-            transcribe_audio_task,
-            ingest_file_task,
-            extract_file_facts_task,
-        ]
+        functions: ClassVar[list] = task_functions
         on_startup = startup
         on_shutdown = shutdown
         redis_settings = redis_settings()
