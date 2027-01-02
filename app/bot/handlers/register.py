@@ -175,21 +175,6 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
         dispatcher.callback_query.register(
             on_memory_delete, F.data.startswith("mem:del:")
         )
-        dispatcher.callback_query.register(on_memory_home, F.data == "mem:home")
-        dispatcher.callback_query.register(on_memory_settings, F.data == "mem:settings")
-        dispatcher.callback_query.register(
-            on_memory_stats_tab, F.data == "mem:tab:stats"
-        )
-        dispatcher.callback_query.register(on_memory_forget_ask, F.data == "mem:forget")
-        dispatcher.callback_query.register(
-            on_memory_forget_yes, F.data == "mem:forget:yes"
-        )
-        dispatcher.callback_query.register(on_memory_list, F.data == "mem:list")
-        dispatcher.callback_query.register(on_memory_remember, F.data == "mem:remember")
-        dispatcher.callback_query.register(
-            on_memory_remember_cancel, F.data == "mem:remember:cancel"
-        )
-        dispatcher.callback_query.register(on_memory_done, F.data == "mem:done")
     if capability_on("memory_rag"):
         dispatcher.callback_query.register(
             on_memory_files_page, F.data.startswith("mem:fpage:")
@@ -199,19 +184,6 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
         )
         dispatcher.callback_query.register(
             on_memory_file_delete, F.data.startswith("mem:fdel:")
-        )
-        dispatcher.callback_query.register(on_memory_add_file, F.data == "mem:file:add")
-        dispatcher.callback_query.register(
-            on_memory_file_cancel, F.data == "mem:file:cancel"
-        )
-        dispatcher.callback_query.register(
-            on_memory_files_tab, F.data == "mem:tab:files"
-        )
-        dispatcher.callback_query.register(
-            on_memory_facts_tab, F.data == "mem:tab:facts"
-        )
-        dispatcher.callback_query.register(
-            on_memory_save, F.data.startswith("mem:save:")
         )
     if capability_on("memory_file_facts"):
         dispatcher.callback_query.register(
@@ -223,6 +195,40 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
         dispatcher.callback_query.register(
             on_memory_file_facts, F.data.startswith("mem:facts:")
         )
+    if capability_on("memory_rag"):
+        dispatcher.callback_query.register(on_memory_add_file, F.data == "mem:file:add")
+        dispatcher.callback_query.register(
+            on_memory_file_cancel, F.data == "mem:file:cancel"
+        )
+    if capability_on("memory_store"):
+        dispatcher.callback_query.register(on_memory_home, F.data == "mem:home")
+        dispatcher.callback_query.register(on_memory_settings, F.data == "mem:settings")
+    if capability_on("memory_rag"):
+        dispatcher.callback_query.register(
+            on_memory_files_tab, F.data == "mem:tab:files"
+        )
+        dispatcher.callback_query.register(
+            on_memory_facts_tab, F.data == "mem:tab:facts"
+        )
+    if capability_on("memory_store"):
+        dispatcher.callback_query.register(
+            on_memory_stats_tab, F.data == "mem:tab:stats"
+        )
+    if capability_on("memory_rag"):
+        dispatcher.callback_query.register(
+            on_memory_save, F.data.startswith("mem:save:")
+        )
+    if capability_on("memory_store"):
+        dispatcher.callback_query.register(on_memory_forget_ask, F.data == "mem:forget")
+        dispatcher.callback_query.register(
+            on_memory_forget_yes, F.data == "mem:forget:yes"
+        )
+        dispatcher.callback_query.register(on_memory_list, F.data == "mem:list")
+        dispatcher.callback_query.register(on_memory_remember, F.data == "mem:remember")
+        dispatcher.callback_query.register(
+            on_memory_remember_cancel, F.data == "mem:remember:cancel"
+        )
+        dispatcher.callback_query.register(on_memory_done, F.data == "mem:done")
     dispatcher.callback_query.register(
         on_assistants_page, F.data.startswith("asst_page:")
     )
@@ -344,9 +350,6 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
         dispatcher.callback_query.register(
             on_set_image_file, F.data.startswith("set_file:")
         )
-        dispatcher.callback_query.register(
-            on_set_image_model, F.data.startswith("set_image:")
-        )
     if capability_on("tts"):
         dispatcher.callback_query.register(
             on_voice_mode, F.data.startswith("voice_mode:")
@@ -357,12 +360,17 @@ def _register_handlers(dispatcher: Dispatcher) -> None:
         dispatcher.callback_query.register(
             on_voice_role, F.data.startswith("voice_role:")
         )
-        dispatcher.callback_query.register(
-            on_set_tts_model, F.data.startswith("set_tts:")
-        )
     dispatcher.callback_query.register(
         on_set_text_model, F.data.startswith("set_text:")
     )
+    if capability_on("image_gen") or capability_on("image_edit"):
+        dispatcher.callback_query.register(
+            on_set_image_model, F.data.startswith("set_image:")
+        )
+    if capability_on("tts"):
+        dispatcher.callback_query.register(
+            on_set_tts_model, F.data.startswith("set_tts:")
+        )
     if capability_on("stt"):
         dispatcher.message.register(handle_voice, F.voice)
         dispatcher.message.register(handle_audio, F.audio)
