@@ -167,7 +167,17 @@ def require_valid_settings() -> None:
         for item in problems:
             logger.error("invalid_setting", error=item)
         raise SystemExit(1)
+    from assistant_core.config.capabilities import validate_capabilities
+
+    try:
+        validate_capabilities(loaded["capabilities"], settings)
+    except SystemExit:
+        _snapshot = previous
+        raise
     _snapshot = loaded
     from assistant_core.memory.effective import memory_effective_payload
 
     logger.info("memory_effective", **memory_effective_payload(settings))
+    from app.infra.capability_log import log_startup_capabilities
+
+    log_startup_capabilities(settings)

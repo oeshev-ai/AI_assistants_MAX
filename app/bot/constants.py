@@ -96,6 +96,7 @@ from app.storage.assistant_presets import (
     AssistantPreset,
     get_preset,
     preset_profile,
+    visible_presets,
 )
 from app.storage.assistant_storage import (
     DEFAULT_ASSISTANT_ID,
