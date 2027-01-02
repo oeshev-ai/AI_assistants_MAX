@@ -108,10 +108,14 @@ def help_for_capabilities() -> str:
         )
     if snapshot.enabled("video"):
         abilities.append("🎬 Видео — короткий ролик по описанию.")
-    if snapshot.enabled("stt") or snapshot.enabled("tts"):
+    if snapshot.enabled("stt") and snapshot.enabled("tts"):
         abilities.append(
             "🎧 Аудио — пришлите запись, верну расшифровку .txt; ответ могу озвучить."
         )
+    elif snapshot.enabled("stt"):
+        abilities.append("🎧 Аудио — пришлите запись, верну расшифровку .txt.")
+    elif snapshot.enabled("tts"):
+        abilities.append("🎧 Аудио — ответ могу озвучить.")
     data_bits: list[str] = []
     if snapshot.enabled("weather"):
         data_bits.append("погода, прогноз, качество воздуха, сравнение городов")
