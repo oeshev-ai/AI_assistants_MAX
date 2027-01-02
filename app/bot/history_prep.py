@@ -165,7 +165,9 @@ async def _system_for_turn(
     query: str,
 ) -> str:
     """Промпт персоны и, если память включена, блок фактов. В Redis его нет."""
-    system = compose_system_prompt(persona_prompt)
+    registry = getattr(assistant, "_tools", None) if assistant is not None else None
+    tool_names = registry.names() if registry is not None else None
+    system = compose_system_prompt(persona_prompt, tool_names=tool_names)
     if assistant is None:
         return system
     from app.memory.retrieve import load_memory_block

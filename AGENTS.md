@@ -50,6 +50,21 @@ parser, and reserve window. 3b-1b added VK embed retry 5/5.0. 3b-2
 removed those overrides. `MEMORY_FILE_FACTS_INLINE` stays per platform
 on purpose.
 
+## Env checks use compose, not docker run --env-file
+
+Do not validate a stand `.env` with `docker run --env-file`. Compose strips
+trailing comments; `docker run` leaves them in the value. A failure of that
+method is not an `.env` defect. Use `docker compose config` or a compose-parsed
+copy. Do not paste full `compose config` into a report: it contains secrets.
+
+## Corpus gold labels
+
+Gold labels of a measurement corpus come from corpus construction, not from
+a judge count. The judge measures coverage of those labels and does not
+define the gold list. Attribution sentences and document-type metadata are
+not fact-coverage labels: attribution is checked on the owner/named-third
+axis, document type lives in `memory_files` and `search_memory`.
+
 ## Drift blocking before a wave
 
 `python scripts/check_local_drift.py` with blocking != 0 is fixed before

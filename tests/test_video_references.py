@@ -58,8 +58,8 @@ class _VideoClient:
 
 
 def test_system_prompt_tells_persona_to_pass_reference_indexes() -> None:
-    assert "reference_indexes" in DEFAULT_SYSTEM_PROMPT
-    assert "только текст" in DEFAULT_SYSTEM_PROMPT
+    assert "reference_indexes" in str(DEFAULT_SYSTEM_PROMPT)
+    assert "только текст" in str(DEFAULT_SYSTEM_PROMPT)
 
 
 def test_proxy_input_references_url_and_bytes() -> None:

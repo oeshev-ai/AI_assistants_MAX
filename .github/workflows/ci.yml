@@ -66,6 +66,8 @@ jobs:
           python scripts/capability_start_smoke.py --profile office
           python scripts/capability_start_smoke.py --profile no_memory
           python scripts/capability_start_smoke.py --profile rag_only
+          python scripts/capability_start_smoke.py --profile docs_only
+          python scripts/capability_start_smoke.py --profile no_external
           if python scripts/capability_start_smoke.py --negative rag_without_s3; then
             echo "rag_without_s3 should fail" >&2
             exit 1

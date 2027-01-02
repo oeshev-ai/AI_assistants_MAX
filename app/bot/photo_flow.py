@@ -111,7 +111,14 @@ async def confirm_reply(
             [
                 {
                     "role": "system",
-                    "content": compose_system_prompt(profile.system_prompt),
+                    "content": compose_system_prompt(
+                        profile.system_prompt,
+                        tool_names=(
+                            assistant._tools.names()
+                            if getattr(assistant, "_tools", None) is not None
+                            else None
+                        ),
+                    ),
                 },
                 {"role": "user", "content": user_prompt},
             ],

@@ -272,10 +272,9 @@ async def on_startup(dispatcher: Dispatcher, bot: Bot) -> None:
     dispatcher.workflow_data["topic_storage"] = topic_storage
     dispatcher.workflow_data["assistant_storage"] = assistant_storage
     dispatcher.workflow_data["assistant"] = assistant
-    if getattr(settings, "memory_enabled", False) and memory_files is not None:
-        from app.memory.search_tool import SearchMemoryTool
+    from app.llm.capability_registry import register_capability_tools
 
-        assistant.register_tool(SearchMemoryTool(assistant))
+    register_capability_tools(assistant, memory_store=memory_files)
     dispatcher.workflow_data["pending_media"] = pending_media
     try:
         await _start_background(

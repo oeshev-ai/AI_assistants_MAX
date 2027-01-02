@@ -39,17 +39,24 @@ def test_old_profile_gets_voice_defaults() -> None:
 def test_compose_system_prompt_appends_shared_rules() -> None:
     composed = compose_system_prompt("Ты строгий репетитор математики.")
     assert composed.startswith("Ты строгий репетитор математики.")
-    assert DEFAULT_SYSTEM_PROMPT in composed
+    assert str(DEFAULT_SYSTEM_PROMPT) in composed
     assert "generate_image" in composed
+    assert "только инструменты из списка" in composed
 
 
-def test_compose_system_prompt_skips_duplicate_shared() -> None:
-    already = f"Кастом.\n\n{DEFAULT_SYSTEM_PROMPT}"
-    assert compose_system_prompt(already) == already
+def test_compose_system_prompt_strips_saved_tail() -> None:
+    from app.prompts import known_tails
+
+    already = f"Кастом.\n\n{known_tails()[0]}"
+    composed = compose_system_prompt(already)
+    assert composed.startswith("Кастом.")
+    assert known_tails()[0] not in composed
+    assert str(DEFAULT_SYSTEM_PROMPT) in composed
 
 
 def test_default_profile_stores_persona_only() -> None:
     profile = default_assistant_profile()
     assert profile.system_prompt == DEFAULT_PERSONA_PROMPT
-    assert DEFAULT_SYSTEM_PROMPT not in profile.system_prompt
-    assert DEFAULT_SYSTEM_PROMPT in compose_system_prompt(profile.system_prompt)
+    assert profile.prompt_schema == 2
+    assert str(DEFAULT_SYSTEM_PROMPT) not in profile.system_prompt
+    assert str(DEFAULT_SYSTEM_PROMPT) in compose_system_prompt(profile.system_prompt)
