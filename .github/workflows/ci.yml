@@ -59,6 +59,30 @@ jobs:
       - name: Pytest
         run: pytest tests/ -v
 
+      - name: Capability start-smoke
+        run: |
+          python scripts/capability_start_smoke.py --profile all_on
+          python scripts/capability_start_smoke.py --profile text_only
+          python scripts/capability_start_smoke.py --profile office
+          python scripts/capability_start_smoke.py --profile no_memory
+          python scripts/capability_start_smoke.py --profile rag_only
+          if python scripts/capability_start_smoke.py --negative rag_without_s3; then
+            echo "rag_without_s3 should fail" >&2
+            exit 1
+          fi
+          if python scripts/capability_start_smoke.py --negative save_offer_without_rag; then
+            echo "save_offer_without_rag should fail" >&2
+            exit 1
+          fi
+          if python scripts/capability_start_smoke.py --negative albums_without_vision; then
+            echo "albums_without_vision should fail" >&2
+            exit 1
+          fi
+          if python scripts/capability_start_smoke.py --negative search_without_key; then
+            echo "search_without_key should fail" >&2
+            exit 1
+          fi
+
       - name: Import leak ratchet
         run: |
           lint-imports

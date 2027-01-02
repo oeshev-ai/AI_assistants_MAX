@@ -36,6 +36,7 @@ class AssistantPreset(BaseModel):
     voice_mode: Literal["off", "auto", "always"] = "auto"
     tts_model: str | None = None
     tts_voice: str | None = None
+    requires: tuple[str, ...] = ()
 
 
 ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
@@ -53,6 +54,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
         image_model="black-forest-labs/flux-3-image-klein",
         image_size="1K",
         voice_mode="auto",
+        requires=("weather", "currency", "image_gen"),
     ),
     AssistantPreset(
         id="dev",
@@ -71,6 +73,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
         image_model="google/gemini-nano-banana-2.1",
         image_size="1K",
         voice_mode="off",
+        requires=("image_gen",),
     ),
     AssistantPreset(
         id="copywriter",
@@ -87,6 +90,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
         image_model="black-forest-labs/flux-3-image",
         image_size="2K",
         voice_mode="off",
+        requires=("image_gen",),
     ),
     AssistantPreset(
         id="analyst",
@@ -103,6 +107,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
         image_model="google/gemini-nano-banana-2.1",
         image_size="1K",
         voice_mode="off",
+        requires=("image_gen",),
     ),
     AssistantPreset(
         id="tutor",
@@ -121,6 +126,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
         voice_mode="auto",
         tts_model="openai/gpt-4o-mini-tts",
         tts_voice="nova",
+        requires=("image_gen", "tts"),
     ),
     AssistantPreset(
         id="translator",
@@ -140,6 +146,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
         voice_mode="auto",
         tts_model="openai/gpt-4o-mini-tts",
         tts_voice="shimmer",
+        requires=("tts",),
     ),
     AssistantPreset(
         id="artist",
@@ -156,6 +163,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
         image_model="black-forest-labs/flux-3-image",
         image_size="2K",
         voice_mode="off",
+        requires=("image_gen",),
     ),
     AssistantPreset(
         id="eco",
@@ -171,6 +179,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
         image_model="black-forest-labs/flux-3-image-klein",
         image_size="1K",
         voice_mode="off",
+        requires=("image_gen",),
     ),
     AssistantPreset(
         id="docs",
@@ -188,6 +197,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
         image_model=None,
         image_size=None,
         voice_mode="off",
+        requires=("vision_in",),
     ),
     AssistantPreset(
         id="tale",
@@ -206,6 +216,7 @@ ASSISTANT_PRESETS: tuple[AssistantPreset, ...] = (
         voice_mode="always",
         tts_model="openai/gpt-4o-mini-tts",
         tts_voice="nova",
+        requires=("image_gen", "tts"),
     ),
 )
 
@@ -213,8 +224,31 @@ _PRESETS_BY_ID = {item.id: item for item in ASSISTANT_PRESETS}
 
 
 def get_preset(preset_id: str) -> AssistantPreset | None:
-    """Возвращает пресет по слагу или ``None``."""
+    """Возвращает пресет по слагу или ``None``. Сохранённые профили не режет."""
     return _PRESETS_BY_ID.get(preset_id.strip())
+
+
+def visible_presets() -> tuple[AssistantPreset, ...]:
+    """Каталог выбора. Недоступный пресет скрывается и не роняет экран."""
+    from assistant_core.config.capabilities import CORE_CAPABILITY_NAMES
+
+    from app.infra.settings import get_settings
+
+    try:
+        capabilities = get_settings().capabilities
+    except Exception:
+        return ASSISTANT_PRESETS
+    visible: list[AssistantPreset] = []
+    known = set(CORE_CAPABILITY_NAMES)
+    for preset in ASSISTANT_PRESETS:
+        missing = [
+            name
+            for name in preset.requires
+            if name in known and not capabilities.enabled(name)
+        ]
+        if not missing:
+            visible.append(preset)
+    return tuple(visible)
 
 
 def _unique_name(base: str, taken: set[str]) -> str:
@@ -337,6 +371,13 @@ def validate_catalog() -> None:
                         f"Пресет {preset.id}: tts_voice {preset.tts_voice!r} "
                         f"не для модели {preset.tts_model}"
                     )
+        from assistant_core.config.capabilities import CORE_CAPABILITY_NAMES
+
+        unknown = [
+            name for name in preset.requires if name not in CORE_CAPABILITY_NAMES
+        ]
+        if unknown:
+            raise RuntimeError(f"Пресет {preset.id}: неизвестные requires {unknown}")
         try:
             AssistantPreset.model_validate(preset.model_dump())
         except ValidationError as exc:
