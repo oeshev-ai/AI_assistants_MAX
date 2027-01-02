@@ -114,11 +114,11 @@ VPS: пользователь `deploy`, каталог `/home/deploy/AI_assistan
 ## assistant-core (приватный git)
 
 Пакет `assistant-core` ставится из приватного репозитория
-`oeshev-ai/assistant-core` по commit SHA `9254f0a94139d90269c386cc180b35bfb8457a7c`.
+`oeshev-ai/assistant-core` по commit SHA `8ea5f7607b0f081b3cd7ab2068d43b177a455bcf`.
 В `requirements.in` и `requirements-prod.in`:
 
 ```text
-assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@9254f0a94139d90269c386cc180b35bfb8457a7c
+assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@8ea5f7607b0f081b3cd7ab2068d43b177a455bcf
 ```
 
 Lock пересобирается `pip-compile` как обычно. Для clone нужен read-only
@@ -151,5 +151,5 @@ docker compose up -d --build
 Deploy workflow передаёт тот же secret в `docker/build-push-action`.
 
 Альтернатива без SSH: `GIT_CONFIG` `url.https://x-access-token:<token>@github.com/.insteadOf`
-`https://github.com/` и зависимость `git+https://github.com/oeshev-ai/assistant-core.git@9254f0a94139d90269c386cc180b35bfb8457a7c`.
+`https://github.com/` и зависимость `git+https://github.com/oeshev-ai/assistant-core.git@8ea5f7607b0f081b3cd7ab2068d43b177a455bcf`.
 Токен в lock и в слои образа не записывается. Сейчас канон — deploy key и `git+ssh`.
