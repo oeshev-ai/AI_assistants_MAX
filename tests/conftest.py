@@ -90,8 +90,15 @@ def _reset_provider_breakers() -> None:
 
 
 @pytest_asyncio.fixture
-async def assist_client() -> AsyncIterator[AssistAIClient]:
+async def assist_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> AsyncIterator[AssistAIClient]:
     """Клиент ProxyAPI с фейковыми ключами и лимитом в 5 вызовов инструментов."""
+    monkeypatch.setenv("EXCHANGERATE_API_KEY", "test-fx-key")
+    from app.infra.settings import bind_core, reset_settings_cache
+
+    reset_settings_cache()
+    bind_core()
     client = AssistAIClient(
         AssistAIConfig(
             proxyapi_key="test-proxy-key",
