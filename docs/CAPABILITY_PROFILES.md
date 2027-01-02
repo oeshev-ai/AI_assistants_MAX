@@ -1,13 +1,28 @@
 # Профили поставки
 
 Профиль — лицензированный набор capability. Состав задают
-`capability_profiles.json` ядра и overlay приложения. Профиль и legacy-имена
-`MEMORY_*`, `ARQ_ENABLED`, `DEMO_*` в одном `.env` не держат: деплой до
-`up` печатает конфликтующие alias и отказывается до recreate.
+`capability_profiles.json` ядра и overlay приложения. Пустой
+`CAPABILITY_PROFILE` читается как `all_on` и strict. `CAPABILITY_LEGACY=1`
+возвращает пустой ключ и пишет warning. Профиль и legacy-имена
+`MEMORY_*`, `DEMO_*` в одном `.env` не держат: деплой до
+`up` печатает presence ключей и конфликтующие alias и отказывается до recreate.
+`ARQ_ENABLED` — инфраструктура деплоя, остаётся на хосте.
 
-Явный `CAPABILITY_<NAME>=0` выключает capability и в legacy, и при профиле.
-Ключ провайдера включает `web_search`, `weather` и `currency` только когда
-нет явного `CAPABILITY_*` и нет `CAPABILITY_PROFILE`.
+Профиль задаёт хост: compose подставляет `all_on`, значение
+`CAPABILITY_PROFILE` из `.env` хоста перекрывает этот дефолт. Хардкода
+профиля в образе нет. Лог `capabilities_effective` пишет provenance
+каждого флага, включая override профиля и явный `CAPABILITY_*`.
+
+`CAPABILITY_LEGACY=1` снимает strict только при пустом профиле. Явный
+`CAPABILITY_PROFILE` остаётся strict даже вместе с legacy.
+
+Свежий клон без ключей: `CAPABILITY_LEGACY=1`, `MEMORY_ENABLED=0` и без
+ключей data-tools, либо `CAPABILITY_PROFILE=text_only` плюс ключи погоды
+и валют.
+
+Явный `CAPABILITY_<NAME>=0` выключает capability. Ключ провайдера включает
+`web_search`, `weather` и `currency` только при `CAPABILITY_LEGACY=1` и пустом
+профиле.
 
 Capability гранулярна по семейству инструментов, не по интенту пользователя.
 Выключенная возможность может быть замещена другой включённой: запрос

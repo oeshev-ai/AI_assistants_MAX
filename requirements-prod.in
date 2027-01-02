@@ -15,4 +15,4 @@ imageio-ffmpeg>=0.5
 boto3>=1.34
 asyncpg>=0.29,<1
 python-docx>=1.1,<2
-assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@4438133baeca0e67bcc1f5be525227b95d1afe08
+assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@0b99e0764c4e3d01381b7be67211a7bb30b6f2db

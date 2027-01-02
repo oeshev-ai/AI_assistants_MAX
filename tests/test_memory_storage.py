@@ -204,7 +204,12 @@ async def test_unreachable_db_exits_only_in_production(
     monkeypatch.setenv("MEMORY_ENABLED", "1")
     monkeypatch.setenv("MEMORY_DB_URL", url)
     monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("CAPABILITY_LEGACY", "1")
     assert await open_fact_store() is None
+
+    monkeypatch.delenv("CAPABILITY_LEGACY", raising=False)
+    with pytest.raises(SystemExit):
+        await open_fact_store()
 
     monkeypatch.setenv("ENVIRONMENT", "production")
     with pytest.raises(SystemExit):

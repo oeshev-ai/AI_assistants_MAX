@@ -123,11 +123,19 @@ def _reject(host: str | None) -> NoReturn:
 def _assert_resolved(host: str, *, loopback: bool, fatal: bool = True) -> None:
     port = 443 if not loopback else 80
     try:
-        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        from assistant_core.infra.dependency_retry import retry_sync
+
+        infos = retry_sync(
+            lambda: socket.getaddrinfo(host, port, type=socket.SOCK_STREAM),
+            retry_on=(socket.gaierror,),
+        )
     except socket.gaierror as exc:
+        from assistant_core.config.capabilities import strict_capability_mode
+
         from app.infra.access import is_production
 
-        if not fatal or is_production():
+        refuse = is_production() or strict_capability_mode()
+        if not fatal or refuse:
             logger.error("s3_endpoint_dns_failed", host=host, error=type(exc).__name__)
             if fatal:
                 raise SystemExit(1) from exc

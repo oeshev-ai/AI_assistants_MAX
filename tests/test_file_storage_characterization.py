@@ -429,7 +429,11 @@ async def test_file_store_for_and_openers(monkeypatch: pytest.MonkeyPatch) -> No
 
     monkeypatch.setattr("assistant_core.memory.file_storage.asyncpg.create_pool", boom)
     monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("CAPABILITY_LEGACY", "1")
     assert await open_ingest_store() is None
+    monkeypatch.delenv("CAPABILITY_LEGACY", raising=False)
+    with pytest.raises(SystemExit):
+        await open_ingest_store()
     monkeypatch.setenv("ENVIRONMENT", "production")
     with pytest.raises(SystemExit):
         await open_ingest_store()
@@ -445,8 +449,12 @@ async def test_file_store_for_and_openers(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr("assistant_core.memory.file_storage.asyncpg.create_pool", half)
     monkeypatch.setattr(PostgresFileStorage, "publish_counts", fail_publish)
     monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("CAPABILITY_LEGACY", "1")
     assert await open_ingest_store() is None
     assert created.closed is True
+    monkeypatch.delenv("CAPABILITY_LEGACY", raising=False)
+    with pytest.raises(SystemExit):
+        await open_ingest_store()
 
     async def stop(*_args: object, **_kwargs: object) -> ScriptedConn:
         raise SystemExit(2)

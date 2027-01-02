@@ -109,6 +109,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       MEMORY_ENABLED: ${MEMORY_ENABLED:-0}
       ENVIRONMENT: production
+      # Профиль — политика поставки. Пустое значение процесса читается как all_on.
+      CAPABILITY_PROFILE: ${CAPABILITY_PROFILE:-all_on}
+      # ARQ — инфраструктура деплоя, не лицензионный срез. Значение с хоста.
       # Нужен тот же флаг, что у worker: иначе бот крутит медиа inline,
       # а очередь с --profile arq простаивает (или наоборот).
       ARQ_ENABLED: ${ARQ_ENABLED:-0}
@@ -159,8 +162,9 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       MEMORY_ENABLED: ${MEMORY_ENABLED:-0}
-      # Берём из .env; дефолт 1 только если профиль arq поднят без явного флага.
-      ARQ_ENABLED: ${ARQ_ENABLED:-1}
+      CAPABILITY_PROFILE: ${CAPABILITY_PROFILE:-all_on}
+      # Тот же host-флаг, что у bot. Дефолт совпадает, чтобы bot и worker не разъехались.
+      ARQ_ENABLED: ${ARQ_ENABLED:-0}
       ENVIRONMENT: production
     # Тот же образ: картинки и STT тоже держат байты файла в памяти.
     mem_limit: 1024m
@@ -180,6 +184,9 @@ services:
         condition: service_healthy
       redis-queue:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
+        required: false
 
   # docker compose --profile memory up -d и MEMORY_ENABLED=1.
   # Порт наружу не публикуется. Тот же сервис нужен бэкапу.

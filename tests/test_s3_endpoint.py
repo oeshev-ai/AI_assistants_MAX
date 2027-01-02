@@ -93,12 +93,27 @@ def test_dns_failure_outside_production_keeps_official_host(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("CAPABILITY_LEGACY", "1")
 
     def _fail(*_args: Any, **_kwargs: Any) -> list[Any]:
         raise socket.gaierror("down")
 
     monkeypatch.setattr(socket, "getaddrinfo", _fail)
     assert s3_endpoint_url(DEFAULT_S3_ENDPOINT) == DEFAULT_S3_ENDPOINT
+
+
+def test_dns_failure_strict_development_exits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.delenv("CAPABILITY_LEGACY", raising=False)
+
+    def _fail(*_args: Any, **_kwargs: Any) -> list[Any]:
+        raise socket.gaierror("down")
+
+    monkeypatch.setattr(socket, "getaddrinfo", _fail)
+    with pytest.raises(SystemExit):
+        s3_endpoint_url(DEFAULT_S3_ENDPOINT)
 
 
 def test_loopback_only_outside_production(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -115,6 +115,8 @@ async def _save_chat_memory(
     fact = explicit_memory_text(user_text)
     if fact is None or not get_settings().memory_enabled:
         return
+    if not get_settings().capabilities.enabled("memory_personal"):
+        return
     store = current_fact_store()
     if store is None:
         return
@@ -242,6 +244,9 @@ async def _process_user_message_locked(
             return
         try:
             profile = await _active_profile(chat_id, assistant_storage)
+            from app.bot.capability_gate import maybe_notify_persona_capability
+
+            await maybe_notify_persona_capability(message, chat_id, profile)
             topic_id = await _active_topic(chat_id, profile.id, topic_storage)
             bind_request_context(
                 user_id=user_id,

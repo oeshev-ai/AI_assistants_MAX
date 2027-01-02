@@ -46,8 +46,10 @@ def _base_env() -> None:
 
 def _apply_profile(profile: str) -> None:
     os.environ["CAPABILITY_PROFILE"] = profile
-    if profile in {"all_on", "office", "rag_only", "docs_only", "no_external"}:
+    if profile in {"all_on", "office", "no_external"}:
         os.environ["MEMORY_ENABLED"] = "1"
+    if profile in {"rag_only", "docs_only"}:
+        os.environ.pop("MEMORY_ENABLED", None)
     if profile == "no_external":
         os.environ.pop("TAVILY_API_KEY", None)
         os.environ.pop("OPENWEATHER_API_KEY", None)

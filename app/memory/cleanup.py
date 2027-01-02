@@ -90,29 +90,38 @@ async def run_cleanup(
 ) -> dict[str, int]:
     """Удаления по правилам этапа. ``MEMORY_DECAY_ENABLED=0`` ничего не стирает."""
     settings = get_settings()
-    if not settings.memory_enabled or not settings.memory_decay_enabled:
+    caps = settings.capabilities
+    decay_on = caps.enabled("fact_decay")
+    retention_on = caps.enabled("file_retention")
+    orphan_on = caps.enabled("orphan_sweep")
+    if not decay_on and not retention_on and not orphan_on:
         return {}
     moment = now or datetime.now(UTC)
-    superseded = await facts.delete_superseded_before(
-        moment - timedelta(days=settings.memory_superseded_keep_days)
-    )
-    dialogue = await facts.delete_stale_dialogue(
-        moment - timedelta(days=settings.memory_fact_decay_days)
-    )
-    failed_keys = await files.delete_failed_before(
-        moment - timedelta(days=settings.memory_failed_keep_days)
-    )
+    superseded = 0
+    dialogue = 0
+    if decay_on:
+        superseded = await facts.delete_superseded_before(
+            moment - timedelta(days=settings.memory_superseded_keep_days)
+        )
+        dialogue = await facts.delete_stale_dialogue(
+            moment - timedelta(days=settings.memory_fact_decay_days)
+        )
+    failed_keys: list[str] = []
+    if retention_on:
+        failed_keys = await files.delete_failed_before(
+            moment - timedelta(days=settings.memory_failed_keep_days)
+        )
     failed = 0
-    if blobs is not None:
+    if retention_on and blobs is not None:
         for key in failed_keys:
             try:
                 await blobs.delete_object(key)
                 failed += 1
             except Exception as exc:
                 logger.warning("memory_cleanup_s3_failed", error=type(exc).__name__)
-    else:
+    elif retention_on:
         failed = len(failed_keys)
-    orphans = await _drop_orphans(files, blobs, now=moment)
+    orphans = await _drop_orphans(files, blobs, now=moment) if orphan_on else 0
     note_memory_cleanup("superseded", superseded)
     note_memory_cleanup("fact_decay", dialogue)
     note_memory_cleanup("failed_file", len(failed_keys))
@@ -275,7 +284,12 @@ async def memory_stale_task(ctx: dict[str, Any]) -> dict[str, int]:
 async def memory_cleanup_task(ctx: dict[str, Any]) -> dict[str, int]:
     """Задача cron. Без включённой памяти и хранилища сразу выходит."""
     settings = get_settings()
-    if not settings.memory_enabled or not settings.memory_decay_enabled:
+    caps = settings.capabilities
+    if not (
+        caps.enabled("fact_decay")
+        or caps.enabled("file_retention")
+        or caps.enabled("orphan_sweep")
+    ):
         logger.info("memory_cleanup_skipped")
         return {}
     files = ctx.get("memory_files")

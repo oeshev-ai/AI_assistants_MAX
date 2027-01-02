@@ -498,6 +498,11 @@ async def _execute(
     if decision.intent == "generate":
         await _generate(turn, media, profile, loaded, decision, topic_id)
         return
+    from app.bot.capability_gate import capability_on
+
+    if not capability_on("image_edit"):
+        await _analyze(turn, media, loaded, decision)
+        return
     await _edit(turn, media, profile, loaded, decision, topic_id)
 
 

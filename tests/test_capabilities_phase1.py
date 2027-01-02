@@ -60,7 +60,8 @@ def test_alias_conflict_refuses_start(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("YC_ACCESS_KEY_ID", "id")
     monkeypatch.setenv("YC_SECRET_ACCESS_KEY", "secret")
     reset_settings_cache()
-    require_valid_settings()
+    with pytest.raises(SystemExit, match="MEMORY_ENABLED"):
+        require_valid_settings()
     caps = get_settings().capabilities
     assert caps.enabled("memory_rag") is False
     assert caps.provenance["memory_rag"] == "explicit"

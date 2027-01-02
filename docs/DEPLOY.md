@@ -2,7 +2,9 @@
 
 Профиль поставки — лицензированный набор. Состав профилей и tools:
 [CAPABILITY_PROFILES.md](CAPABILITY_PROFILES.md). Деплой до `up` проверяет
-alias против объявленного профиля и отказывается до recreate.
+тот же список `collect_capability_problems`, что и старт: рёбра графа,
+секреты, alias и demo×профиль, плюс паритет `ARQ_ENABLED` bot/worker,
+затем отказывается до recreate.
 
 > Вынесено из README без изменений. Обзор и быстрый старт — в [README](../README.md).
 
@@ -114,11 +116,11 @@ VPS: пользователь `deploy`, каталог `/home/deploy/AI_assistan
 ## assistant-core (приватный git)
 
 Пакет `assistant-core` ставится из приватного репозитория
-`oeshev-ai/assistant-core` по commit SHA `4438133baeca0e67bcc1f5be525227b95d1afe08`.
+`oeshev-ai/assistant-core` по commit SHA `0b99e0764c4e3d01381b7be67211a7bb30b6f2db`.
 В `requirements.in` и `requirements-prod.in`:
 
 ```text
-assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@4438133baeca0e67bcc1f5be525227b95d1afe08
+assistant-core @ git+ssh://git@github.com/oeshev-ai/assistant-core.git@0b99e0764c4e3d01381b7be67211a7bb30b6f2db
 ```
 
 Lock пересобирается `pip-compile` как обычно. Для clone нужен read-only
@@ -151,5 +153,5 @@ docker compose up -d --build
 Deploy workflow передаёт тот же secret в `docker/build-push-action`.
 
 Альтернатива без SSH: `GIT_CONFIG` `url.https://x-access-token:<token>@github.com/.insteadOf`
-`https://github.com/` и зависимость `git+https://github.com/oeshev-ai/assistant-core.git@4438133baeca0e67bcc1f5be525227b95d1afe08`.
+`https://github.com/` и зависимость `git+https://github.com/oeshev-ai/assistant-core.git@0b99e0764c4e3d01381b7be67211a7bb30b6f2db`.
 Токен в lock и в слои образа не записывается. Сейчас канон — deploy key и `git+ssh`.

@@ -284,6 +284,10 @@ async def handle_photo(
         state=state,
         pending=pending_media,
     )
+    from app.bot.capability_gate import capability_on
+
+    if not capability_on("albums") and len(photos) > 1:
+        photos = photos[:1]
     built = assemble_album(photos, caption_override=(message.caption or "").strip())
     await deliver_album(built, turn)
 
